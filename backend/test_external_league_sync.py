@@ -44,6 +44,7 @@ def show_latest_leagues(limit=10):
 
         for row in rows:
             external_league_id, league_name, country, season, league_type, updated_at = row
+
             print(
                 f"- {league_name} | id: {external_league_id} | "
                 f"ülke: {country} | sezon: {season} | tip: {league_type}"

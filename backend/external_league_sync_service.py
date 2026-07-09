@@ -11,12 +11,6 @@ class ExternalLeagueSyncService:
     """
     Harici futbol API'sinden lig verilerini çeker
     ve external_leagues tablosuna kaydeder.
-
-    Bu servis:
-    - API'den lig verisi çeker
-    - Gelen veriyi normalize eder
-    - PostgreSQL'e upsert eder
-    - external_sync_jobs tablosuna işlem kaydı atar
     """
 
     def __init__(self):
@@ -104,7 +98,10 @@ class ExternalLeagueSyncService:
 
         country_name = country.get("name")
 
-        season_value = self._extract_season_value(league_item, requested_season)
+        season_value = self._extract_season_value(
+            league_item=league_item,
+            requested_season=requested_season
+        )
 
         if external_league_id is None or not league_name:
             return None
@@ -166,13 +163,6 @@ class ExternalLeagueSyncService:
         return result
 
     def sync_leagues(self, country=None, season=None):
-        """
-        Ligleri API'den çeker ve external_leagues tablosuna kaydeder.
-
-        Örnek:
-        service.sync_leagues(country="England", season="2024")
-        """
-
         country = country or ExternalApiConfig.DEFAULT_COUNTRY
         season = season or ExternalApiConfig.DEFAULT_SEASON
 
@@ -186,7 +176,12 @@ class ExternalLeagueSyncService:
             connection = get_connection()
             cursor = connection.cursor()
 
-            job_id = self._create_sync_job(cursor, country, season)
+            job_id = self._create_sync_job(
+                cursor=cursor,
+                country=country,
+                season=season
+            )
+
             connection.commit()
 
             api_response = self.client.leagues(
@@ -205,7 +200,10 @@ class ExternalLeagueSyncService:
                 if normalized_league is None:
                     continue
 
-                result = self._upsert_league(cursor, normalized_league)
+                result = self._upsert_league(
+                    cursor=cursor,
+                    normalized_league=normalized_league
+                )
 
                 if result == "inserted":
                     inserted_count += 1
@@ -243,6 +241,7 @@ class ExternalLeagueSyncService:
 
             if connection and job_id:
                 cursor = connection.cursor()
+
                 self._finish_sync_job(
                     cursor=cursor,
                     job_id=job_id,
@@ -251,6 +250,7 @@ class ExternalLeagueSyncService:
                     updated_count=updated_count,
                     error_message=str(error)
                 )
+
                 connection.commit()
 
             return {

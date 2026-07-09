@@ -1,0 +1,1591 @@
+:root {
+  --bg: #07111f;
+  --panel: #0d1a2b;
+  --panel2: #101f34;
+  --border: #20344f;
+  --text: #eef4ff;
+  --muted: #94a3b8;
+  --blue: #3b82f6;
+  --green: #22c55e;
+  --red: #ef4444;
+  --orange: #f97316;
+  --yellow: #eab308;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: radial-gradient(circle at top left, #102a44 0, #07111f 40%, #030814 100%);
+  color: var(--text);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+button,
+input,
+select {
+  font-family: inherit;
+}
+
+.app-shell {
+  min-height: 100vh;
+  display: flex;
+}
+
+.sidebar {
+  width: 260px;
+  padding: 22px 18px;
+  background: rgba(4, 12, 24, 0.95);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand-logo {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #2563eb, #0ea5e9);
+  font-size: 26px;
+}
+
+.brand h1 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.brand p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.menu-item {
+  border: 1px solid transparent;
+  background: transparent;
+  color: #cbd5e1;
+  border-radius: 12px;
+  padding: 13px 14px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  cursor: pointer;
+  font-size: 15px;
+  text-align: left;
+}
+
+.menu-item:hover {
+  background: rgba(59, 130, 246, 0.12);
+  border-color: rgba(59, 130, 246, 0.22);
+}
+
+.menu-item.active {
+  background: linear-gradient(135deg, #1d4ed8, #1e3a8a);
+  color: white;
+}
+
+.system-card {
+  margin-top: auto;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 14px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.online-dot {
+  width: 12px;
+  height: 12px;
+  background: var(--green);
+  border-radius: 50%;
+  box-shadow: 0 0 14px rgba(34, 197, 94, 0.8);
+}
+
+.system-card p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.main-area {
+  flex: 1;
+  min-width: 0;
+}
+
+.topbar {
+  height: 82px;
+  border-bottom: 1px solid var(--border);
+  padding: 18px 32px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.topbar h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.topbar p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.topbar-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.topbar select {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 14px;
+}
+
+.content {
+  padding: 28px 32px;
+}
+
+.page-title {
+  margin-bottom: 20px;
+}
+
+.page-title h2 {
+  margin: 0;
+  font-size: 26px;
+}
+
+.page-title p {
+  margin: 6px 0 0;
+  color: var(--muted);
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(170px, 1fr));
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.stat-card,
+.panel,
+.mini-card {
+  background: linear-gradient(180deg, rgba(16, 31, 52, 0.96), rgba(8, 18, 34, 0.96));
+  border: 1px solid var(--border);
+  border-radius: 18px;
+}
+
+.stat-card {
+  padding: 18px;
+}
+
+.stat-card p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.stat-card h3 {
+  margin: 10px 0;
+  font-size: 30px;
+}
+
+.stat-card span {
+  color: #60a5fa;
+  font-size: 13px;
+}
+
+.panel {
+  padding: 20px;
+  margin-bottom: 18px;
+}
+
+.empty-panel {
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  min-height: 220px;
+}
+
+.panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.panel-header h3 {
+  margin: 0;
+}
+
+.panel-header span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.list-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 13px 0;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.list-row p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.search-row {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.search-row input {
+  flex: 1;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 13px 14px;
+}
+
+.search-row button,
+.chat-input button {
+  background: var(--blue);
+  color: white;
+  border: none;
+  border-radius: 12px;
+  padding: 12px 18px;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.two-column {
+  display: grid;
+  grid-template-columns: 360px 1fr;
+  gap: 18px;
+}
+
+.player-button {
+  background: rgba(148, 163, 184, 0.08);
+  border: 1px solid transparent;
+  color: var(--text);
+  border-radius: 12px;
+  padding: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.player-button:hover {
+  border-color: var(--blue);
+}
+
+.player-header,
+.compare-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 18px;
+}
+
+.player-header h3,
+.compare-header h3 {
+  margin: 0;
+}
+
+.player-header p,
+.compare-header p {
+  margin: 5px 0 0;
+  color: var(--muted);
+}
+
+.decision-badge,
+.vs {
+  background: rgba(34, 197, 94, 0.14);
+  color: var(--green);
+  border: 1px solid rgba(34, 197, 94, 0.35);
+  border-radius: 999px;
+  padding: 8px 12px;
+  font-weight: 800;
+}
+
+.vs {
+  color: var(--blue);
+  background: rgba(59, 130, 246, 0.14);
+  border-color: rgba(59, 130, 246, 0.35);
+}
+
+.mini-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+.mini-card {
+  padding: 14px;
+}
+
+.mini-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.mini-card h3 {
+  margin: 8px 0 0;
+}
+
+.ai-note,
+.note-box {
+  margin-top: 16px;
+  background: rgba(148, 163, 184, 0.07);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 14px;
+  padding: 14px;
+}
+
+.ai-note p,
+.note-box p {
+  color: #cbd5e1;
+  line-height: 1.5;
+}
+
+.compare-row {
+  margin: 20px 0;
+}
+
+.compare-row h4 {
+  margin: 0 0 10px;
+}
+
+.compare-line {
+  margin-bottom: 10px;
+}
+
+.compare-label {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  margin-bottom: 5px;
+}
+
+.bar {
+  height: 12px;
+  background: rgba(148, 163, 184, 0.14);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.bar-fill.left {
+  background: linear-gradient(90deg, #ef4444, #f97316);
+}
+
+.bar-fill.right {
+  background: linear-gradient(90deg, #3b82f6, #22c55e);
+}
+
+.tabs {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.tab {
+  background: rgba(148, 163, 184, 0.1);
+  color: #cbd5e1;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 16px;
+  cursor: pointer;
+}
+
+.tab.active {
+  background: var(--blue);
+  color: white;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 14px 10px;
+  text-align: left;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+th {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.chat-panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  overflow: hidden;
+}
+
+.chat-messages {
+  min-height: 440px;
+  max-height: 520px;
+  overflow-y: auto;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.empty-chat {
+  color: var(--muted);
+  border: 1px dashed var(--border);
+  padding: 18px;
+  border-radius: 14px;
+}
+
+.message {
+  max-width: 760px;
+  padding: 14px;
+  border-radius: 14px;
+  white-space: pre-wrap;
+}
+
+.message.user {
+  align-self: flex-end;
+  background: rgba(59, 130, 246, 0.2);
+  border: 1px solid rgba(59, 130, 246, 0.35);
+}
+
+.message.ai {
+  align-self: flex-start;
+  background: rgba(148, 163, 184, 0.1);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.message p {
+  margin: 8px 0 0;
+  line-height: 1.55;
+}
+
+.chat-input {
+  display: flex;
+  gap: 10px;
+  padding: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.chat-input input {
+  flex: 1;
+  background: #07111f;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 13px;
+}
+
+.error-box {
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  color: #fecaca;
+  padding: 14px;
+  border-radius: 14px;
+  margin-bottom: 16px;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.score-green {
+  color: var(--green);
+}
+
+.score-blue {
+  color: #60a5fa;
+}
+
+.score-yellow {
+  color: var(--yellow);
+}
+
+.score-orange {
+  color: var(--orange);
+}
+
+.score-red {
+  color: var(--red);
+}
+
+@media (max-width: 1100px) {
+  .stat-grid,
+  .mini-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .two-column {
+    grid-template-columns: 1fr;
+  }
+
+  .sidebar {
+    width: 220px;
+  }
+}
+
+@media (max-width: 780px) {
+  .app-shell {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    width: 100%;
+  }
+
+  .topbar {
+    height: auto;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+  }
+
+  .stat-grid,
+  .mini-grid {
+    grid-template-columns: 1fr;
+  }
+}
+/* ============================================================
+   KOÇ AI - YEŞİL FUTBOL TEMASI
+   Bunu App.css dosyasının en altına ekle
+============================================================ */
+
+:root {
+  --bg: #06140d;
+  --panel: #0b1f16;
+  --panel2: #10291d;
+  --border: #1d4d35;
+  --text: #eefdf4;
+  --muted: #9fbfaf;
+
+  --blue: #22c55e;
+  --green: #22c55e;
+  --red: #ef4444;
+  --orange: #f97316;
+  --yellow: #eab308;
+}
+
+/* Genel arka plan */
+body {
+  background: radial-gradient(circle at top left, #12452c 0, #06140d 40%, #020806 100%);
+}
+
+/* Logo */
+.brand-logo {
+  background: linear-gradient(135deg, #16a34a, #84cc16);
+}
+
+/* Aktif sol menü */
+.menu-item.active {
+  background: linear-gradient(135deg, #15803d, #166534);
+  color: white;
+}
+
+/* Menü hover */
+.menu-item:hover {
+  background: rgba(34, 197, 94, 0.12);
+  border-color: rgba(34, 197, 94, 0.25);
+}
+
+/* Kartlardaki mavi yazılar */
+.stat-card span {
+  color: #4ade80;
+}
+
+/* Seçim kutuları */
+.topbar select {
+  border-color: #1d4d35;
+}
+
+/* Butonlar */
+.search-row button,
+.chat-input button {
+  background: linear-gradient(135deg, #16a34a, #22c55e);
+}
+
+/* Aktif tab */
+.tab.active {
+  background: linear-gradient(135deg, #16a34a, #22c55e);
+  color: white;
+}
+
+/* Oyuncu seçme hover */
+.player-button:hover {
+  border-color: #22c55e;
+}
+
+/* VS rozeti */
+.vs {
+  color: #4ade80;
+  background: rgba(34, 197, 94, 0.14);
+  border-color: rgba(34, 197, 94, 0.35);
+}
+
+/* Bar grafik sağ renk */
+.bar-fill.right {
+  background: linear-gradient(90deg, #16a34a, #84cc16);
+}
+
+/* Kullanıcı mesajı */
+.message.user {
+  background: rgba(34, 197, 94, 0.18);
+  border: 1px solid rgba(34, 197, 94, 0.35);
+}
+
+/* Skor mavi sınıfı da yeşile yakın olsun */
+.score-blue {
+  color: #4ade80;
+}
+
+/* Sistem kartı */
+.system-card {
+  border-color: #1d4d35;
+}
+
+/* Paneller daha futbol/çim tonlu */
+.stat-card,
+.panel,
+.mini-card {
+  background: linear-gradient(180deg, rgba(12, 36, 24, 0.98), rgba(6, 22, 14, 0.98));
+  border-color: #1d4d35;
+}
+
+/* Sol menü arka planı */
+.sidebar {
+  background: rgba(3, 14, 9, 0.96);
+  border-right-color: #1d4d35;
+}
+
+/* Üst bar çizgisi */
+.topbar {
+  border-bottom-color: #1d4d35;
+}
+/* ============================================================
+   GRAFİK DESTEKLİ KARŞILAŞTIRMA EKRANI
+============================================================ */
+
+.chart-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  margin-bottom: 24px;
+}
+
+.chart-card {
+  background: linear-gradient(180deg, rgba(12, 36, 24, 0.98), rgba(6, 22, 14, 0.98));
+  border: 1px solid #1d4d35;
+  border-radius: 18px;
+  padding: 18px;
+}
+
+.chart-box {
+  width: 100%;
+  height: 320px;
+}
+
+.recharts-cartesian-axis-tick text,
+.recharts-polar-angle-axis-tick-value {
+  fill: #9fbfaf;
+  font-size: 12px;
+}
+
+.recharts-legend-item-text {
+  color: #eefdf4 !important;
+}
+
+.recharts-tooltip-label {
+  color: #eefdf4;
+}
+
+@media (max-width: 1100px) {
+  .chart-grid {
+    grid-template-columns: 1fr;
+  }
+}
+/* ============================================================
+   76 - OYUNCU DETAY SAYFASI GELİŞTİRME
+============================================================ */
+
+.player-detail-panel {
+  overflow: hidden;
+}
+
+.player-header.large {
+  padding-bottom: 18px;
+  border-bottom: 1px solid rgba(157, 191, 175, 0.16);
+}
+
+.eyebrow {
+  margin: 0 0 6px !important;
+  color: #4ade80 !important;
+  font-size: 13px !important;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+
+.decision-badge.big {
+  font-size: 15px;
+  padding: 10px 16px;
+}
+
+.player-detail-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 16px;
+  margin-top: 18px;
+}
+
+.detail-box {
+  background: rgba(8, 26, 16, 0.72);
+  border: 1px solid rgba(29, 77, 53, 0.9);
+  border-radius: 16px;
+  padding: 16px;
+}
+
+.detail-box-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 15px;
+}
+
+.detail-box-title.second {
+  margin-top: 18px;
+}
+
+.detail-description {
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.detail-score-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.detail-score-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.detail-score-top {
+  display: flex;
+  justify-content: space-between;
+  color: #dffbea;
+  font-size: 13px;
+}
+
+.detail-score-bar {
+  height: 9px;
+  background: rgba(148, 163, 184, 0.14);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.detail-score-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #16a34a, #84cc16);
+  border-radius: 999px;
+}
+
+.detail-score-empty {
+  color: var(--muted);
+  font-size: 14px;
+  padding: 12px;
+  border: 1px dashed rgba(157, 191, 175, 0.25);
+  border-radius: 12px;
+}
+
+.trait-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+  font-size: 14px;
+}
+
+.trait-row.positive strong {
+  color: #4ade80;
+}
+
+.trait-row.warning strong {
+  color: #facc15;
+}
+
+.risk-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.risk-summary-card {
+  background: rgba(6, 22, 14, 0.84);
+  border: 1px solid rgba(29, 77, 53, 0.85);
+  border-radius: 14px;
+  padding: 14px;
+}
+
+.risk-summary-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.risk-summary-card h3 {
+  margin: 8px 0 0;
+  font-size: 22px;
+}
+
+@media (max-width: 1100px) {
+  .player-detail-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .risk-summary-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 780px) {
+  .risk-summary-grid {
+    grid-template-columns: 1fr;
+  }
+}
+/* ============================================================
+   77 - TRANSFER ADAYLARI DETAY PANELİ
+============================================================ */
+
+.candidate-layout {
+  display: grid;
+  grid-template-columns: 1.15fr 1.25fr;
+  gap: 18px;
+  align-items: start;
+}
+
+.candidate-table-panel {
+  overflow-x: auto;
+}
+
+.candidate-row {
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.candidate-row:hover {
+  background: rgba(34, 197, 94, 0.08);
+}
+
+.candidate-row.active {
+  background: rgba(34, 197, 94, 0.16);
+}
+
+.table-subtitle {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+@media (max-width: 1200px) {
+  .candidate-layout {
+    grid-template-columns: 1fr;
+  }
+}
+/* ============================================================
+   78 - AI KOÇ GELİŞMİŞ SOHBET EKRANI
+============================================================ */
+
+.coach-layout {
+  display: grid;
+  grid-template-columns: 1.5fr 0.7fr;
+  gap: 18px;
+  align-items: start;
+}
+
+.coach-main {
+  min-width: 0;
+}
+
+.coach-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.coach-status-card {
+  background: linear-gradient(180deg, rgba(12, 36, 24, 0.98), rgba(6, 22, 14, 0.98));
+  border: 1px solid #1d4d35;
+  border-radius: 18px;
+  padding: 18px;
+}
+
+.coach-status-card h3 {
+  margin: 0 0 10px;
+}
+
+.coach-status-card p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.example-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.example-chip,
+.action-chip {
+  background: rgba(34, 197, 94, 0.1);
+  color: #dffbea;
+  border: 1px solid rgba(34, 197, 94, 0.32);
+  border-radius: 999px;
+  padding: 10px 12px;
+  cursor: pointer;
+  text-align: left;
+  transition: 0.15s ease;
+}
+
+.example-chip:hover,
+.action-chip:hover {
+  background: rgba(34, 197, 94, 0.2);
+  transform: translateY(-1px);
+}
+
+.message-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.message-meta span {
+  background: rgba(34, 197, 94, 0.12);
+  border: 1px solid rgba(34, 197, 94, 0.25);
+  color: #86efac;
+  border-radius: 999px;
+  padding: 4px 9px;
+  font-size: 12px;
+}
+
+.action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.action-chip {
+  font-size: 13px;
+}
+
+@media (max-width: 1100px) {
+  .coach-layout {
+    grid-template-columns: 1fr;
+  }
+}
+/* ============================================================
+   78 - AI KOÇ GELİŞMİŞ SOHBET EKRANI
+============================================================ */
+
+.coach-layout {
+  display: grid;
+  grid-template-columns: 1.5fr 0.7fr;
+  gap: 18px;
+  align-items: start;
+}
+
+.coach-main {
+  min-width: 0;
+}
+
+.coach-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.coach-status-card {
+  background: linear-gradient(180deg, rgba(12, 36, 24, 0.98), rgba(6, 22, 14, 0.98));
+  border: 1px solid #1d4d35;
+  border-radius: 18px;
+  padding: 18px;
+}
+
+.coach-status-card h3 {
+  margin: 0 0 10px;
+}
+
+.coach-status-card p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.example-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.example-chip,
+.action-chip {
+  background: rgba(34, 197, 94, 0.1);
+  color: #dffbea;
+  border: 1px solid rgba(34, 197, 94, 0.32);
+  border-radius: 999px;
+  padding: 10px 12px;
+  cursor: pointer;
+  text-align: left;
+  transition: 0.15s ease;
+}
+
+.example-chip:hover,
+.action-chip:hover {
+  background: rgba(34, 197, 94, 0.2);
+  transform: translateY(-1px);
+}
+
+.message-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.message-meta span {
+  background: rgba(34, 197, 94, 0.12);
+  border: 1px solid rgba(34, 197, 94, 0.25);
+  color: #86efac;
+  border-radius: 999px;
+  padding: 4px 9px;
+  font-size: 12px;
+}
+
+.action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.action-chip {
+  font-size: 13px;
+}
+
+@media (max-width: 1100px) {
+  .coach-layout {
+    grid-template-columns: 1fr;
+  }
+}
+/* ============================================================
+   79 - RAPOR / TABLO / SİSTEM EKRANI GÖRSEL İYİLEŞTİRME
+============================================================ */
+
+/* Genel tablo görünümü */
+table {
+  background: rgba(6, 22, 14, 0.35);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+thead {
+  background: rgba(34, 197, 94, 0.08);
+}
+
+th {
+  color: #86efac;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.35px;
+}
+
+td {
+  color: #e7fff0;
+}
+
+tbody tr {
+  transition: background 0.15s ease;
+}
+
+tbody tr:hover {
+  background: rgba(34, 197, 94, 0.07);
+}
+
+/* Rapor geçmişi ve aday listesi tabloları daha temiz dursun */
+.panel table {
+  margin-top: 6px;
+}
+
+.panel table td:first-child,
+.panel table th:first-child {
+  padding-left: 16px;
+}
+
+.panel table td:last-child,
+.panel table th:last-child {
+  padding-right: 16px;
+}
+
+/* Sistem sağlığı ekranındaki durum yazıları */
+.panel h3 {
+  color: #eafff1;
+}
+
+.panel > p {
+  color: #c7f7d8;
+  font-size: 15px;
+}
+
+/* Aktif / başarılı durum vurguları */
+.panel p:has(+ .stat-grid) {
+  margin-bottom: 18px;
+}
+
+/* Küçük bilgi kartı etkisi */
+.stat-card {
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.stat-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(34, 197, 94, 0.85);
+}
+
+/* Transfer adayları tablo satırları */
+.candidate-row td {
+  vertical-align: middle;
+}
+
+.candidate-row strong {
+  color: #f0fff5;
+}
+
+/* AI Koç sağ paneli daha belirgin */
+.coach-status-card {
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.22);
+}
+
+/* Sohbet mesajları daha okunaklı */
+.message.ai {
+  border-left: 3px solid rgba(34, 197, 94, 0.75);
+}
+
+.message.user {
+  border-right: 3px solid rgba(132, 204, 22, 0.85);
+}
+
+/* Örnek soru butonları */
+.example-chip {
+  font-weight: 700;
+}
+
+.example-chip:active,
+.action-chip:active {
+  transform: scale(0.98);
+}
+
+/* Oyuncu detay kartı daha oturaklı */
+.player-detail-panel {
+  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.22);
+}
+
+/* Karşılaştırma butonu */
+.compare-button {
+  cursor: pointer;
+}
+
+.compare-button:hover {
+  background: rgba(34, 197, 94, 0.26);
+}
+
+/* Grafik panelleri */
+.chart-card {
+  box-shadow: inset 0 0 0 1px rgba(34, 197, 94, 0.04);
+}
+
+/* Sayfa başlığı */
+.page-title h2 {
+  color: #f1fff6;
+}
+
+.page-title p {
+  color: #a7d8ba;
+}
+
+/* Boş alan mesajları */
+.empty-panel,
+.empty-chat,
+.detail-score-empty {
+  background: rgba(34, 197, 94, 0.04);
+}
+
+/* Scrollbar - modern koyu yeşil */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(6, 22, 14, 0.9);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(34, 197, 94, 0.45);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(34, 197, 94, 0.75);
+}
+/* ============================================================
+   80 - RAPOR GEÇMİŞİ DETAY PANELİ VE SİSTEM SAĞLIĞI
+============================================================ */
+
+.report-layout {
+  display: grid;
+  grid-template-columns: 1.15fr 1.25fr;
+  gap: 18px;
+  align-items: start;
+}
+
+.report-table-panel {
+  overflow-x: auto;
+}
+
+.report-row {
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.report-row:hover {
+  background: rgba(34, 197, 94, 0.08);
+}
+
+.report-row.active {
+  background: rgba(34, 197, 94, 0.16);
+}
+
+.system-health-grid {
+  display: grid;
+  grid-template-columns: 0.9fr 1.3fr;
+  gap: 18px;
+  margin-bottom: 18px;
+}
+
+.system-main-card,
+.system-info-card {
+  min-height: 180px;
+}
+
+.health-status-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 14px 0;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+}
+
+.health-status-row:last-child {
+  border-bottom: none;
+}
+
+.health-status-row p {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+
+.offline-dot {
+  width: 12px;
+  height: 12px;
+  background: #ef4444;
+  border-radius: 50%;
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.8);
+}
+
+@media (max-width: 1200px) {
+  .report-layout,
+  .system-health-grid {
+    grid-template-columns: 1fr;
+  }
+}
+/* ============================================================
+   81 - DASHBOARD AKSİYON MERKEZİ
+============================================================ */
+
+.dashboard-layout {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 18px;
+  align-items: start;
+}
+
+.dashboard-left,
+.dashboard-right {
+  min-width: 0;
+}
+
+.quick-action-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.quick-action-card {
+  background: rgba(34, 197, 94, 0.08);
+  border: 1px solid rgba(34, 197, 94, 0.28);
+  color: #eafff1;
+  border-radius: 16px;
+  padding: 16px;
+  text-align: left;
+  cursor: pointer;
+  transition: 0.15s ease;
+}
+
+.quick-action-card:hover {
+  background: rgba(34, 197, 94, 0.16);
+  transform: translateY(-2px);
+}
+
+.quick-action-card span {
+  display: block;
+  font-size: 24px;
+  margin-bottom: 10px;
+}
+
+.quick-action-card strong {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 15px;
+}
+
+.quick-action-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.dashboard-report-row {
+  width: 100%;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  color: #eafff1;
+  padding: 14px 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dashboard-report-row:hover {
+  background: rgba(34, 197, 94, 0.07);
+}
+
+.dashboard-report-row p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.dashboard-info-panel {
+  min-height: 360px;
+}
+
+.dashboard-info-panel p {
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.dashboard-info-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.dashboard-info-list span {
+  background: rgba(34, 197, 94, 0.08);
+  border: 1px solid rgba(34, 197, 94, 0.22);
+  border-radius: 12px;
+  padding: 12px;
+  color: #dffbea;
+}
+
+@media (max-width: 1200px) {
+  .dashboard-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 780px) {
+  .quick-action-grid {
+    grid-template-columns: 1fr;
+  }
+}
+/* ============================================================
+   81 - DASHBOARD AKSİYON MERKEZİ
+============================================================ */
+
+.dashboard-layout {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 18px;
+  align-items: start;
+}
+
+.dashboard-left,
+.dashboard-right {
+  min-width: 0;
+}
+
+.quick-action-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.quick-action-card {
+  background: rgba(34, 197, 94, 0.08);
+  border: 1px solid rgba(34, 197, 94, 0.28);
+  color: #eafff1;
+  border-radius: 16px;
+  padding: 16px;
+  text-align: left;
+  cursor: pointer;
+  transition: 0.15s ease;
+}
+
+.quick-action-card:hover {
+  background: rgba(34, 197, 94, 0.16);
+  transform: translateY(-2px);
+}
+
+.quick-action-card span {
+  display: block;
+  font-size: 24px;
+  margin-bottom: 10px;
+}
+
+.quick-action-card strong {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 15px;
+}
+
+.quick-action-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.dashboard-report-row {
+  width: 100%;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  color: #eafff1;
+  padding: 14px 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dashboard-report-row:hover {
+  background: rgba(34, 197, 94, 0.07);
+}
+
+.dashboard-report-row p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.dashboard-info-panel {
+  min-height: 360px;
+}
+
+.dashboard-info-panel p {
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.dashboard-info-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.dashboard-info-list span {
+  background: rgba(34, 197, 94, 0.08);
+  border: 1px solid rgba(34, 197, 94, 0.22);
+  border-radius: 12px;
+  padding: 12px;
+  color: #dffbea;
+}
+
+@media (max-width: 1200px) {
+  .dashboard-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 780px) {
+  .quick-action-grid {
+    grid-template-columns: 1fr;
+  }
+}

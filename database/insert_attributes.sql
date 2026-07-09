@@ -1,0 +1,51 @@
+INSERT INTO attributes
+(category_id, attribute_name, attribute_code, description, minimum_value, maximum_value, is_ai_generated)
+VALUES
+(2, 'Hız', 'pace', 'Oyuncunun genel hız seviyesi', 0, 100, false),
+(2, 'Hızlanma', 'acceleration', 'Kısa mesafede hızlanma yeteneği', 0, 100, false),
+(2, 'Dayanıklılık', 'stamina', 'Maç boyunca fiziksel devamlılık', 0, 100, false),
+(2, 'Güç', 'strength', 'Fiziksel temas ve ikili mücadele gücü', 0, 100, false),
+(2, 'Denge', 'balance', 'Temas altında ayakta kalabilme', 0, 100, false),
+(2, 'Çeviklik', 'agility', 'Yön değiştirme ve hareket çevikliği', 0, 100, false),
+
+(3, 'Teknik', 'technique', 'Genel teknik beceri', 0, 100, false),
+(3, 'İlk Kontrol', 'first_touch', 'Topu ilk kontrol kalitesi', 0, 100, false),
+(3, 'Pas', 'passing', 'Genel pas kalitesi', 0, 100, false),
+(3, 'Uzun Pas', 'long_passing', 'Uzun mesafe pas becerisi', 0, 100, false),
+(3, 'Vizyon', 'vision', 'Oyunu görme ve yaratıcı pas seçimi', 0, 100, false),
+(3, 'Dribbling', 'dribbling', 'Topla adam eksiltme becerisi', 0, 100, false),
+(3, 'Bitiricilik', 'finishing', 'Pozisyonları gole çevirme becerisi', 0, 100, false),
+(3, 'Şut', 'shooting', 'Genel şut kalitesi', 0, 100, false),
+(3, 'Orta Açma', 'crossing', 'Kanattan orta kalitesi', 0, 100, false),
+
+(4, 'Karar Verme', 'decision_making', 'Doğru aksiyonu seçme becerisi', 0, 100, false),
+(4, 'Süreklilik', 'consistency', 'Performansı düzenli sürdürme', 0, 100, false),
+(4, 'Liderlik', 'leadership', 'Takımı yönlendirme etkisi', 0, 100, false),
+(4, 'Mentalite', 'mentality', 'Baskı, disiplin ve rekabet karakteri', 0, 100, false),
+(4, 'Soğukkanlılık', 'composure', 'Baskı altında sakin kalma', 0, 100, false),
+(4, 'Yaratıcılık', 'creativity', 'Fark yaratan aksiyon üretme', 0, 100, false),
+
+(5, 'Savunma', 'defending', 'Genel savunma becerisi', 0, 100, false),
+(5, 'Pozisyon Alma', 'positioning', 'Doğru yerde bulunma becerisi', 0, 100, false),
+(5, 'Pres', 'pressing', 'Rakibe baskı yapma kalitesi', 0, 100, false),
+(5, 'Top Kapma', 'tackling', 'Müdahale ve top kazanma becerisi', 0, 100, false),
+
+(7, 'Maç Sayısı', 'appearances', 'Sezondaki maç sayısı', 0, 1000, false),
+(7, 'İlk 11', 'starts', 'İlk 11 başladığı maç sayısı', 0, 1000, false),
+(7, 'Dakika', 'minutes_played', 'Oynanan toplam dakika', 0, 10000, false),
+(7, 'Gol', 'goals', 'Atılan gol sayısı', 0, 300, false),
+(7, 'Asist', 'assists', 'Yapılan asist sayısı', 0, 300, false),
+(7, 'xG', 'xg', 'Beklenen gol değeri', 0, 300, false),
+(7, 'xA', 'xa', 'Beklenen asist değeri', 0, 300, false),
+(7, 'Şut', 'shots', 'Toplam şut sayısı', 0, 1000, false),
+(7, 'İsabetli Şut', 'shots_on_target', 'Kaleyi bulan şut sayısı', 0, 1000, false),
+(7, 'Kilit Pas', 'key_passes', 'Gol pozisyonu hazırlayan paslar', 0, 1000, false),
+(7, 'Başarılı Dribbling', 'successful_dribbles', 'Başarılı adam eksiltme sayısı', 0, 1000, false),
+(7, 'Pas Başarısı', 'pass_accuracy', 'Pas başarı yüzdesi', 0, 100, false),
+(7, 'Araya Girme', 'interceptions', 'Pas arası ve araya girme sayısı', 0, 1000, false),
+(7, 'Uzaklaştırma', 'clearances', 'Savunmada uzaklaştırma sayısı', 0, 1000, false),
+(7, 'Kazanılan Hava Topu', 'aerial_duels_won', 'Kazanılan hava topu sayısı', 0, 1000, false),
+
+(11, 'Rol Uyum Skoru', 'role_fit_score', 'AI tarafından hesaplanan rol uyum puanı', 0, 100, true),
+(11, 'Transfer Riski', 'transfer_risk_score', 'AI tarafından hesaplanan transfer riski', 0, 100, true),
+(11, 'Gelişim Potansiyeli', 'development_potential', 'AI tarafından hesaplanan gelişim potansiyeli', 0, 100, true);

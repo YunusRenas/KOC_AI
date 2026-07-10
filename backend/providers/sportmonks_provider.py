@@ -144,10 +144,6 @@ class SportmonksFootballProvider(BaseFootballProvider):
                 connection.close()
 
     def status(self):
-        """
-        Sportmonks'ta ayrı bir status endpoint kullanmak yerine
-        token ve bağlantıyı küçük bir leagues isteğiyle test ediyoruz.
-        """
         raw = self.get_raw(
             "/leagues",
             {

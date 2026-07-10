@@ -25,6 +25,7 @@ from ai_coach_chat_service import (
     ai_koc_sohbet_et,
     ai_koc_ornek_sorular_getir
 )
+from sportmonks_cache_routes import router as sportmonks_cache_router
 
 
 # ============================================================
@@ -37,7 +38,7 @@ app = FastAPI(
     description="KOÇ AI futbolcu analiz, scout karar, modern dashboard ve AI Koç sohbet API sistemi.",
     version="1.0.0"
 )
-
+app.include_router(sportmonks_cache_router)
 
 app.add_middleware(
     CORSMiddleware,

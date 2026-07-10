@@ -1,7 +1,6 @@
 import json
+import http.client
 import urllib.parse
-import urllib.request
-import urllib.error
 
 from external_api_config import ExternalApiConfig
 
@@ -9,8 +8,9 @@ from external_api_config import ExternalApiConfig
 class ApiFootballClient:
     """
     API-Football bağlantı client'ı.
-    Bu dosya sadece dış API'ye istek atar.
-    Veritabanına kayıt işlemini daha sonraki sync servislerinde yapacağız.
+
+    Bu client sadece dış API'ye istek atar.
+    Veritabanına kayıt işlemi sync servislerinde yapılır.
     """
 
     def __init__(self):
@@ -18,11 +18,19 @@ class ApiFootballClient:
         self.base_url = ExternalApiConfig.BASE_URL.rstrip("/")
         self.timeout_seconds = ExternalApiConfig.TIMEOUT_SECONDS
 
-    def _build_url(self, endpoint, params=None):
+        parsed_url = urllib.parse.urlparse(self.base_url)
+
+        self.scheme = parsed_url.scheme
+        self.host = parsed_url.netloc
+
+        if not self.host:
+            raise RuntimeError("API base URL hatalı. backend/.env içindeki API_FOOTBALL_BASE_URL değerini kontrol et.")
+
+    def _build_path(self, endpoint, params=None):
         if params is None:
             params = {}
 
-        clean_endpoint = endpoint.strip("/")
+        clean_endpoint = "/" + endpoint.strip("/")
 
         query_params = {}
 
@@ -32,18 +40,17 @@ class ApiFootballClient:
 
         query_string = urllib.parse.urlencode(query_params)
 
-        url = f"{self.base_url}/{clean_endpoint}"
-
         if query_string:
-            url = f"{url}?{query_string}"
+            return f"{clean_endpoint}?{query_string}"
 
-        return url
+        return clean_endpoint
 
     def get(self, endpoint, params=None):
         """
         Genel GET isteği.
+
         Örnek:
-        client.get("/leagues", {"country": "England", "season": "2024"})
+        client.get("/leagues", {"country": "England", "season": "2025"})
         """
 
         if not ExternalApiConfig.has_api_key():
@@ -51,38 +58,49 @@ class ApiFootballClient:
                 "API key bulunamadı. backend/.env dosyasında API_FOOTBALL_KEY değerini doldur."
             )
 
-        url = self._build_url(endpoint, params)
+        path = self._build_path(endpoint, params)
 
-        headers = ExternalApiConfig.headers()
-        headers["Accept"] = "application/json"
-
-        request = urllib.request.Request(
-            url=url,
-            headers=headers,
-            method="GET"
-        )
+        headers = {
+            "x-apisports-key": ExternalApiConfig.API_KEY
+        }
 
         try:
-            with urllib.request.urlopen(request, timeout=self.timeout_seconds) as response:
-                response_text = response.read().decode("utf-8")
-                return json.loads(response_text)
+            if self.scheme != "https":
+                raise RuntimeError("API base URL https olmalı.")
 
-        except urllib.error.HTTPError as error:
-            error_body = error.read().decode("utf-8", errors="ignore")
-
-            raise RuntimeError(
-                f"API HTTP hatası: {error.code} | {error.reason} | {error_body}"
+            connection = http.client.HTTPSConnection(
+                self.host,
+                timeout=self.timeout_seconds
             )
 
-        except urllib.error.URLError as error:
-            raise RuntimeError(
-                f"API bağlantı hatası: {error.reason}"
+            connection.request(
+                method="GET",
+                url=path,
+                headers=headers
             )
+
+            response = connection.getresponse()
+            response_text = response.read().decode("utf-8", errors="ignore")
+
+            try:
+                data = json.loads(response_text)
+            except Exception:
+                raise RuntimeError(
+                    f"API JSON cevabı çözülemedi. HTTP: {response.status} | Cevap: {response_text}"
+                )
+
+            return data
 
         except Exception as error:
             raise RuntimeError(
-                f"Beklenmeyen API client hatası: {error}"
+                f"API client hatası: {error}"
             )
+
+        finally:
+            try:
+                connection.close()
+            except Exception:
+                pass
 
     def status(self):
         return self.get("/status")

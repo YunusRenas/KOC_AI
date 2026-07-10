@@ -9,7 +9,10 @@ ENV_PATH = BASE_DIR / ".env"
 def load_env_file():
     """
     Basit .env okuyucu.
-    Ekstra paket kullanmadan .env içindeki değerleri os.environ içine yükler.
+
+    Önemli:
+    .env içindeki değerler os.environ üzerine yazılır.
+    Böylece bilgisayarda eski/yanlış ortam değişkeni varsa .env değeri esas alınır.
     """
 
     if not ENV_PATH.exists():
@@ -39,7 +42,9 @@ def load_env_file():
             if value.startswith("'") and value.endswith("'"):
                 value = value[1:-1]
 
-            os.environ.setdefault(key, value)
+            # setdefault değil, direkt atama yapıyoruz.
+            # Çünkü .env içindeki değer bizim projemizde ana kaynak olacak.
+            os.environ[key] = value
 
 
 load_env_file()
@@ -52,7 +57,7 @@ class ExternalApiConfig:
 
     TIMEOUT_SECONDS = int(os.getenv("API_FOOTBALL_TIMEOUT_SECONDS", "20"))
 
-    DEFAULT_SEASON = os.getenv("API_FOOTBALL_DEFAULT_SEASON", "2024")
+    DEFAULT_SEASON = os.getenv("API_FOOTBALL_DEFAULT_SEASON", "2025")
     DEFAULT_LEAGUE_ID = os.getenv("API_FOOTBALL_DEFAULT_LEAGUE_ID", "39")
     DEFAULT_COUNTRY = os.getenv("API_FOOTBALL_DEFAULT_COUNTRY", "England")
 
@@ -64,6 +69,9 @@ class ExternalApiConfig:
         if cls.API_KEY == "BURAYA_API_KEY_GELECEK":
             return False
 
+        if "..." in cls.API_KEY:
+            return False
+
         return True
 
     @classmethod
@@ -73,6 +81,9 @@ class ExternalApiConfig:
 
         if cls.API_KEY == "BURAYA_API_KEY_GELECEK":
             return "HENÜZ_GİRİLMEDİ"
+
+        if "..." in cls.API_KEY:
+            return "MASKELENMIS_KEY_YANLIS"
 
         if len(cls.API_KEY) <= 8:
             return "***"
@@ -91,6 +102,7 @@ class ExternalApiConfig:
             "provider_name": cls.PROVIDER_NAME,
             "base_url": cls.BASE_URL,
             "api_key": cls.masked_api_key(),
+            "api_key_length": len(cls.API_KEY),
             "has_api_key": cls.has_api_key(),
             "timeout_seconds": cls.TIMEOUT_SECONDS,
             "default_season": cls.DEFAULT_SEASON,

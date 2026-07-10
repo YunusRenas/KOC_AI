@@ -15,6 +15,21 @@ import {
 } from "recharts";
 import "./App.css";
 
+import {
+  getSportmonksCacheSummary,
+  getSportmonksLeagues,
+  getSportmonksTeams,
+  searchSportmonksTeams,
+  getSportmonksSyncLogs,
+  syncSportmonksCache,
+  getSportmonksPlayerSummary,
+  getSportmonksPlayers,
+  searchSportmonksPlayers,
+  getSportmonksSquads,
+  getSportmonksTeamSquad,
+  syncSportmonksPlayersAndSquads
+} from "./services/sportmonksCacheApi.js";
+
 const API_BASE_URL = "http://127.0.0.1:8000";
 
 function buildUrl(path, params = {}) {
@@ -136,6 +151,7 @@ const menuItems = [
   { id: "compare", label: "Oyuncu Karşılaştır", icon: "📊" },
   { id: "shortlist", label: "Transfer Adayları", icon: "⭐" },
   { id: "coach", label: "AI Koç", icon: "🤖" },
+  { id: "live-data", label: "Canlı Veri", icon: "🌐" },
   { id: "reports", label: "Rapor Geçmişi", icon: "📁" },
   { id: "system", label: "Sistem Sağlığı", icon: "🛡️" }
 ];
@@ -266,6 +282,12 @@ function DashboardQuickActions({ onNavigate }) {
           <span>🤖</span>
           <strong>AI Koç</strong>
           <p>Doğal dille soru sor.</p>
+        </button>
+
+        <button className="quick-action-card" onClick={() => onNavigate("live-data")}>
+          <span>🌐</span>
+          <strong>Canlı Veri</strong>
+          <p>Sportmonks cache verisini görüntüle.</p>
         </button>
       </div>
     </div>
@@ -1141,6 +1163,511 @@ function TransferCandidatesPage({ onComparePlayer }) {
   );
 }
 
+function LiveDataPage() {
+  const [cacheSummary, setCacheSummary] = useState(null);
+  const [playerSummary, setPlayerSummary] = useState(null);
+  const [leagues, setLeagues] = useState([]);
+  const [teams, setTeams] = useState([]);
+  const [players, setPlayers] = useState([]);
+  const [squads, setSquads] = useState([]);
+  const [syncLogs, setSyncLogs] = useState([]);
+  const [teamSearch, setTeamSearch] = useState("Celtic");
+  const [playerSearch, setPlayerSearch] = useState("a");
+  const [selectedTeamSquad, setSelectedTeamSquad] = useState(null);
+  const [selectedTeamName, setSelectedTeamName] = useState("");
+  const [activeTab, setActiveTab] = useState("players");
+  const [loading, setLoading] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [error, setError] = useState("");
+
+  async function loadLiveData() {
+    try {
+      setError("");
+      setLoading(true);
+
+      const [
+        cacheSummaryResult,
+        playerSummaryResult,
+        leaguesResult,
+        teamsResult,
+        playersResult,
+        squadsResult,
+        logsResult
+      ] = await Promise.all([
+        getSportmonksCacheSummary(),
+        getSportmonksPlayerSummary(),
+        getSportmonksLeagues(20),
+        getSportmonksTeams(20),
+        getSportmonksPlayers(20),
+        getSportmonksSquads(20),
+        getSportmonksSyncLogs(10)
+      ]);
+
+      setCacheSummary(cacheSummaryResult.summary || {});
+      setPlayerSummary(playerSummaryResult.summary || {});
+      setLeagues(leaguesResult.data || []);
+      setTeams(teamsResult.data || []);
+      setPlayers(playersResult.data || []);
+      setSquads(squadsResult.data || []);
+      setSyncLogs(logsResult.data || []);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadLiveData();
+  }, []);
+
+  async function runTeamAndLeagueSync() {
+    try {
+      setError("");
+      setSyncing(true);
+
+      await syncSportmonksCache();
+      await loadLiveData();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSyncing(false);
+    }
+  }
+
+  async function runPlayerAndSquadSync() {
+    try {
+      setError("");
+      setSyncing(true);
+
+      await syncSportmonksPlayersAndSquads(3);
+      await loadLiveData();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSyncing(false);
+    }
+  }
+
+  async function runTeamSearch() {
+    try {
+      setError("");
+      const result = await searchSportmonksTeams(teamSearch, 20);
+      setTeams(result.data || []);
+      setActiveTab("teams");
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function runPlayerSearch() {
+    try {
+      setError("");
+      const result = await searchSportmonksPlayers(playerSearch, 30);
+      setPlayers(result.data || []);
+      setActiveTab("players");
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function openTeamSquad(team) {
+    try {
+      setError("");
+      const result = await getSportmonksTeamSquad(team.external_team_id, 100);
+      setSelectedTeamName(team.team_name);
+      setSelectedTeamSquad(result.data || []);
+      setActiveTab("team-squad");
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  const chartData = [
+    {
+      name: "Lig",
+      value: Number(cacheSummary?.league_count || 0)
+    },
+    {
+      name: "Takım",
+      value: Number(cacheSummary?.team_count || 0)
+    },
+    {
+      name: "Oyuncu",
+      value: Number(playerSummary?.player_count || 0)
+    },
+    {
+      name: "Kadro",
+      value: Number(playerSummary?.squad_count || 0)
+    }
+  ];
+
+  return (
+    <div>
+      <PageTitle
+        title="Canlı Veri"
+        description="Sportmonks free API verilerini PostgreSQL cache üzerinden görüntüle."
+      />
+
+      {error && <ErrorBox message={error} />}
+      {loading && <LoadingBox />}
+
+      <div className="stat-grid">
+        <StatCard title="Lig Cache" value={cacheSummary?.league_count || 0} />
+        <StatCard title="Takım Cache" value={cacheSummary?.team_count || 0} />
+        <StatCard title="Oyuncu Cache" value={playerSummary?.player_count || 0} />
+        <StatCard title="Kadro Cache" value={playerSummary?.squad_count || 0} />
+      </div>
+
+      <div className="panel">
+        <div className="panel-header">
+          <h3>Canlı Veri Kontrol Merkezi</h3>
+          <span>
+            Son oyuncu sync: {formatDateTime(playerSummary?.last_player_sync)}
+          </span>
+        </div>
+
+        <div className="tabs">
+          <button className="tab" onClick={loadLiveData}>
+            Yenile
+          </button>
+          <button className="tab" onClick={runTeamAndLeagueSync} disabled={syncing}>
+            Lig/Takım Sync
+          </button>
+          <button className="tab" onClick={runPlayerAndSquadSync} disabled={syncing}>
+            Oyuncu/Kadro Sync
+          </button>
+        </div>
+
+        {syncing && <p className="muted">Sync çalışıyor, lütfen bekle...</p>}
+
+        <div className="chart-box">
+          <ResponsiveContainer width="100%" height={260}>
+            <BarChart data={chartData}>
+              <XAxis dataKey="name" stroke="#9fbfaf" />
+              <YAxis stroke="#9fbfaf" />
+              <Tooltip
+                contentStyle={{
+                  backgroundColor: "#0b1f16",
+                  border: "1px solid #1d4d35",
+                  borderRadius: "10px",
+                  color: "#eefdf4"
+                }}
+              />
+              <Bar dataKey="value" name="Kayıt Sayısı" fill="#22c55e" radius={[6, 6, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+
+      <div className="search-row">
+        <input
+          value={playerSearch}
+          onChange={(e) => setPlayerSearch(e.target.value)}
+          placeholder="Oyuncu ara..."
+        />
+        <button onClick={runPlayerSearch}>Oyuncu Ara</button>
+
+        <input
+          value={teamSearch}
+          onChange={(e) => setTeamSearch(e.target.value)}
+          placeholder="Takım ara..."
+        />
+        <button onClick={runTeamSearch}>Takım Ara</button>
+      </div>
+
+      <div className="tabs">
+        <button
+          className={activeTab === "players" ? "tab active" : "tab"}
+          onClick={() => setActiveTab("players")}
+        >
+          Oyuncular
+        </button>
+
+        <button
+          className={activeTab === "teams" ? "tab active" : "tab"}
+          onClick={() => setActiveTab("teams")}
+        >
+          Takımlar
+        </button>
+
+        <button
+          className={activeTab === "leagues" ? "tab active" : "tab"}
+          onClick={() => setActiveTab("leagues")}
+        >
+          Ligler
+        </button>
+
+        <button
+          className={activeTab === "squads" ? "tab active" : "tab"}
+          onClick={() => setActiveTab("squads")}
+        >
+          Kadro Kayıtları
+        </button>
+
+        <button
+          className={activeTab === "team-squad" ? "tab active" : "tab"}
+          onClick={() => setActiveTab("team-squad")}
+        >
+          Takım Kadrosu
+        </button>
+
+        <button
+          className={activeTab === "logs" ? "tab active" : "tab"}
+          onClick={() => setActiveTab("logs")}
+        >
+          Sync Logları
+        </button>
+      </div>
+
+      {activeTab === "players" && (
+        <div className="panel">
+          <div className="panel-header">
+            <h3>Oyuncular</h3>
+            <span>{players.length} kayıt</span>
+          </div>
+
+          <table>
+            <thead>
+              <tr>
+                <th>Oyuncu</th>
+                <th>Doğum</th>
+                <th>Boy</th>
+                <th>Kilo</th>
+                <th>Pozisyon</th>
+                <th>Sync</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {players.map((player) => (
+                <tr key={player.external_player_id}>
+                  <td>
+                    <strong>{player.player_name || player.display_name}</strong>
+                    <p className="table-subtitle">ID: {player.external_player_id}</p>
+                  </td>
+                  <td>{player.date_of_birth || "-"}</td>
+                  <td>{player.height || "-"}</td>
+                  <td>{player.weight || "-"}</td>
+                  <td>
+                    {player.position_id || "-"} / {player.detailed_position_id || "-"}
+                  </td>
+                  <td>{formatDateTime(player.last_synced_at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          {players.length === 0 && <p className="muted">Oyuncu verisi bulunamadı.</p>}
+        </div>
+      )}
+
+      {activeTab === "teams" && (
+        <div className="panel">
+          <div className="panel-header">
+            <h3>Takımlar</h3>
+            <span>{teams.length} kayıt</span>
+          </div>
+
+          <table>
+            <thead>
+              <tr>
+                <th>Takım</th>
+                <th>Kısa Kod</th>
+                <th>Kuruluş</th>
+                <th>Ülke</th>
+                <th>Kadro</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {teams.map((team) => (
+                <tr key={team.external_team_id}>
+                  <td>
+                    <strong>{team.team_name}</strong>
+                    <p className="table-subtitle">ID: {team.external_team_id}</p>
+                  </td>
+                  <td>{team.short_code || "-"}</td>
+                  <td>{team.founded_year || "-"}</td>
+                  <td>{team.country_name || team.country_id || "-"}</td>
+                  <td>
+                    <button onClick={() => openTeamSquad(team)}>
+                      Kadroyu Aç
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          {teams.length === 0 && <p className="muted">Takım verisi bulunamadı.</p>}
+        </div>
+      )}
+
+      {activeTab === "leagues" && (
+        <div className="panel">
+          <div className="panel-header">
+            <h3>Ligler</h3>
+            <span>{leagues.length} kayıt</span>
+          </div>
+
+          <table>
+            <thead>
+              <tr>
+                <th>Lig</th>
+                <th>Tip</th>
+                <th>Ülke</th>
+                <th>Sync</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {leagues.map((league) => (
+                <tr key={league.external_league_id}>
+                  <td>
+                    <strong>{league.league_name}</strong>
+                    <p className="table-subtitle">ID: {league.external_league_id}</p>
+                  </td>
+                  <td>{league.league_type || "-"}</td>
+                  <td>{league.country_name || league.country_id || "-"}</td>
+                  <td>{formatDateTime(league.last_synced_at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          {leagues.length === 0 && <p className="muted">Lig verisi bulunamadı.</p>}
+        </div>
+      )}
+
+      {activeTab === "squads" && (
+        <div className="panel">
+          <div className="panel-header">
+            <h3>Kadro Kayıtları</h3>
+            <span>{squads.length} kayıt</span>
+          </div>
+
+          <table>
+            <thead>
+              <tr>
+                <th>Takım</th>
+                <th>Oyuncu</th>
+                <th>No</th>
+                <th>Kaptan</th>
+                <th>Başlangıç</th>
+                <th>Bitiş</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {squads.map((squad) => (
+                <tr key={squad.external_squad_id}>
+                  <td>{squad.team_name || squad.external_team_id}</td>
+                  <td>
+                    <strong>{squad.player_name || squad.display_name}</strong>
+                    <p className="table-subtitle">ID: {squad.external_player_id}</p>
+                  </td>
+                  <td>{squad.jersey_number || "-"}</td>
+                  <td>{squad.captain ? "Evet" : "Hayır"}</td>
+                  <td>{squad.start_date || "-"}</td>
+                  <td>{squad.end_date || "-"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          {squads.length === 0 && <p className="muted">Kadro verisi bulunamadı.</p>}
+        </div>
+      )}
+
+      {activeTab === "team-squad" && (
+        <div className="panel">
+          <div className="panel-header">
+            <h3>Takım Kadrosu</h3>
+            <span>{selectedTeamName || "Takım seçilmedi"}</span>
+          </div>
+
+          {!selectedTeamSquad && (
+            <p className="muted">
+              Takımlar sekmesinden “Kadroyu Aç” butonuna bas.
+            </p>
+          )}
+
+          {selectedTeamSquad && (
+            <table>
+              <thead>
+                <tr>
+                  <th>Oyuncu</th>
+                  <th>Forma No</th>
+                  <th>Kaptan</th>
+                  <th>Pozisyon</th>
+                  <th>Sözleşme</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {selectedTeamSquad.map((squad) => (
+                  <tr key={squad.external_squad_id}>
+                    <td>
+                      <strong>{squad.player_name || squad.display_name}</strong>
+                      <p className="table-subtitle">ID: {squad.external_player_id}</p>
+                    </td>
+                    <td>{squad.jersey_number || "-"}</td>
+                    <td>{squad.captain ? "Evet" : "Hayır"}</td>
+                    <td>
+                      {squad.position_id || "-"} / {squad.detailed_position_id || "-"}
+                    </td>
+                    <td>
+                      {squad.start_date || "-"} → {squad.end_date || "-"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
+
+      {activeTab === "logs" && (
+        <div className="panel">
+          <div className="panel-header">
+            <h3>Sync Logları</h3>
+            <span>{syncLogs.length} kayıt</span>
+          </div>
+
+          <table>
+            <thead>
+              <tr>
+                <th>Tip</th>
+                <th>Durum</th>
+                <th>Bulunan</th>
+                <th>Kaydedilen</th>
+                <th>Başlangıç</th>
+                <th>Bitiş</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {syncLogs.map((log, index) => (
+                <tr key={index}>
+                  <td>{log.sync_type}</td>
+                  <td>{log.status}</td>
+                  <td>{log.records_found}</td>
+                  <td>{log.records_inserted_or_updated}</td>
+                  <td>{formatDateTime(log.started_at)}</td>
+                  <td>{formatDateTime(log.finished_at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          {syncLogs.length === 0 && <p className="muted">Sync log bulunamadı.</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function CoachPage() {
   const [message, setMessage] = useState("Salah alınır mı?");
   const [chat, setChat] = useState([]);
@@ -1494,6 +2021,7 @@ function MainPage({ activePage, onNavigate, onComparePlayer, compareInitialPlaye
   if (activePage === "compare") return <ComparisonPage initialLeftName={compareInitialPlayer} />;
   if (activePage === "shortlist") return <TransferCandidatesPage onComparePlayer={onComparePlayer} />;
   if (activePage === "coach") return <CoachPage />;
+  if (activePage === "live-data") return <LiveDataPage />;
   if (activePage === "reports") return <ReportsPage onComparePlayer={onComparePlayer} />;
   if (activePage === "system") return <SystemPage />;
 

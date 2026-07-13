@@ -26,6 +26,7 @@ from ai_coach_chat_service import (
     ai_koc_ornek_sorular_getir
 )
 from sportmonks_cache_routes import router as sportmonks_cache_router
+from unified_routes import router as unified_router
 
 
 # ============================================================
@@ -39,6 +40,7 @@ app = FastAPI(
     version="1.0.0"
 )
 app.include_router(sportmonks_cache_router)
+app.include_router(unified_router)
 
 app.add_middleware(
     CORSMiddleware,

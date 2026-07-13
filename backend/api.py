@@ -27,7 +27,7 @@ from ai_coach_chat_service import (
 )
 from sportmonks_cache_routes import router as sportmonks_cache_router
 from unified_routes import router as unified_router
-
+from unified_dataset_routes import router as unified_dataset_router
 
 # ============================================================
 # KOÇ AI - FASTAPI ANA API DOSYASI
@@ -41,6 +41,7 @@ app = FastAPI(
 )
 app.include_router(sportmonks_cache_router)
 app.include_router(unified_router)
+app.include_router(unified_dataset_router)
 
 app.add_middleware(
     CORSMiddleware,

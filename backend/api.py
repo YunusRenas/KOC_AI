@@ -30,6 +30,7 @@ from unified_routes import router as unified_router
 from unified_dataset_routes import router as unified_dataset_router
 from unified_csv_mapping_routes import router as unified_csv_mapping_router
 from unified_transfermarkt_routes import router as unified_transfermarkt_router
+from unified_global_search_routes import router as unified_global_search_router
 
 # ============================================================
 # KOÇ AI - FASTAPI ANA API DOSYASI
@@ -46,6 +47,7 @@ app.include_router(unified_router)
 app.include_router(unified_dataset_router)
 app.include_router(unified_csv_mapping_router)
 app.include_router(unified_transfermarkt_router)
+app.include_router(unified_global_search_router)
 
 
 app.add_middleware(

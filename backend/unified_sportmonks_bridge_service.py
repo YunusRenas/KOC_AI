@@ -532,7 +532,7 @@ class UnifiedSportmonksBridgeService:
         display_name = self._pick(player_row, ["display_name"])
         firstname = self._pick(player_row, ["firstname", "first_name"])
         lastname = self._pick(player_row, ["lastname", "last_name"])
-        date_of_birth = self._pick(player_row, ["date_of_birth"])
+        date_of_birth_value = self._pick(player_row, ["date_of_birth"])
         gender = self._pick(player_row, ["gender"])
         height = self._pick(player_row, ["height"])
         weight = self._pick(player_row, ["weight"])
@@ -586,7 +586,7 @@ class UnifiedSportmonksBridgeService:
             """,
             (
                 player_name,
-                self._to_str(date_of_birth)
+                self._to_str(date_of_birth_value)
             )
         )
 
@@ -660,7 +660,7 @@ class UnifiedSportmonksBridgeService:
                     display_name,
                     firstname,
                     lastname,
-                    self._to_str(date_of_birth),
+                    self._to_str(date_of_birth_value),
                     birth_country_id,
                     nationality_country_id,
                     self._to_str(gender),
@@ -727,8 +727,8 @@ class UnifiedSportmonksBridgeService:
         if not player_id or not team_id:
             return False, False
 
-        start_date = self._pick(squad_row, ["start_date", "start"])
-        end_date = self._pick(squad_row, ["end_date", "end"])
+        start_date_value = self._pick(squad_row, ["start_date", "start"])
+        end_date_value = self._pick(squad_row, ["end_date", "end"])
         jersey_number = self._pick(squad_row, ["jersey_number"])
 
         cursor.execute(
@@ -746,8 +746,8 @@ class UnifiedSportmonksBridgeService:
                 player_id,
                 team_id,
                 source_id,
-                self._to_str(start_date),
-                self._to_str(end_date)
+                self._to_str(start_date_value),
+                self._to_str(end_date_value)
             )
         )
 
@@ -768,7 +768,7 @@ class UnifiedSportmonksBridgeService:
                 """,
                 (
                     self._to_str(jersey_number),
-                    self._is_current_squad_record(end_date),
+                    self._is_current_squad_record(end_date_value),
                     self._safe_json(squad_row),
                     history_id
                 )
@@ -798,10 +798,10 @@ class UnifiedSportmonksBridgeService:
                 team_id,
                 None,
                 None,
-                self._to_str(start_date),
-                self._to_str(end_date),
+                self._to_str(start_date_value),
+                self._to_str(end_date_value),
                 self._to_str(jersey_number),
-                self._is_current_squad_record(end_date),
+                self._is_current_squad_record(end_date_value),
                 source_id,
                 self._safe_json(squad_row)
             )

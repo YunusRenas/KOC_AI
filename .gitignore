@@ -38,3 +38,9 @@ Thumbs.db
 *.bak
 # Generated outputs
 outputs/
+# Large local football datasets
+backend/data_sources/kaggle/*.csv
+backend/data_sources/github/*.csv
+backend/data_sources/manual/*.csv
+backend/data_sources/processed/*.csv
+backend/data_sources/**/*.zip

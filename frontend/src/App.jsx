@@ -31,6 +31,7 @@ import {
 } from "./services/sportmonksCacheApi.js";
 import GlobalSearchPage from "./pages/GlobalSearchPage.jsx";
 import ScoutPanelPage from "./pages/ScoutPanelPage.jsx";
+import PerformanceStatsPage from "./pages/PerformanceStatsPage.jsx";
 
 const API_BASE_URL = "http://127.0.0.1:8000";
 
@@ -156,6 +157,7 @@ const menuItems = [
   { id: "live-data", label: "Canlı Veri", icon: "🌐" },
   { id: "global-search", label: "Global Arama", icon: "🌍" },
   { id: "scout-panel", label: "Scout Paneli", icon: "🕵️" },
+  { id: "performance-stats", label: "Performans", icon: "📊" },
   { id: "reports", label: "Rapor Geçmişi", icon: "📁" },
   { id: "system", label: "Sistem Sağlığı", icon: "🛡️" }
 ];
@@ -2028,6 +2030,7 @@ function MainPage({ activePage, onNavigate, onComparePlayer, compareInitialPlaye
   if (activePage === "live-data") return <LiveDataPage />;
   if (activePage === "global-search") return <GlobalSearchPage />;
   if (activePage === "scout-panel") return <ScoutPanelPage />;
+  if (activePage === "performance-stats") return <PerformanceStatsPage />;
   if (activePage === "reports") return <ReportsPage onComparePlayer={onComparePlayer} />;
   if (activePage === "system") return <SystemPage />;
 

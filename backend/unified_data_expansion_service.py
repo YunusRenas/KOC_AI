@@ -1,4 +1,6 @@
 import time
+from datetime import date, datetime
+from decimal import Decimal
 
 from db import get_connection
 from unified_transfermarkt_import_service import UnifiedTransfermarktImportService
@@ -6,6 +8,15 @@ from unified_transfermarkt_appearances_import_service import UnifiedTransfermark
 
 
 class UnifiedDataExpansionService:
+    def _clean_value(self, value):
+        if isinstance(value, Decimal):
+            return float(value)
+
+        if isinstance(value, (date, datetime)):
+            return value.isoformat()
+
+        return value
+
     def _fetch_one_dict(self, cursor):
         row = cursor.fetchone()
 
@@ -16,7 +27,7 @@ class UnifiedDataExpansionService:
         result = {}
 
         for index, column in enumerate(columns):
-            result[column] = row[index]
+            result[column] = self._clean_value(row[index])
 
         return result
 
@@ -29,7 +40,7 @@ class UnifiedDataExpansionService:
             item = {}
 
             for index, column in enumerate(columns):
-                item[column] = row[index]
+                item[column] = self._clean_value(row[index])
 
             results.append(item)
 
@@ -38,6 +49,178 @@ class UnifiedDataExpansionService:
     def _get_table_count(self, cursor, table_name):
         cursor.execute(f"SELECT COUNT(*) AS count FROM {table_name};")
         return cursor.fetchone()[0]
+
+    def _get_table_columns(self, cursor, table_name):
+        cursor.execute(
+            """
+            SELECT column_name
+            FROM information_schema.columns
+            WHERE table_schema = 'public'
+            AND table_name = %s
+            ORDER BY ordinal_position;
+            """,
+            (table_name,)
+        )
+
+        rows = cursor.fetchall()
+        return {row[0] for row in rows}
+
+    def _first_existing_column(self, columns, candidates):
+        for candidate in candidates:
+            if candidate in columns:
+                return candidate
+
+        return None
+
+    def _get_latest_import_logs(self, cursor):
+        columns = self._get_table_columns(
+            cursor=cursor,
+            table_name="unified_import_logs"
+        )
+
+        if not columns:
+            return []
+
+        id_column = self._first_existing_column(
+            columns,
+            ["id", "log_id"]
+        )
+
+        source_file_column = self._first_existing_column(
+            columns,
+            [
+                "source_file",
+                "file_name",
+                "filename",
+                "file_path",
+                "source_path",
+                "csv_file",
+                "dataset_file",
+                "source_id"
+            ]
+        )
+
+        import_type_column = self._first_existing_column(
+            columns,
+            [
+                "import_type",
+                "entity_type",
+                "operation_type",
+                "log_type"
+            ]
+        )
+
+        status_column = self._first_existing_column(
+            columns,
+            [
+                "status",
+                "import_status",
+                "result_status"
+            ]
+        )
+
+        imported_rows_column = self._first_existing_column(
+            columns,
+            [
+                "imported_rows",
+                "inserted_rows",
+                "processed_rows",
+                "row_count",
+                "success_count"
+            ]
+        )
+
+        skipped_rows_column = self._first_existing_column(
+            columns,
+            [
+                "skipped_rows",
+                "ignored_rows",
+                "failed_rows",
+                "error_rows",
+                "skip_count"
+            ]
+        )
+
+        error_message_column = self._first_existing_column(
+            columns,
+            [
+                "error_message",
+                "error",
+                "message",
+                "details"
+            ]
+        )
+
+        created_at_column = self._first_existing_column(
+            columns,
+            [
+                "created_at",
+                "started_at",
+                "finished_at",
+                "imported_at",
+                "updated_at"
+            ]
+        )
+
+        select_parts = []
+
+        if id_column:
+            select_parts.append(f"{id_column} AS id")
+        else:
+            select_parts.append("NULL::INT AS id")
+
+        if source_file_column:
+            select_parts.append(f"{source_file_column}::TEXT AS source_file")
+        else:
+            select_parts.append("NULL::TEXT AS source_file")
+
+        if import_type_column:
+            select_parts.append(f"{import_type_column}::TEXT AS import_type")
+        else:
+            select_parts.append("NULL::TEXT AS import_type")
+
+        if status_column:
+            select_parts.append(f"{status_column}::TEXT AS status")
+        else:
+            select_parts.append("NULL::TEXT AS status")
+
+        if imported_rows_column:
+            select_parts.append(f"{imported_rows_column} AS imported_rows")
+        else:
+            select_parts.append("0::INT AS imported_rows")
+
+        if skipped_rows_column:
+            select_parts.append(f"{skipped_rows_column} AS skipped_rows")
+        else:
+            select_parts.append("0::INT AS skipped_rows")
+
+        if error_message_column:
+            select_parts.append(f"{error_message_column}::TEXT AS error_message")
+        else:
+            select_parts.append("NULL::TEXT AS error_message")
+
+        if created_at_column:
+            select_parts.append(f"{created_at_column} AS created_at")
+        else:
+            select_parts.append("NULL::TIMESTAMP AS created_at")
+
+        order_sql = ""
+
+        if id_column:
+            order_sql = f"ORDER BY {id_column} DESC"
+        elif created_at_column:
+            order_sql = f"ORDER BY {created_at_column} DESC"
+
+        query = f"""
+            SELECT
+                {", ".join(select_parts)}
+            FROM unified_import_logs
+            {order_sql}
+            LIMIT 20;
+        """
+
+        cursor.execute(query)
+        return self._fetch_all_dicts(cursor)
 
     def get_expansion_profiles(self):
         return {
@@ -149,23 +332,7 @@ class UnifiedDataExpansionService:
             )
             top_performance_samples = self._fetch_all_dicts(cursor)
 
-            cursor.execute(
-                """
-                SELECT
-                    id,
-                    source_file,
-                    import_type,
-                    status,
-                    imported_rows,
-                    skipped_rows,
-                    error_message,
-                    created_at
-                FROM unified_import_logs
-                ORDER BY id DESC
-                LIMIT 20;
-                """
-            )
-            latest_import_logs = self._fetch_all_dicts(cursor)
+            latest_import_logs = self._get_latest_import_logs(cursor)
 
             return {
                 "ok": True,

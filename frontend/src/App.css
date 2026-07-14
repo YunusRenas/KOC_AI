@@ -1589,3 +1589,95 @@ tbody tr:hover {
     grid-template-columns: 1fr;
   }
 }
+/* Scout Panel Form Fix */
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(160px, 1fr));
+  gap: 16px;
+  margin-top: 18px;
+}
+
+.form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #d8f8e8;
+}
+
+.form-grid input {
+  width: 100%;
+  background: rgba(3, 31, 20, 0.95);
+  border: 1px solid rgba(46, 204, 113, 0.35);
+  color: #f4fff8;
+  border-radius: 12px;
+  padding: 11px 12px;
+  outline: none;
+  font-size: 14px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.form-grid input::placeholder {
+  color: rgba(220, 255, 235, 0.45);
+}
+
+.form-grid input:focus {
+  border-color: rgba(46, 204, 113, 0.9);
+  box-shadow: 0 0 0 3px rgba(46, 204, 113, 0.18);
+  background: rgba(4, 39, 25, 1);
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.button-row button,
+.search-row button,
+.panel button {
+  background: linear-gradient(135deg, #19b66b, #0f7f4d);
+  border: 1px solid rgba(69, 255, 164, 0.35);
+  color: #ffffff;
+  border-radius: 12px;
+  padding: 10px 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+}
+
+.button-row button:hover,
+.search-row button:hover,
+.panel button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(25, 182, 107, 0.22);
+}
+
+.button-row button:active,
+.search-row button:active,
+.panel button:active {
+  transform: translateY(0);
+  opacity: 0.88;
+}
+
+@media (max-width: 1300px) {
+  .form-grid {
+    grid-template-columns: repeat(3, minmax(160px, 1fr));
+  }
+}
+
+@media (max-width: 850px) {
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .button-row {
+    flex-direction: column;
+  }
+
+  .button-row button {
+    width: 100%;
+  }
+}

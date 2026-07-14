@@ -29,6 +29,7 @@ import {
   getSportmonksTeamSquad,
   syncSportmonksPlayersAndSquads
 } from "./services/sportmonksCacheApi.js";
+import GlobalSearchPage from "./pages/GlobalSearchPage.jsx";
 
 const API_BASE_URL = "http://127.0.0.1:8000";
 
@@ -152,6 +153,7 @@ const menuItems = [
   { id: "shortlist", label: "Transfer Adayları", icon: "⭐" },
   { id: "coach", label: "AI Koç", icon: "🤖" },
   { id: "live-data", label: "Canlı Veri", icon: "🌐" },
+  { id: "global-search", label: "Global Arama", icon: "🌍" },
   { id: "reports", label: "Rapor Geçmişi", icon: "📁" },
   { id: "system", label: "Sistem Sağlığı", icon: "🛡️" }
 ];
@@ -2022,6 +2024,7 @@ function MainPage({ activePage, onNavigate, onComparePlayer, compareInitialPlaye
   if (activePage === "shortlist") return <TransferCandidatesPage onComparePlayer={onComparePlayer} />;
   if (activePage === "coach") return <CoachPage />;
   if (activePage === "live-data") return <LiveDataPage />;
+  if (activePage === "global-search") return <GlobalSearchPage />;
   if (activePage === "reports") return <ReportsPage onComparePlayer={onComparePlayer} />;
   if (activePage === "system") return <SystemPage />;
 

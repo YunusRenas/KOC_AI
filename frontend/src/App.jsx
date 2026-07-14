@@ -32,6 +32,7 @@ import {
 import GlobalSearchPage from "./pages/GlobalSearchPage.jsx";
 import ScoutPanelPage from "./pages/ScoutPanelPage.jsx";
 import PerformanceStatsPage from "./pages/PerformanceStatsPage.jsx";
+import PlayerComparePage from "./pages/PlayerComparePage.jsx";
 
 const API_BASE_URL = "http://127.0.0.1:8000";
 
@@ -158,6 +159,7 @@ const menuItems = [
   { id: "global-search", label: "Global Arama", icon: "🌍" },
   { id: "scout-panel", label: "Scout Paneli", icon: "🕵️" },
   { id: "performance-stats", label: "Performans", icon: "📊" },
+  { id: "player-compare", label: "Oyuncu Karşılaştır", icon: "⚖️" },
   { id: "reports", label: "Rapor Geçmişi", icon: "📁" },
   { id: "system", label: "Sistem Sağlığı", icon: "🛡️" }
 ];
@@ -2031,6 +2033,7 @@ function MainPage({ activePage, onNavigate, onComparePlayer, compareInitialPlaye
   if (activePage === "global-search") return <GlobalSearchPage />;
   if (activePage === "scout-panel") return <ScoutPanelPage />;
   if (activePage === "performance-stats") return <PerformanceStatsPage />;
+  if (activePage === "player-compare") return <PlayerComparePage />;
   if (activePage === "reports") return <ReportsPage onComparePlayer={onComparePlayer} />;
   if (activePage === "system") return <SystemPage />;
 

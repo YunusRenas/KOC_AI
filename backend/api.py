@@ -32,6 +32,7 @@ from unified_csv_mapping_routes import router as unified_csv_mapping_router
 from unified_transfermarkt_routes import router as unified_transfermarkt_router
 from unified_global_search_routes import router as unified_global_search_router
 from unified_scout_filter_routes import router as unified_scout_filter_router
+from unified_transfermarkt_appearances_routes import router as unified_transfermarkt_appearances_router
 
 # ============================================================
 # KOÇ AI - FASTAPI ANA API DOSYASI
@@ -752,3 +753,5 @@ def coach_chat_get(
 @app.get("/api/v1/coach/examples")
 def coach_examples():
     return ai_koc_ornek_sorular_getir()
+from unified_transfermarkt_appearances_routes import router as unified_transfermarkt_appearances_router
+app.include_router(unified_transfermarkt_appearances_router)

@@ -35,6 +35,14 @@ class UnifiedScoutFilterService:
         rows = cursor.fetchall()
         return self._rows_to_dicts(cursor, rows)
 
+    def _safe_age_sql(self):
+        return """
+            CASE
+                WHEN p.safe_birth_date IS NULL THEN NULL
+                ELSE EXTRACT(YEAR FROM AGE(CURRENT_DATE, p.safe_birth_date))::INT
+            END
+        """
+
     def get_filter_options(self):
         connection = None
 
@@ -169,6 +177,8 @@ class UnifiedScoutFilterService:
             connection = get_connection()
             cursor = connection.cursor()
 
+            safe_age_sql = self._safe_age_sql()
+
             where_clauses = []
             params = []
 
@@ -221,18 +231,18 @@ class UnifiedScoutFilterService:
 
             if min_age is not None:
                 where_clauses.append(
-                    """
-                    p.date_of_birth IS NOT NULL
-                    AND EXTRACT(YEAR FROM AGE(CURRENT_DATE, p.date_of_birth)) >= %s
+                    f"""
+                    ({safe_age_sql}) IS NOT NULL
+                    AND ({safe_age_sql}) >= %s
                     """
                 )
                 params.append(min_age)
 
             if max_age is not None:
                 where_clauses.append(
-                    """
-                    p.date_of_birth IS NOT NULL
-                    AND EXTRACT(YEAR FROM AGE(CURRENT_DATE, p.date_of_birth)) <= %s
+                    f"""
+                    ({safe_age_sql}) IS NOT NULL
+                    AND ({safe_age_sql}) <= %s
                     """
                 )
                 params.append(max_age)
@@ -261,15 +271,24 @@ class UnifiedScoutFilterService:
             params.append(limit)
 
             query = f"""
+                WITH player_base AS (
+                    SELECT
+                        p.*,
+                        CASE
+                            WHEN p.date_of_birth IS NULL THEN NULL
+                            WHEN p.date_of_birth::text ~ '^\\d{{4}}-\\d{{2}}-\\d{{2}}$'
+                                THEN p.date_of_birth::text::date
+                            ELSE NULL
+                        END AS safe_birth_date
+                    FROM unified_players p
+                )
+
                 SELECT
                     p.id,
                     p.player_name,
                     p.display_name,
                     p.date_of_birth,
-                    CASE
-                        WHEN p.date_of_birth IS NULL THEN NULL
-                        ELSE EXTRACT(YEAR FROM AGE(CURRENT_DATE, p.date_of_birth))::INT
-                    END AS age,
+                    ({safe_age_sql}) AS age,
                     nc.country_name AS nationality_country,
                     p.height,
                     p.weight,
@@ -285,8 +304,8 @@ class UnifiedScoutFilterService:
                     source_info.source_names,
 
                     CASE
-                        WHEN p.date_of_birth IS NOT NULL
-                             AND EXTRACT(YEAR FROM AGE(CURRENT_DATE, p.date_of_birth)) BETWEEN 16 AND 23
+                        WHEN ({safe_age_sql}) IS NOT NULL
+                             AND ({safe_age_sql}) BETWEEN 16 AND 23
                             THEN 25
                         ELSE 0
                     END
@@ -323,7 +342,8 @@ class UnifiedScoutFilterService:
                     END
                     AS scout_score
 
-                FROM unified_players p
+                FROM player_base p
+
                 LEFT JOIN unified_countries nc
                     ON nc.id = p.nationality_country_id
 

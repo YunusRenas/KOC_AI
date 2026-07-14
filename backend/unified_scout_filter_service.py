@@ -297,9 +297,22 @@ class UnifiedScoutFilterService:
                     p.detailed_position,
                     p.data_quality_level,
                     current_team.team_name AS current_team_name,
+
                     latest_value.market_value AS latest_market_value,
                     latest_value.currency AS latest_market_value_currency,
                     latest_value.market_value_date AS latest_market_value_date,
+
+                    performance.total_appearances,
+                    performance.total_minutes,
+                    performance.total_goals,
+                    performance.total_assists,
+                    performance.total_yellow_cards,
+                    performance.total_red_cards,
+                    performance.goal_contributions,
+                    performance.goals_per_90,
+                    performance.assists_per_90,
+                    performance.goal_contributions_per_90,
+
                     source_info.source_codes,
                     source_info.source_names,
 
@@ -307,6 +320,9 @@ class UnifiedScoutFilterService:
                         WHEN ({safe_age_sql}) IS NOT NULL
                              AND ({safe_age_sql}) BETWEEN 16 AND 23
                             THEN 25
+                        WHEN ({safe_age_sql}) IS NOT NULL
+                             AND ({safe_age_sql}) BETWEEN 24 AND 27
+                            THEN 12
                         ELSE 0
                     END
                     +
@@ -317,6 +333,8 @@ class UnifiedScoutFilterService:
                         WHEN latest_value.market_value IS NOT NULL
                              AND latest_value.market_value <= 15000000
                             THEN 12
+                        WHEN latest_value.market_value IS NOT NULL
+                            THEN 5
                         ELSE 0
                     END
                     +
@@ -327,17 +345,33 @@ class UnifiedScoutFilterService:
                     END
                     +
                     CASE
-                        WHEN current_team.team_name IS NOT NULL THEN 15
+                        WHEN current_team.team_name IS NOT NULL THEN 10
                         ELSE 0
                     END
                     +
                     CASE
-                        WHEN latest_value.market_value IS NOT NULL THEN 10
+                        WHEN source_info.source_codes IS NOT NULL THEN 5
                         ELSE 0
                     END
                     +
                     CASE
-                        WHEN source_info.source_codes IS NOT NULL THEN 10
+                        WHEN performance.total_minutes >= 1800 THEN 15
+                        WHEN performance.total_minutes >= 900 THEN 10
+                        WHEN performance.total_minutes >= 300 THEN 5
+                        ELSE 0
+                    END
+                    +
+                    CASE
+                        WHEN performance.goal_contributions >= 20 THEN 15
+                        WHEN performance.goal_contributions >= 10 THEN 10
+                        WHEN performance.goal_contributions >= 5 THEN 5
+                        ELSE 0
+                    END
+                    +
+                    CASE
+                        WHEN performance.goal_contributions_per_90 >= 0.70 THEN 10
+                        WHEN performance.goal_contributions_per_90 >= 0.40 THEN 6
+                        WHEN performance.goal_contributions_per_90 >= 0.20 THEN 3
                         ELSE 0
                     END
                     AS scout_score
@@ -371,6 +405,37 @@ class UnifiedScoutFilterService:
 
                 LEFT JOIN LATERAL (
                     SELECT
+                        COALESCE(SUM(s.appearances), 0)::INT AS total_appearances,
+                        COALESCE(SUM(s.minutes_played), 0)::INT AS total_minutes,
+                        COALESCE(SUM(s.goals), 0)::INT AS total_goals,
+                        COALESCE(SUM(s.assists), 0)::INT AS total_assists,
+                        COALESCE(SUM(s.yellow_cards), 0)::INT AS total_yellow_cards,
+                        COALESCE(SUM(s.red_cards), 0)::INT AS total_red_cards,
+                        (
+                            COALESCE(SUM(s.goals), 0)
+                            + COALESCE(SUM(s.assists), 0)
+                        )::INT AS goal_contributions,
+                        CASE
+                            WHEN COALESCE(SUM(s.minutes_played), 0) > 0
+                                THEN ROUND((COALESCE(SUM(s.goals), 0)::NUMERIC * 90) / COALESCE(SUM(s.minutes_played), 0), 2)
+                            ELSE NULL
+                        END AS goals_per_90,
+                        CASE
+                            WHEN COALESCE(SUM(s.minutes_played), 0) > 0
+                                THEN ROUND((COALESCE(SUM(s.assists), 0)::NUMERIC * 90) / COALESCE(SUM(s.minutes_played), 0), 2)
+                            ELSE NULL
+                        END AS assists_per_90,
+                        CASE
+                            WHEN COALESCE(SUM(s.minutes_played), 0) > 0
+                                THEN ROUND(((COALESCE(SUM(s.goals), 0) + COALESCE(SUM(s.assists), 0))::NUMERIC * 90) / COALESCE(SUM(s.minutes_played), 0), 2)
+                            ELSE NULL
+                        END AS goal_contributions_per_90
+                    FROM unified_player_season_stats s
+                    WHERE s.player_id = p.id
+                ) performance ON TRUE
+
+                LEFT JOIN LATERAL (
+                    SELECT
                         STRING_AGG(DISTINCT ds.source_code, ', ') AS source_codes,
                         STRING_AGG(DISTINCT ds.source_name, ', ') AS source_names
                     FROM unified_external_mappings m
@@ -384,6 +449,8 @@ class UnifiedScoutFilterService:
 
                 ORDER BY
                     scout_score DESC,
+                    performance.goal_contributions DESC NULLS LAST,
+                    performance.total_minutes DESC NULLS LAST,
                     latest_value.market_value DESC NULLS LAST,
                     p.data_quality_level DESC,
                     p.player_name

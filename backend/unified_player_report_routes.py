@@ -1,3 +1,5 @@
+from typing import Optional
+
 from fastapi import APIRouter, Query
 
 from unified_player_report_service import UnifiedPlayerReportService
@@ -7,6 +9,25 @@ router = APIRouter(
     prefix="/api/v1/unified/player-report",
     tags=["Unified Player Scout Report"]
 )
+
+
+def _to_number(value, default=0):
+    if value is None:
+        return default
+
+    try:
+        return float(value)
+    except Exception:
+        return default
+
+
+def _load_score_service():
+    try:
+        from unified_scout_score_service import UnifiedScoutScoreService
+
+        return UnifiedScoutScoreService()
+    except Exception:
+        return None
 
 
 def _apply_player_report_filter(players, filter_mode):
@@ -32,6 +53,97 @@ def _apply_player_report_filter(players, filter_mode):
     return players
 
 
+def _safe_score_players(players):
+    score_service = _load_score_service()
+
+    if score_service is None:
+        return players
+
+    try:
+        return score_service.score_players(players)
+    except Exception:
+        return players
+
+
+def _build_score_input_from_report(report):
+    profile = report.get("profile") or {}
+    performance = report.get("performance_summary") or {}
+    sources = report.get("sources") or []
+
+    player = dict(profile)
+
+    performance_keys = [
+        "total_appearances",
+        "total_starts",
+        "total_minutes",
+        "total_goals",
+        "total_assists",
+        "total_yellow_cards",
+        "total_red_cards",
+        "goal_contributions",
+        "goals_per_90",
+        "assists_per_90",
+        "goal_contributions_per_90",
+        "season_count"
+    ]
+
+    for key in performance_keys:
+        player[key] = performance.get(key)
+
+    source_codes = profile.get("source_codes")
+
+    if not source_codes:
+        source_codes = ", ".join(
+            [
+                str(source.get("source_code"))
+                for source in sources
+                if source.get("source_code")
+            ]
+        )
+
+    player["source_codes"] = source_codes
+
+    source_text = str(source_codes or "").upper()
+
+    total_minutes = _to_number(player.get("total_minutes"), 0)
+    total_appearances = _to_number(player.get("total_appearances"), 0)
+
+    player["has_transfermarkt_source"] = "TRANSFERMARKT" in source_text
+    player["has_performance_data"] = total_minutes > 0 or total_appearances > 0
+
+    return player
+
+
+def _attach_score_v2_to_report(report):
+    if not report.get("ok"):
+        return report
+
+    score_service = _load_score_service()
+
+    if score_service is None:
+        return report
+
+    try:
+        score_input = _build_score_input_from_report(report)
+        score_result = score_service.calculate_score(score_input)
+
+        profile = report.get("profile") or {}
+
+        profile["scout_score_v2"] = score_result.get("score")
+        profile["scout_grade_v2"] = score_result.get("grade")
+        profile["position_group_v2"] = score_result.get("position_group")
+
+        report["profile"] = profile
+        report["scout_score_v2"] = score_result
+        report["decision_v2"] = score_result.get("decision")
+
+        return report
+
+    except Exception as error:
+        report["scout_score_v2_error"] = str(error)
+        return report
+
+
 @router.get("/health")
 def player_report_health():
     return {
@@ -49,52 +161,88 @@ def player_report_health():
 
 @router.get("/search")
 def search_players_for_report(
-    keyword: str | None = Query(default=None),
-    limit: int = Query(default=50, ge=1, le=500),
+    keyword: Optional[str] = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=200),
     filter_mode: str = Query(default="all")
 ):
-    service = UnifiedPlayerReportService()
+    try:
+        service = UnifiedPlayerReportService()
 
-    safe_filter_mode = (filter_mode or "all").strip().lower()
+        safe_filter_mode = (filter_mode or "all").strip().lower()
 
-    if safe_filter_mode not in ["all", "performance", "transfermarkt", "strong"]:
-        safe_filter_mode = "all"
+        if safe_filter_mode not in ["all", "performance", "transfermarkt", "strong"]:
+            safe_filter_mode = "all"
 
-    search_limit = limit
+        safe_keyword = None
 
-    if safe_filter_mode != "all":
-        search_limit = max(limit, 500)
+        if keyword and keyword.strip():
+            safe_keyword = keyword.strip()
 
-    result = service.search_players_for_report(
-        keyword=keyword,
-        limit=search_limit
-    )
+        search_limit = limit
 
-    if not result.get("ok"):
-        result["filter_mode"] = safe_filter_mode
-        return result
+        if safe_filter_mode != "all":
+            search_limit = max(limit, 100)
 
-    players = result.get("data", [])
-    filtered_players = _apply_player_report_filter(
-        players=players,
-        filter_mode=safe_filter_mode
-    )
+        result = service.search_players_for_report(
+            keyword=safe_keyword,
+            limit=search_limit
+        )
 
-    filtered_players = filtered_players[:limit]
+        if not result.get("ok"):
+            result["filter_mode"] = safe_filter_mode
+            return result
 
-    return {
-        "ok": True,
-        "count": len(filtered_players),
-        "filter_mode": safe_filter_mode,
-        "data": filtered_players,
-        "message": "Rapor için oyuncular getirildi. Backend filtreleri uygulandı."
-    }
+        players = result.get("data", [])
+
+        filtered_players = _apply_player_report_filter(
+            players=players,
+            filter_mode=safe_filter_mode
+        )
+
+        scored_players = _safe_score_players(filtered_players)
+        scored_players = scored_players[:limit]
+
+        return {
+            "ok": True,
+            "count": len(scored_players),
+            "filter_mode": safe_filter_mode,
+            "data": scored_players,
+            "message": "Rapor için oyuncular getirildi. Backend filtreleri güvenli şekilde uygulandı."
+        }
+
+    except Exception as error:
+        return {
+            "ok": False,
+            "count": 0,
+            "filter_mode": filter_mode,
+            "data": [],
+            "message": str(error)
+        }
 
 
 @router.get("/{player_id}")
 def get_player_scout_report(player_id: int):
-    service = UnifiedPlayerReportService()
+    try:
+        service = UnifiedPlayerReportService()
 
-    return service.get_player_report(
-        player_id=player_id
-    )
+        report = service.get_player_report(
+            player_id=player_id
+        )
+
+        return _attach_score_v2_to_report(report)
+
+    except Exception as error:
+        return {
+            "ok": False,
+            "player_id": player_id,
+            "profile": None,
+            "performance_summary": {},
+            "season_stats": [],
+            "market_values": [],
+            "transfers": [],
+            "sources": [],
+            "strengths": [],
+            "risks": [],
+            "decision": {},
+            "message": str(error)
+        }

@@ -184,7 +184,7 @@ function DataQualityWarningPanel({ report }) {
     {
       label: "Çoklu kaynak",
       ok: hasMultipleSources,
-      detail: hasMultipleSources ? `${sources.length} kaynak` : `${sources.length} kaynak`,
+      detail: `${sources.length} kaynak`,
     },
   ];
 
@@ -204,6 +204,7 @@ function DataQualityWarningPanel({ report }) {
             className={item.ok ? "quality-check good" : "quality-check bad"}
           >
             <span>{item.ok ? "✅" : "⚠️"}</span>
+
             <div>
               <strong>{item.label}</strong>
               <p>{item.detail}</p>
@@ -573,12 +574,16 @@ export default function PlayerReportPage() {
   const [error, setError] = useState("");
   const [filterMode, setFilterMode] = useState("all");
 
-  async function loadInitialPlayers() {
+  async function loadPlayers(searchKeyword, selectedFilterMode, selectedLimit) {
     try {
       setError("");
       setLoadingSearch(true);
 
-      const result = await searchPlayersForReport("", 30);
+      const result = await searchPlayersForReport(
+        searchKeyword,
+        selectedLimit,
+        selectedFilterMode
+      );
 
       if (!result.ok) {
         throw new Error(result.message || "Rapor oyuncuları alınamadı.");
@@ -592,25 +597,23 @@ export default function PlayerReportPage() {
     }
   }
 
+  async function loadInitialPlayers() {
+    await loadPlayers("", "all", 30);
+  }
+
   async function searchPlayers() {
-    try {
-      setError("");
-      setLoadingSearch(true);
-      setReport(null);
-      setSelectedPlayer(null);
+    setReport(null);
+    setSelectedPlayer(null);
 
-      const result = await searchPlayersForReport(keyword, 50);
+    await loadPlayers(keyword, filterMode, 50);
+  }
 
-      if (!result.ok) {
-        throw new Error(result.message || "Oyuncu araması başarısız oldu.");
-      }
+  async function changeFilterMode(nextFilterMode) {
+    setFilterMode(nextFilterMode);
+    setReport(null);
+    setSelectedPlayer(null);
 
-      setPlayers(result.data || []);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoadingSearch(false);
-    }
+    await loadPlayers(keyword, nextFilterMode, 50);
   }
 
   async function openReport(player) {
@@ -637,18 +640,6 @@ export default function PlayerReportPage() {
     loadInitialPlayers();
   }, []);
 
-  const visiblePlayers = players.filter((player) => {
-    if (filterMode === "performance") {
-      return player.has_performance_data;
-    }
-
-    if (filterMode === "transfermarkt") {
-      return player.has_transfermarkt_source;
-    }
-
-    return true;
-  });
-
   const profile = report?.profile || null;
   const performanceSummary = report?.performance_summary || null;
   const decision = report?.decision || null;
@@ -672,7 +663,7 @@ export default function PlayerReportPage() {
         <div className="panel report-search-panel">
           <div className="panel-header">
             <h3>Oyuncu Ara</h3>
-            <span>{visiblePlayers.length} aday</span>
+            <span>{players.length} aday</span>
           </div>
 
           <div className="search-row">
@@ -696,7 +687,7 @@ export default function PlayerReportPage() {
             <button
               type="button"
               className={filterMode === "all" ? "filter-pill active" : "filter-pill"}
-              onClick={() => setFilterMode("all")}
+              onClick={() => changeFilterMode("all")}
             >
               Tümü
             </button>
@@ -704,7 +695,7 @@ export default function PlayerReportPage() {
             <button
               type="button"
               className={filterMode === "performance" ? "filter-pill active" : "filter-pill"}
-              onClick={() => setFilterMode("performance")}
+              onClick={() => changeFilterMode("performance")}
             >
               Performans Verisi Olanlar
             </button>
@@ -712,14 +703,22 @@ export default function PlayerReportPage() {
             <button
               type="button"
               className={filterMode === "transfermarkt" ? "filter-pill active" : "filter-pill"}
-              onClick={() => setFilterMode("transfermarkt")}
+              onClick={() => changeFilterMode("transfermarkt")}
             >
               Transfermarkt
+            </button>
+
+            <button
+              type="button"
+              className={filterMode === "strong" ? "filter-pill active" : "filter-pill"}
+              onClick={() => changeFilterMode("strong")}
+            >
+              Güçlü Veri
             </button>
           </div>
 
           <div className="report-candidate-list">
-            {visiblePlayers.map((player) => (
+            {players.map((player) => (
               <CandidateCard
                 key={player.id}
                 player={player}
@@ -729,7 +728,7 @@ export default function PlayerReportPage() {
             ))}
           </div>
 
-          {visiblePlayers.length === 0 && (
+          {players.length === 0 && (
             <p className="muted">
               Bu filtreye uygun oyuncu bulunamadı. Aramayı temizleyip tekrar dene.
             </p>

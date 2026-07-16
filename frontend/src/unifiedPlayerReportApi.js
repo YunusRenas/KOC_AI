@@ -19,22 +19,17 @@ async function apiGet(path) {
   return data;
 }
 
-function encodeQuery(value) {
-  return encodeURIComponent(value || "");
-}
+export async function searchPlayersForReport(keyword = "", limit = 50, filterMode = "all") {
+  const params = new URLSearchParams();
 
-export async function getPlayerReportHealth() {
-  return apiGet("/api/v1/unified/player-report/health");
-}
-
-export async function searchPlayersForReport(keyword = "", limit = 50) {
-  const safeKeyword = encodeQuery(keyword);
-
-  if (safeKeyword) {
-    return apiGet(`/api/v1/unified/player-report/search?keyword=${safeKeyword}&limit=${limit}`);
+  if (keyword && keyword.trim() !== "") {
+    params.append("keyword", keyword.trim());
   }
 
-  return apiGet(`/api/v1/unified/player-report/search?limit=${limit}`);
+  params.append("limit", String(limit));
+  params.append("filter_mode", filterMode || "all");
+
+  return apiGet(`/api/v1/unified/player-report/search?${params.toString()}`);
 }
 
 export async function getPlayerScoutReport(playerId) {

@@ -17,7 +17,7 @@ function PageTitle({ title, description }) {
 function ErrorBox({ message }) {
   if (!message) return null;
 
-  return <div className="error-box">{message}</div>;
+  return <div className="error-box">HATA: {message}</div>;
 }
 
 function LoadingBox({ message = "Yükleniyor..." }) {
@@ -85,13 +85,20 @@ function CandidateCard({ player, selected, onClick }) {
     >
       <div>
         <strong>{player.player_name}</strong>
+
         <p>
           {player.current_team_name || "-"} • {player.primary_position || "-"} /{" "}
           {player.detailed_position || "-"}
         </p>
+
         <span>
           G+A: {formatNumber(player.goal_contributions)} • G+A/90:{" "}
           {player.goal_contributions_per_90 ?? "-"}
+        </span>
+
+        <span>
+          Kaynak: {player.source_codes || "-"} •{" "}
+          {player.has_performance_data ? "Performans var" : "Performans yok"}
         </span>
       </div>
 
@@ -99,6 +106,123 @@ function CandidateCard({ player, selected, onClick }) {
         {player.scout_score ?? 0}
       </div>
     </button>
+  );
+}
+
+function DataQualityWarningPanel({ report }) {
+  if (!report) {
+    return null;
+  }
+
+  const profile = report.profile || {};
+  const performance = report.performance_summary || {};
+  const seasonStats = report.season_stats || [];
+  const marketValues = report.market_values || [];
+  const transfers = report.transfers || [];
+  const sources = report.sources || [];
+
+  const sourceCodes = String(profile.source_codes || "");
+  const hasTransfermarkt = sourceCodes.toUpperCase().includes("TRANSFERMARKT");
+  const hasSampleSource = sourceCodes.toUpperCase().includes("SAMPLE");
+  const hasPerformance =
+    Number(performance.total_minutes || 0) > 0 ||
+    Number(performance.total_appearances || 0) > 0 ||
+    seasonStats.length > 0;
+
+  const hasMarketValue = marketValues.length > 0 || profile.latest_market_value;
+  const hasTransferHistory = transfers.length > 0;
+  const hasMultipleSources = sources.length > 1;
+
+  let status = "Sınırlı veri";
+  let statusClass = "warning";
+  let explanation =
+    "Bu oyuncu için bazı veri alanları eksik. Rapor kullanılabilir ama karar verirken dikkatli olunmalı.";
+
+  if (hasTransfermarkt && hasPerformance && hasMarketValue) {
+    status = "Güçlü veri";
+    statusClass = "good";
+    explanation =
+      "Bu oyuncuda kaynak, performans ve piyasa değeri bilgisi mevcut. Rapor daha güvenilir okunabilir.";
+  } else if (hasPerformance || hasTransfermarkt) {
+    status = "Orta seviye veri";
+    statusClass = "medium";
+    explanation =
+      "Bu oyuncuda bazı güçlü veri sinyalleri var ama rapor tam kapsamlı değil.";
+  }
+
+  const checks = [
+    {
+      label: "Transfermarkt kaynağı",
+      ok: hasTransfermarkt,
+      detail: hasTransfermarkt ? "Var" : "Yok",
+    },
+    {
+      label: "Sample veri",
+      ok: !hasSampleSource,
+      detail: hasSampleSource ? "Sample oyuncu olabilir" : "Sample baskın değil",
+    },
+    {
+      label: "Performans verisi",
+      ok: hasPerformance,
+      detail: hasPerformance ? "Var" : "Yok",
+    },
+    {
+      label: "Sezon istatistiği",
+      ok: seasonStats.length > 0,
+      detail: `${seasonStats.length} kayıt`,
+    },
+    {
+      label: "Piyasa değeri",
+      ok: Boolean(hasMarketValue),
+      detail: hasMarketValue ? "Var" : "Yok",
+    },
+    {
+      label: "Transfer geçmişi",
+      ok: hasTransferHistory,
+      detail: hasTransferHistory ? `${transfers.length} kayıt` : "Yok",
+    },
+    {
+      label: "Çoklu kaynak",
+      ok: hasMultipleSources,
+      detail: hasMultipleSources ? `${sources.length} kaynak` : `${sources.length} kaynak`,
+    },
+  ];
+
+  return (
+    <div className={`panel report-quality-panel ${statusClass}`}>
+      <div className="panel-header">
+        <h3>Veri Kalitesi Uyarısı</h3>
+        <span>{status}</span>
+      </div>
+
+      <p className="quality-explanation">{explanation}</p>
+
+      <div className="quality-check-grid">
+        {checks.map((item) => (
+          <div
+            key={item.label}
+            className={item.ok ? "quality-check good" : "quality-check bad"}
+          >
+            <span>{item.ok ? "✅" : "⚠️"}</span>
+            <div>
+              <strong>{item.label}</strong>
+              <p>{item.detail}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {hasSampleSource && !hasPerformance && (
+        <div className="note-box">
+          <strong>Yorum</strong>
+          <p>
+            Bu oyuncu şu anda sample veri kaynağından geliyor ve performans
+            istatistiği bağlı görünmüyor. Daha güçlü rapor için Transfermarkt
+            verisi olan veya performans verisi bulunan oyuncuları seç.
+          </p>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -210,7 +334,7 @@ function PerformanceSummaryPanel({ performance }) {
       <StatCard
         title="Toplam Maç"
         value={formatNumber(performance.total_appearances)}
-        subtitle="kariyer/veri toplamı"
+        subtitle="veri toplamı"
       />
 
       <StatCard
@@ -262,7 +386,9 @@ function NotesPanel({ title, items, icon }) {
   return (
     <div className="panel">
       <div className="panel-header">
-        <h3>{icon} {title}</h3>
+        <h3>
+          {icon} {title}
+        </h3>
         <span>{items.length} not</span>
       </div>
 
@@ -445,13 +571,14 @@ export default function PlayerReportPage() {
   const [loadingSearch, setLoadingSearch] = useState(false);
   const [loadingReport, setLoadingReport] = useState(false);
   const [error, setError] = useState("");
+  const [filterMode, setFilterMode] = useState("all");
 
   async function loadInitialPlayers() {
     try {
       setError("");
       setLoadingSearch(true);
 
-      const result = await searchPlayersForReport("", 20);
+      const result = await searchPlayersForReport("", 30);
 
       if (!result.ok) {
         throw new Error(result.message || "Rapor oyuncuları alınamadı.");
@@ -472,7 +599,7 @@ export default function PlayerReportPage() {
       setReport(null);
       setSelectedPlayer(null);
 
-      const result = await searchPlayersForReport(keyword, 30);
+      const result = await searchPlayersForReport(keyword, 50);
 
       if (!result.ok) {
         throw new Error(result.message || "Oyuncu araması başarısız oldu.");
@@ -510,6 +637,18 @@ export default function PlayerReportPage() {
     loadInitialPlayers();
   }, []);
 
+  const visiblePlayers = players.filter((player) => {
+    if (filterMode === "performance") {
+      return player.has_performance_data;
+    }
+
+    if (filterMode === "transfermarkt") {
+      return player.has_transfermarkt_source;
+    }
+
+    return true;
+  });
+
   const profile = report?.profile || null;
   const performanceSummary = report?.performance_summary || null;
   const decision = report?.decision || null;
@@ -533,7 +672,7 @@ export default function PlayerReportPage() {
         <div className="panel report-search-panel">
           <div className="panel-header">
             <h3>Oyuncu Ara</h3>
-            <span>{players.length} aday</span>
+            <span>{visiblePlayers.length} aday</span>
           </div>
 
           <div className="search-row">
@@ -553,8 +692,34 @@ export default function PlayerReportPage() {
             </button>
           </div>
 
+          <div className="report-filter-row">
+            <button
+              type="button"
+              className={filterMode === "all" ? "filter-pill active" : "filter-pill"}
+              onClick={() => setFilterMode("all")}
+            >
+              Tümü
+            </button>
+
+            <button
+              type="button"
+              className={filterMode === "performance" ? "filter-pill active" : "filter-pill"}
+              onClick={() => setFilterMode("performance")}
+            >
+              Performans Verisi Olanlar
+            </button>
+
+            <button
+              type="button"
+              className={filterMode === "transfermarkt" ? "filter-pill active" : "filter-pill"}
+              onClick={() => setFilterMode("transfermarkt")}
+            >
+              Transfermarkt
+            </button>
+          </div>
+
           <div className="report-candidate-list">
-            {players.map((player) => (
+            {visiblePlayers.map((player) => (
               <CandidateCard
                 key={player.id}
                 player={player}
@@ -564,8 +729,10 @@ export default function PlayerReportPage() {
             ))}
           </div>
 
-          {players.length === 0 && (
-            <p className="muted">Oyuncu bulunamadı.</p>
+          {visiblePlayers.length === 0 && (
+            <p className="muted">
+              Bu filtreye uygun oyuncu bulunamadı. Aramayı temizleyip tekrar dene.
+            </p>
           )}
         </div>
 
@@ -583,6 +750,8 @@ export default function PlayerReportPage() {
           {report && (
             <>
               <ProfilePanel profile={profile} />
+
+              <DataQualityWarningPanel report={report} />
 
               <DecisionPanel decision={decision} />
 

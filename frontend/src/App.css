@@ -1976,3 +1976,122 @@ tbody tr:hover {
     grid-template-columns: 1fr;
   }
 }
+/* Scout report filter buttons */
+.report-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.filter-pill {
+  background: rgba(3, 31, 20, 0.9);
+  border: 1px solid rgba(46, 204, 113, 0.25);
+  color: rgba(245, 255, 249, 0.82);
+  border-radius: 999px;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.filter-pill:hover {
+  border-color: rgba(46, 204, 113, 0.65);
+  background: rgba(5, 45, 29, 0.95);
+}
+
+.filter-pill.active {
+  background: linear-gradient(135deg, #19b66b, #0f7f4d);
+  border-color: rgba(100, 242, 162, 0.75);
+  color: #ffffff;
+}
+/* Scout report filter buttons */
+.report-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.filter-pill {
+  background: rgba(3, 31, 20, 0.9);
+  border: 1px solid rgba(46, 204, 113, 0.25);
+  color: rgba(245, 255, 249, 0.82);
+  border-radius: 999px;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.filter-pill:hover {
+  border-color: rgba(46, 204, 113, 0.65);
+  background: rgba(5, 45, 29, 0.95);
+}
+
+.filter-pill.active {
+  background: linear-gradient(135deg, #19b66b, #0f7f4d);
+  border-color: rgba(100, 242, 162, 0.75);
+  color: #ffffff;
+}
+
+/* Scout report data quality panel */
+.report-quality-panel.good {
+  border-color: rgba(100, 242, 162, 0.55);
+}
+
+.report-quality-panel.medium {
+  border-color: rgba(255, 205, 86, 0.55);
+}
+
+.report-quality-panel.warning {
+  border-color: rgba(255, 99, 99, 0.55);
+}
+
+.quality-explanation {
+  margin: 0 0 16px 0;
+  color: rgba(245, 255, 249, 0.84);
+  line-height: 1.6;
+}
+
+.quality-check-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.quality-check {
+  display: flex;
+  gap: 12px;
+  background: rgba(3, 31, 20, 0.78);
+  border: 1px solid rgba(46, 204, 113, 0.14);
+  border-radius: 14px;
+  padding: 12px;
+}
+
+.quality-check.good {
+  border-color: rgba(100, 242, 162, 0.32);
+}
+
+.quality-check.bad {
+  border-color: rgba(255, 205, 86, 0.32);
+}
+
+.quality-check strong {
+  display: block;
+  color: #f5fff9;
+  margin-bottom: 4px;
+}
+
+.quality-check p {
+  margin: 0;
+  color: rgba(235, 255, 244, 0.72);
+  font-size: 13px;
+}
+
+@media (max-width: 900px) {
+  .quality-check-grid {
+    grid-template-columns: 1fr;
+  }
+}

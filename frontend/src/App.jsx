@@ -35,6 +35,7 @@ import PerformanceStatsPage from "./pages/PerformanceStatsPage.jsx";
 import PlayerComparePage from "./pages/PlayerComparePage.jsx";
 import DataQualityPage from "./pages/DataQualityPage.jsx";
 import DataExpansionPage from "./pages/DataExpansionPage.jsx";
+import PlayerReportPage from "./pages/PlayerReportPage.jsx";
 
 const API_BASE_URL = "http://127.0.0.1:8000";
 
@@ -164,6 +165,7 @@ const menuItems = [
   { id: "player-compare", label: "Oyuncu Karşılaştır", icon: "⚖️" },
   { id: "data-quality", label: "Veri Kalitesi", icon: "🧹" },
   { id: "data-expansion", label: "Veri Genişletme", icon: "📦" },
+  { id: "player-report", label: "Scout Raporu", icon: "📋" },
   { id: "reports", label: "Rapor Geçmişi", icon: "📁" },
   { id: "system", label: "Sistem Sağlığı", icon: "🛡️" }
 ];
@@ -2038,6 +2040,7 @@ function MainPage({ activePage, onNavigate, onComparePlayer, compareInitialPlaye
   if (activePage === "scout-panel") return <ScoutPanelPage />;
   if (activePage === "performance-stats") return <PerformanceStatsPage />;
   if (activePage === "player-compare") return <PlayerComparePage />;
+  if (activePage === "player-report") return <PlayerReportPage />;
   if (activePage === "data-quality") return <DataQualityPage />;
   if (activePage === "data-expansion") return <DataExpansionPage />;
   if (activePage === "reports") return <ReportsPage onComparePlayer={onComparePlayer} />;

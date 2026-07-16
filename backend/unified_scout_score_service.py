@@ -20,16 +20,70 @@ class UnifiedScoutScoreService:
 
         joined_position = f"{primary_position} {detailed_position}"
 
-        if any(word in joined_position for word in ["attack", "forward", "winger", "striker", "centre-forward"]):
+        if any(
+            word in joined_position
+            for word in [
+                "attack",
+                "attacker",
+                "forward",
+                "winger",
+                "striker",
+                "centre-forward",
+                "center-forward",
+                "left-winger",
+                "right-winger",
+                "lw",
+                "rw",
+                "st",
+                "cf",
+                "ss"
+            ]
+        ):
             return "attack"
 
-        if any(word in joined_position for word in ["midfield", "am", "dm", "cm"]):
+        if any(
+            word in joined_position
+            for word in [
+                "midfield",
+                "midfielder",
+                "central midfield",
+                "defensive midfield",
+                "attacking midfield",
+                "am",
+                "dm",
+                "cm",
+                "cam",
+                "cdm"
+            ]
+        ):
             return "midfield"
 
-        if any(word in joined_position for word in ["defender", "back", "centre-back", "left-back", "right-back"]):
+        if any(
+            word in joined_position
+            for word in [
+                "defender",
+                "defence",
+                "defense",
+                "back",
+                "centre-back",
+                "center-back",
+                "left-back",
+                "right-back",
+                "cb",
+                "lb",
+                "rb"
+            ]
+        ):
             return "defender"
 
-        if any(word in joined_position for word in ["goalkeeper", "keeper"]):
+        if any(
+            word in joined_position
+            for word in [
+                "goalkeeper",
+                "keeper",
+                "gk"
+            ]
+        ):
             return "goalkeeper"
 
         return "unknown"
@@ -458,29 +512,140 @@ class UnifiedScoutScoreService:
 
         return "D"
 
-    def _decision_from_score(self, score, grade, risk_penalty):
-        if score >= 80 and risk_penalty <= 8:
+    def _score_level(self, score):
+        if score >= 85:
+            return "Elite"
+        if score >= 75:
+            return "Strong"
+        if score >= 65:
+            return "Watchlist"
+        if score >= 50:
+            return "Limited"
+
+        return "Weak"
+
+    def _confidence_level(self, player, risk_penalty):
+        has_transfermarkt_source = bool(player.get("has_transfermarkt_source"))
+        has_performance_data = bool(player.get("has_performance_data"))
+        total_minutes = self._to_number(player.get("total_minutes"), 0)
+        data_quality_level = self._to_number(player.get("data_quality_level"), 1)
+
+        if (
+            has_transfermarkt_source
+            and has_performance_data
+            and total_minutes >= 900
+            and data_quality_level >= 2
+            and risk_penalty <= 8
+        ):
+            return "High"
+
+        if (
+            has_transfermarkt_source
+            or has_performance_data
+            or total_minutes >= 300
+            or data_quality_level >= 2
+        ):
+            return "Medium"
+
+        return "Low"
+
+    def _build_flags(self, player, score, risk_penalty):
+        green_flags = []
+        red_flags = []
+
+        age = self._to_number(player.get("age"), None)
+        total_minutes = self._to_number(player.get("total_minutes"), 0)
+        goal_contributions = self._to_number(player.get("goal_contributions"), 0)
+        goal_contributions_per_90 = self._to_number(player.get("goal_contributions_per_90"), 0)
+        market_value = self._to_number(player.get("latest_market_value"), None)
+        has_transfermarkt_source = bool(player.get("has_transfermarkt_source"))
+        has_performance_data = bool(player.get("has_performance_data"))
+
+        if has_transfermarkt_source:
+            green_flags.append("Transfermarkt kaynağı mevcut.")
+        else:
+            red_flags.append("Transfermarkt kaynağı yok.")
+
+        if has_performance_data:
+            green_flags.append("Performans verisi mevcut.")
+        else:
+            red_flags.append("Performans verisi yok.")
+
+        if age is not None and age <= 23:
+            green_flags.append("Genç yaş profili olumlu.")
+        elif age is None:
+            red_flags.append("Yaş bilgisi eksik.")
+        elif age >= 34:
+            red_flags.append("Yaş riski yüksek.")
+
+        if total_minutes >= 1800:
+            green_flags.append("Yüksek dakika oynama sinyali var.")
+        elif total_minutes == 0:
+            red_flags.append("Dakika verisi yok.")
+
+        if goal_contributions >= 15:
+            green_flags.append("Gol + asist katkısı güçlü.")
+        elif goal_contributions_per_90 >= 0.45:
+            green_flags.append("90 dakika başına skor katkısı iyi.")
+
+        if market_value is None:
+            red_flags.append("Piyasa değeri eksik.")
+        elif market_value <= 5_000_000:
+            green_flags.append("Maliyet/fırsat dengesi olumlu olabilir.")
+        elif market_value >= 40_000_000:
+            red_flags.append("Piyasa değeri çok yüksek.")
+
+        if risk_penalty >= 15:
+            red_flags.append("Toplam veri riski yüksek.")
+
+        if score >= 75:
+            green_flags.append("Genel Scout Score v2 güçlü.")
+
+        return {
+            "green_flags": green_flags,
+            "red_flags": red_flags
+        }
+
+    def _decision_from_score(self, score, grade, risk_penalty, confidence_level):
+        if score >= 85 and risk_penalty <= 8 and confidence_level == "High":
+            return {
+                "decision": "Elite scout adayı",
+                "recommendation": "Detaylı izleme listesine üst sıradan eklenebilir. Transfer/scout ekibi için güçlü sinyal üretir."
+            }
+
+        if score >= 75 and risk_penalty <= 12:
             return {
                 "decision": "Güçlü scout adayı",
-                "recommendation": "Detaylı izleme listesine üst sıradan eklenebilir."
+                "recommendation": "Detaylı izleme listesine alınmalı. Ek maç ve güncel form kontrolüyle doğrulanmalı."
             }
 
         if score >= 65:
             return {
                 "decision": "Takip edilebilir aday",
-                "recommendation": "Ek maç verisi ve güncel form kontrolüyle izlenmeli."
+                "recommendation": "Scout havuzuna eklenebilir. Veri kalitesi ve pozisyon uyumu artırılarak yeniden değerlendirilmeli."
             }
 
         if score >= 50:
             return {
                 "decision": "Sınırlı ama izlenebilir",
-                "recommendation": "Veri kalitesi artırılırsa yeniden değerlendirilmeli."
+                "recommendation": "Şu an ana hedef değil. Daha fazla performans ve kaynak verisi gelirse yeniden incelenmeli."
             }
 
         return {
             "decision": "Düşük öncelik / veri yetersiz",
             "recommendation": "Şu an güçlü transfer/scout kararı için yeterli sinyal yok."
         }
+
+    def _build_summary(self, player, final_score, grade, score_level, confidence_level, position_group):
+        player_name = self._to_text(player.get("player_name")) or "Oyuncu"
+        team_name = self._to_text(player.get("current_team_name")) or "takım bilgisi yok"
+        position = self._to_text(player.get("detailed_position")) or self._to_text(player.get("primary_position")) or "pozisyon belirsiz"
+
+        return (
+            f"{player_name} için Scout Score v2 {final_score} ({grade}) olarak hesaplandı. "
+            f"Seviye: {score_level}. Güven seviyesi: {confidence_level}. "
+            f"Oyuncu grubu: {position_group}. Takım: {team_name}. Pozisyon: {position}."
+        )
 
     def calculate_score(self, player):
         position_group = self._detect_position_group(player)
@@ -508,16 +673,40 @@ class UnifiedScoutScoreService:
 
         final_score = round(final_score, 2)
         grade = self._grade_score(final_score)
+        score_level = self._score_level(final_score)
+        confidence_level = self._confidence_level(
+            player=player,
+            risk_penalty=risk_penalty["score"]
+        )
+
         decision = self._decision_from_score(
             score=final_score,
             grade=grade,
+            risk_penalty=risk_penalty["score"],
+            confidence_level=confidence_level
+        )
+
+        flags = self._build_flags(
+            player=player,
+            score=final_score,
             risk_penalty=risk_penalty["score"]
+        )
+
+        summary = self._build_summary(
+            player=player,
+            final_score=final_score,
+            grade=grade,
+            score_level=score_level,
+            confidence_level=confidence_level,
+            position_group=position_group
         )
 
         return {
             "ok": True,
             "score": final_score,
             "grade": grade,
+            "score_level": score_level,
+            "confidence_level": confidence_level,
             "position_group": position_group,
             "raw_score": round(raw_score, 2),
             "risk_penalty": risk_penalty["score"],
@@ -528,6 +717,9 @@ class UnifiedScoutScoreService:
                 performance_score,
                 risk_penalty
             ],
+            "green_flags": flags["green_flags"],
+            "red_flags": flags["red_flags"],
+            "summary": summary,
             "decision": decision,
             "message": "Scout Score v2 hesaplandı."
         }
@@ -541,8 +733,13 @@ class UnifiedScoutScoreService:
             enriched_player = dict(player)
             enriched_player["scout_score_v2"] = score_result["score"]
             enriched_player["scout_grade_v2"] = score_result["grade"]
+            enriched_player["score_level_v2"] = score_result["score_level"]
+            enriched_player["confidence_level_v2"] = score_result["confidence_level"]
             enriched_player["position_group_v2"] = score_result["position_group"]
             enriched_player["score_breakdown_v2"] = score_result["breakdown"]
+            enriched_player["score_green_flags_v2"] = score_result["green_flags"]
+            enriched_player["score_red_flags_v2"] = score_result["red_flags"]
+            enriched_player["score_summary_v2"] = score_result["summary"]
             enriched_player["score_decision_v2"] = score_result["decision"]
 
             scored_players.append(enriched_player)

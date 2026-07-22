@@ -435,10 +435,16 @@ class UnifiedTeamFitService:
 
         return {
             "score": 3,
-            "message": "Oyuncu pozisyon ihtiyacıyla zayıf eşleşiyor."
+            "message": "Oyuncu pozisyon ihtiyacıyla doğrudan eşleşmiyor. Bu yüzden düşük pozisyon uyumu verildi fakat aday havuzundan çıkarılmadı."
         }
 
-    def _build_team_fit_decision(self, final_score, confidence_level):
+    def _build_team_fit_decision(self, final_score, confidence_level, position_match=True):
+        if not position_match and final_score >= 70:
+            return {
+                "decision": "Güçlü ama pozisyon dışı aday",
+                "recommendation": "Oyuncu genel olarak güçlü görünüyor fakat istenen pozisyonla doğrudan eşleşmediği için ikinci öncelikli alternatif olarak izlenmeli."
+            }
+
         if final_score >= 80 and confidence_level == "High":
             return {
                 "decision": "Takıma güçlü uyum",
@@ -489,6 +495,11 @@ class UnifiedTeamFitService:
         max_market_value=None,
         preferred_age_max=None
     ):
+        position_match = self._position_matches_need(
+            player=player,
+            position_need=position_need
+        )
+
         position_fit = self._position_fit_score(
             player=player,
             position_need=position_need
@@ -525,21 +536,32 @@ class UnifiedTeamFitService:
 
         decision = self._build_team_fit_decision(
             final_score=final_score,
-            confidence_level=confidence_level
+            confidence_level=confidence_level,
+            position_match=position_match
         )
 
         player_name = player.get("player_name") or "Oyuncu"
         target_team = team_name or "seçilen takım"
         target_position = position_need or "genel ihtiyaç"
 
+        position_match_label = (
+            "Pozisyon ihtiyacıyla eşleşiyor"
+            if position_match
+            else "Pozisyon ihtiyacıyla doğrudan eşleşmiyor"
+        )
+
         summary = (
             f"{player_name} için {target_team} takımına uyum skoru {final_score} olarak hesaplandı. "
-            f"Pozisyon ihtiyacı: {target_position}. Güven seviyesi: {confidence_level}."
+            f"Pozisyon ihtiyacı: {target_position}. "
+            f"Pozisyon durumu: {position_match_label}. "
+            f"Güven seviyesi: {confidence_level}."
         )
 
         return {
             "team_fit_score": final_score,
             "confidence_level": confidence_level,
+            "position_match": position_match,
+            "position_match_label": position_match_label,
             "decision": decision,
             "summary": summary,
             "breakdown": [
@@ -665,26 +687,6 @@ class UnifiedTeamFitService:
                     """
                 )
                 params.extend([search_value, search_value, search_value])
-
-            position_terms = self._get_position_search_terms(position_need)
-
-            if position_terms:
-                position_conditions = []
-
-                for term in position_terms:
-                    position_conditions.append(
-                        """
-                        (
-                            LOWER(COALESCE(p.primary_position, '')) LIKE LOWER(%s)
-                            OR LOWER(COALESCE(p.detailed_position, '')) LIKE LOWER(%s)
-                        )
-                        """
-                    )
-                    params.extend([f"%{term}%", f"%{term}%"])
-
-                where_parts.append(
-                    "(" + " OR ".join(position_conditions) + ")"
-                )
 
             where_sql = ""
 
@@ -850,12 +852,14 @@ class UnifiedTeamFitService:
                 params=tuple(params)
             )
 
+            position_terms = self._get_position_search_terms(position_need)
+
             return {
                 "ok": True,
                 "count": len(data),
                 "data": data,
                 "position_terms": position_terms,
-                "message": "Takım uyumu için aday oyuncular getirildi."
+                "message": "Takım uyumu için geniş aday havuzu getirildi. Pozisyon filtresi SQL tarafında eleme yapmadan skor tarafında değerlendirildi."
             }
 
         except Exception as error:
@@ -883,7 +887,7 @@ class UnifiedTeamFitService:
         candidate_result = self.search_candidate_players(
             keyword=keyword,
             position_need=position_need,
-            limit=max(limit, 100)
+            limit=max(limit, 200)
         )
 
         if not candidate_result.get("ok"):
@@ -910,6 +914,8 @@ class UnifiedTeamFitService:
             enriched_player["scout_grade_v2"] = scout_score.get("grade")
             enriched_player["score_level_v2"] = scout_score.get("score_level")
             enriched_player["confidence_level_v2"] = scout_score.get("confidence_level")
+            enriched_player["position_match"] = fit_result.get("position_match")
+            enriched_player["position_match_label"] = fit_result.get("position_match_label")
             enriched_player["team_fit_score"] = fit_result.get("team_fit_score")
             enriched_player["team_fit_confidence"] = fit_result.get("confidence_level")
             enriched_player["team_fit_decision"] = fit_result.get("decision")
@@ -920,6 +926,7 @@ class UnifiedTeamFitService:
 
         analyzed_players.sort(
             key=lambda item: (
+                1 if item.get("position_match") else 0,
                 item.get("team_fit_score") or 0,
                 item.get("scout_score_v2") or 0,
                 item.get("goal_contributions") or 0,
@@ -940,5 +947,5 @@ class UnifiedTeamFitService:
             "max_market_value": max_market_value,
             "preferred_age_max": preferred_age_max,
             "data": analyzed_players,
-            "message": "Takım uyumu analizi tamamlandı."
+            "message": "Takım uyumu analizi tamamlandı. Pozisyon eşleşmeyen oyuncular silinmedi, düşük öncelikli olarak skorlandı."
         }

@@ -20,6 +20,18 @@ def print_fit_result(title, result):
     print("Need:", result.get("position_need"))
     print("Position terms:", result.get("position_terms"))
 
+    matched_count = 0
+    unmatched_count = 0
+
+    for player in result.get("data", [])[:20]:
+        if player.get("position_match"):
+            matched_count += 1
+        else:
+            unmatched_count += 1
+
+    print("İlk 20 içinde pozisyon eşleşen:", matched_count)
+    print("İlk 20 içinde pozisyon dışı alternatif:", unmatched_count)
+
     for player in result.get("data", [])[:10]:
         print_line()
         print(
@@ -27,6 +39,10 @@ def print_fit_result(title, result):
             f"{player.get('player_name')} | "
             f"Takım: {player.get('current_team_name')} | "
             f"Pozisyon: {player.get('primary_position')} / {player.get('detailed_position')}"
+        )
+        print(
+            f"Position Match: {player.get('position_match')} | "
+            f"{player.get('position_match_label')}"
         )
         print(
             f"Team Fit: {player.get('team_fit_score')} | "
@@ -46,27 +62,9 @@ def print_fit_result(title, result):
 
 
 def test_unified_team_fit_service():
-    print("🔍 Unified Team Fit Service pozisyon alias testi başlıyor...")
+    print("🔍 Unified Team Fit Service geniş aday havuzu testi başlıyor...")
 
     service = UnifiedTeamFitService()
-
-    print_title("1) Takım arama testi")
-    team_result = service.search_teams(
-        keyword="real",
-        limit=10
-    )
-
-    print("OK:", team_result.get("ok"))
-    print("Count:", team_result.get("count"))
-    print("Message:", team_result.get("message"))
-
-    for team in team_result.get("data", [])[:5]:
-        print(
-            f"{team.get('id')} | "
-            f"{team.get('team_name')} | "
-            f"Ülke: {team.get('country_name')} | "
-            f"Kaynak: {team.get('source_code')}"
-        )
 
     kanat_result = service.analyze_team_fit(
         team_name="Real Madrid",
@@ -74,30 +72,30 @@ def test_unified_team_fit_service():
         keyword="",
         max_market_value=50_000_000,
         preferred_age_max=26,
-        limit=10
+        limit=20
     )
 
     print_fit_result(
-        title="2) Türkçe pozisyon testi: kanat",
+        title="1) Kanat ihtiyacı - eşleşenler üstte, diğerleri düşük öncelikte",
         result=kanat_result
     )
 
-    winger_result = service.analyze_team_fit(
+    stoper_result = service.analyze_team_fit(
         team_name="Real Madrid",
-        position_need="winger",
+        position_need="stoper",
         keyword="",
         max_market_value=50_000_000,
-        preferred_age_max=26,
-        limit=10
+        preferred_age_max=28,
+        limit=20
     )
 
     print_fit_result(
-        title="3) İngilizce pozisyon testi: winger",
-        result=winger_result
+        title="2) Stoper ihtiyacı - eşleşenler üstte, diğerleri düşük öncelikte",
+        result=stoper_result
     )
 
     print_line()
-    print("✅ Unified Team Fit Service pozisyon alias testi tamamlandı.")
+    print("✅ Unified Team Fit Service geniş aday havuzu testi tamamlandı.")
 
 
 if __name__ == "__main__":

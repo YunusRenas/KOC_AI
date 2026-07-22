@@ -58,6 +58,26 @@ function FitStatCard({ title, value, subtitle }) {
   );
 }
 
+function PositionMatchBadge({ player, large = false }) {
+  const isMatch = Boolean(player?.position_match);
+
+  return (
+    <span
+      className={
+        isMatch
+          ? large
+            ? "position-badge match large"
+            : "position-badge match"
+          : large
+            ? "position-badge alternative large"
+            : "position-badge alternative"
+      }
+    >
+      {isMatch ? "✅ Pozisyon Uyumlu" : "⚠️ Pozisyon Dışı Alternatif"}
+    </span>
+  );
+}
+
 function TeamCard({ team, selected, onClick }) {
   return (
     <button
@@ -91,6 +111,8 @@ function PlayerFitCard({ player, selected, onClick }) {
           {player.current_team_name || "-"} • {player.primary_position || "-"} /{" "}
           {player.detailed_position || "-"}
         </p>
+
+        <PositionMatchBadge player={player} />
 
         <span>
           Team Fit: {player.team_fit_score ?? "-"} • Scout v2:{" "}
@@ -209,6 +231,8 @@ function TeamFitDetailPanel({ player }) {
               {player.current_team_name || "-"} • {player.primary_position || "-"} /{" "}
               {player.detailed_position || "-"}
             </p>
+
+            <PositionMatchBadge player={player} large />
           </div>
 
           <div className="decision-badge big">
@@ -240,6 +264,11 @@ function TeamFitDetailPanel({ player }) {
 
         <div className="mini-grid">
           <div className="mini-card">
+            <p>Pozisyon Durumu</p>
+            <h3>{player.position_match ? "Uyumlu" : "Alternatif"}</h3>
+          </div>
+
+          <div className="mini-card">
             <p>Yaş</p>
             <h3>{player.age ?? "-"}</h3>
           </div>
@@ -258,11 +287,11 @@ function TeamFitDetailPanel({ player }) {
               )}
             </h3>
           </div>
+        </div>
 
-          <div className="mini-card">
-            <p>Kaynak</p>
-            <h3>{player.source_codes || "-"}</h3>
-          </div>
+        <div className="note-box">
+          <strong>Pozisyon Açıklaması</strong>
+          <p>{player.position_match_label || "-"}</p>
         </div>
       </div>
 
@@ -299,7 +328,7 @@ function TeamFitDetailPanel({ player }) {
         <div className="quality-check-grid">
           {breakdown.map((item) => (
             <div key={item.label} className="quality-check good">
-              <span>✅</span>
+              <span>{item.label === "Pozisyon uyumu" && !player.position_match ? "⚠️" : "✅"}</span>
 
               <div>
                 <strong>

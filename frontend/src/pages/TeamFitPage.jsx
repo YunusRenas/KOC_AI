@@ -1,0 +1,453 @@
+import { useState } from "react";
+
+import {
+  searchTeamsForTeamFit,
+  analyzeTeamFit,
+} from "../services/unifiedTeamFitApi.js";
+
+function PageTitle({ title, description }) {
+  return (
+    <div className="page-title">
+      <h2>{title}</h2>
+      <p>{description}</p>
+    </div>
+  );
+}
+
+function ErrorBox({ message }) {
+  if (!message) return null;
+
+  return <div className="error-box">HATA: {message}</div>;
+}
+
+function formatNumber(value) {
+  if (value === null || value === undefined || value === "") {
+    return "-";
+  }
+
+  const number = Number(value);
+
+  if (Number.isNaN(number)) {
+    return String(value);
+  }
+
+  return number.toLocaleString("tr-TR");
+}
+
+function formatMoney(value, currency = "EUR") {
+  if (value === null || value === undefined || value === "") {
+    return "-";
+  }
+
+  const number = Number(value);
+
+  if (Number.isNaN(number)) {
+    return `${value} ${currency || ""}`;
+  }
+
+  return `${number.toLocaleString("tr-TR")} ${currency || ""}`;
+}
+
+function FitStatCard({ title, value, subtitle }) {
+  return (
+    <div className="stat-card">
+      <p>{title}</p>
+      <h3>{value ?? "-"}</h3>
+      <span>{subtitle}</span>
+    </div>
+  );
+}
+
+function TeamCard({ team, selected, onClick }) {
+  return (
+    <button
+      type="button"
+      className={selected ? "report-candidate-card selected" : "report-candidate-card"}
+      onClick={onClick}
+    >
+      <div>
+        <strong>{team.team_name}</strong>
+        <p>{team.country_name || "-"}</p>
+        <span>Kaynak: {team.source_code || "-"}</span>
+        <span>Veri kalitesi: {team.data_quality_level ?? "-"}</span>
+      </div>
+    </button>
+  );
+}
+
+function PlayerFitCard({ player, selected, onClick }) {
+  const decision = player.team_fit_decision || {};
+
+  return (
+    <button
+      type="button"
+      className={selected ? "report-candidate-card selected" : "report-candidate-card"}
+      onClick={onClick}
+    >
+      <div>
+        <strong>{player.player_name}</strong>
+
+        <p>
+          {player.current_team_name || "-"} • {player.primary_position || "-"} /{" "}
+          {player.detailed_position || "-"}
+        </p>
+
+        <span>
+          Team Fit: {player.team_fit_score ?? "-"} • Scout v2:{" "}
+          {player.scout_score_v2 ?? "-"} • Grade: {player.scout_grade_v2 || "-"}
+        </span>
+
+        <span>
+          Confidence: {player.team_fit_confidence || "-"} •{" "}
+          {decision.decision || "-"}
+        </span>
+
+        <span>
+          Yaş: {player.age ?? "-"} • Değer:{" "}
+          {formatMoney(player.latest_market_value, player.latest_market_value_currency)}
+        </span>
+      </div>
+
+      <div className="decision-badge">
+        {player.team_fit_score ?? 0}
+      </div>
+    </button>
+  );
+}
+
+function TeamFitDetailPanel({ player }) {
+  if (!player) {
+    return (
+      <div className="panel empty-panel">
+        Soldan bir oyuncu seç. Takım uyumu detayı burada görünecek.
+      </div>
+    );
+  }
+
+  const decision = player.team_fit_decision || {};
+  const breakdown = player.team_fit_breakdown || [];
+
+  return (
+    <>
+      <div className="panel player-detail-panel">
+        <div className="player-header large">
+          <div>
+            <p className="eyebrow">Takım Uyumu Adayı</p>
+            <h3>{player.player_name}</h3>
+            <p>
+              {player.current_team_name || "-"} • {player.primary_position || "-"} /{" "}
+              {player.detailed_position || "-"}
+            </p>
+          </div>
+
+          <div className="decision-badge big">
+            {player.team_fit_score ?? 0}
+          </div>
+        </div>
+
+        <div className="mini-grid">
+          <div className="mini-card">
+            <p>Team Fit</p>
+            <h3>{player.team_fit_score ?? "-"}</h3>
+          </div>
+
+          <div className="mini-card">
+            <p>Scout v2</p>
+            <h3>{player.scout_score_v2 ?? "-"}</h3>
+          </div>
+
+          <div className="mini-card">
+            <p>Grade</p>
+            <h3>{player.scout_grade_v2 || "-"}</h3>
+          </div>
+
+          <div className="mini-card">
+            <p>Confidence</p>
+            <h3>{player.team_fit_confidence || "-"}</h3>
+          </div>
+        </div>
+
+        <div className="mini-grid">
+          <div className="mini-card">
+            <p>Yaş</p>
+            <h3>{player.age ?? "-"}</h3>
+          </div>
+
+          <div className="mini-card">
+            <p>Uyruk</p>
+            <h3>{player.nationality_country || "-"}</h3>
+          </div>
+
+          <div className="mini-card">
+            <p>Piyasa Değeri</p>
+            <h3>
+              {formatMoney(
+                player.latest_market_value,
+                player.latest_market_value_currency
+              )}
+            </h3>
+          </div>
+
+          <div className="mini-card">
+            <p>Kaynak</p>
+            <h3>{player.source_codes || "-"}</h3>
+          </div>
+        </div>
+      </div>
+
+      <div className="panel decision-panel">
+        <div className="panel-header">
+          <h3>Takım Uyumu Kararı</h3>
+          <span>KOÇ AI Team Fit v1</span>
+        </div>
+
+        <div className="decision-result">
+          <h2>{decision.decision || "-"}</h2>
+          <p>{decision.recommendation || "-"}</p>
+        </div>
+      </div>
+
+      <div className="panel">
+        <div className="panel-header">
+          <h3>Takım Uyumu Özeti</h3>
+          <span>otomatik yorum</span>
+        </div>
+
+        <div className="note-box">
+          <strong>Özet</strong>
+          <p>{player.team_fit_summary || "-"}</p>
+        </div>
+      </div>
+
+      <div className="panel report-quality-panel good">
+        <div className="panel-header">
+          <h3>Team Fit Kırılımı</h3>
+          <span>{breakdown.length} kriter</span>
+        </div>
+
+        <div className="quality-check-grid">
+          {breakdown.map((item) => (
+            <div key={item.label} className="quality-check good">
+              <span>✅</span>
+
+              <div>
+                <strong>
+                  {item.label}: {item.score} / {item.max_score}
+                </strong>
+                <p>{item.message}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="stat-grid">
+        <FitStatCard
+          title="Toplam Dakika"
+          value={formatNumber(player.total_minutes)}
+          subtitle="oynanmış dakika"
+        />
+
+        <FitStatCard
+          title="Toplam Maç"
+          value={formatNumber(player.total_appearances)}
+          subtitle="performans verisi"
+        />
+
+        <FitStatCard
+          title="Gol + Asist"
+          value={formatNumber(player.goal_contributions)}
+          subtitle="skor katkısı"
+        />
+
+        <FitStatCard
+          title="G+A / 90"
+          value={player.goal_contributions_per_90 ?? "-"}
+          subtitle="90 dakika başına"
+        />
+      </div>
+    </>
+  );
+}
+
+export default function TeamFitPage() {
+  const [teamKeyword, setTeamKeyword] = useState("");
+  const [teams, setTeams] = useState([]);
+  const [selectedTeam, setSelectedTeam] = useState(null);
+
+  const [positionNeed, setPositionNeed] = useState("winger");
+  const [playerKeyword, setPlayerKeyword] = useState("");
+  const [maxMarketValue, setMaxMarketValue] = useState("50000000");
+  const [preferredAgeMax, setPreferredAgeMax] = useState("26");
+
+  const [players, setPlayers] = useState([]);
+  const [selectedPlayer, setSelectedPlayer] = useState(null);
+
+  const [loadingTeams, setLoadingTeams] = useState(false);
+  const [loadingAnalyze, setLoadingAnalyze] = useState(false);
+  const [error, setError] = useState("");
+
+  async function searchTeams() {
+    try {
+      setError("");
+      setLoadingTeams(true);
+
+      const result = await searchTeamsForTeamFit(teamKeyword, 20);
+
+      if (!result.ok) {
+        throw new Error(result.message || "Takım araması başarısız oldu.");
+      }
+
+      setTeams(result.data || []);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoadingTeams(false);
+    }
+  }
+
+  async function runAnalysis() {
+    try {
+      setError("");
+      setLoadingAnalyze(true);
+      setSelectedPlayer(null);
+
+      const result = await analyzeTeamFit({
+        teamName: selectedTeam?.team_name || teamKeyword || "",
+        positionNeed,
+        keyword: playerKeyword,
+        maxMarketValue,
+        preferredAgeMax,
+        limit: 30,
+      });
+
+      if (!result.ok) {
+        throw new Error(result.message || "Takım uyumu analizi başarısız oldu.");
+      }
+
+      setPlayers(result.data || []);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoadingAnalyze(false);
+    }
+  }
+
+  return (
+    <div>
+      <PageTitle
+        title="Takım Uyumu Analizi"
+        description="Seçilen takım ve pozisyon ihtiyacına göre oyuncu adaylarını Team Fit skoru ile sırala."
+      />
+
+      {error && <ErrorBox message={error} />}
+
+      <div className="report-layout">
+        <div className="panel report-search-panel">
+          <div className="panel-header">
+            <h3>Takım ve İhtiyaç</h3>
+            <span>{players.length} aday</span>
+          </div>
+
+          <div className="search-row">
+            <input
+              value={teamKeyword}
+              onChange={(event) => setTeamKeyword(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  searchTeams();
+                }
+              }}
+              placeholder="Takım ara: Real, Barcelona..."
+            />
+
+            <button onClick={searchTeams}>
+              {loadingTeams ? "Aranıyor..." : "Takım Ara"}
+            </button>
+          </div>
+
+          <div className="report-candidate-list compact">
+            {teams.map((team) => (
+              <TeamCard
+                key={team.id}
+                team={team}
+                selected={selectedTeam?.id === team.id}
+                onClick={() => setSelectedTeam(team)}
+              />
+            ))}
+          </div>
+
+          {selectedTeam && (
+            <div className="note-box">
+              <strong>Seçilen takım</strong>
+              <p>{selectedTeam.team_name}</p>
+            </div>
+          )}
+
+          <div className="form-grid">
+            <label>
+              Pozisyon ihtiyacı
+              <input
+                value={positionNeed}
+                onChange={(event) => setPositionNeed(event.target.value)}
+                placeholder="winger, striker, midfield, kanat..."
+              />
+            </label>
+
+            <label>
+              Oyuncu arama kelimesi
+              <input
+                value={playerKeyword}
+                onChange={(event) => setPlayerKeyword(event.target.value)}
+                placeholder="Boş bırakabilirsin"
+              />
+            </label>
+
+            <label>
+              Maksimum piyasa değeri
+              <input
+                value={maxMarketValue}
+                onChange={(event) => setMaxMarketValue(event.target.value)}
+                placeholder="50000000"
+              />
+            </label>
+
+            <label>
+              Maksimum yaş
+              <input
+                value={preferredAgeMax}
+                onChange={(event) => setPreferredAgeMax(event.target.value)}
+                placeholder="26"
+              />
+            </label>
+          </div>
+
+          <button className="wide-action-button" onClick={runAnalysis}>
+            {loadingAnalyze ? "Analiz yapılıyor..." : "Takım Uyumu Analiz Et"}
+          </button>
+
+          <div className="report-candidate-list">
+            {players.map((player) => (
+              <PlayerFitCard
+                key={player.id}
+                player={player}
+                selected={selectedPlayer?.id === player.id}
+                onClick={() => setSelectedPlayer(player)}
+              />
+            ))}
+          </div>
+
+          {players.length === 0 && (
+            <p className="muted">
+              Henüz takım uyumu adayı yok. Takım ve pozisyon seçip analiz et.
+            </p>
+          )}
+        </div>
+
+        <div className="report-main">
+          <TeamFitDetailPanel player={selectedPlayer} />
+        </div>
+      </div>
+    </div>
+  );
+}

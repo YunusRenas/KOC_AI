@@ -2222,3 +2222,94 @@ tbody tr:hover {
 .team-fit-sort-label select:focus {
   border-color: rgba(46, 204, 113, 0.8);
 }
+/* Team Fit Top 3 Candidates */
+.top-candidates-panel {
+  margin-bottom: 16px;
+}
+
+.top-candidate-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+.top-candidate-card {
+  width: 100%;
+  text-align: left;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px;
+  border: 1px solid rgba(46, 204, 113, 0.2);
+  background: rgba(3, 31, 20, 0.78);
+  color: #f5fff9;
+  border-radius: 16px;
+  padding: 14px;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.top-candidate-card:hover {
+  border-color: rgba(46, 204, 113, 0.6);
+  transform: translateY(-1px);
+}
+
+.top-candidate-card.selected {
+  border-color: rgba(46, 204, 113, 0.95);
+  box-shadow: 0 0 0 1px rgba(46, 204, 113, 0.35);
+}
+
+.rank-medal {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #19b66b, #0f7f4d);
+  border: 1px solid rgba(100, 242, 162, 0.6);
+  color: #ffffff;
+  font-weight: 900;
+}
+
+.top-candidate-content {
+  display: grid;
+  gap: 6px;
+}
+
+.top-candidate-content strong {
+  font-size: 15px;
+}
+
+.top-candidate-content p {
+  margin: 0;
+  color: rgba(245, 255, 249, 0.72);
+  font-size: 13px;
+}
+
+.top-candidate-score-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.top-candidate-score-row span {
+  display: grid;
+  gap: 4px;
+  background: rgba(9, 48, 32, 0.7);
+  border: 1px solid rgba(46, 204, 113, 0.14);
+  border-radius: 12px;
+  padding: 8px;
+  color: rgba(245, 255, 249, 0.64);
+  font-size: 11px;
+}
+
+.top-candidate-score-row b {
+  color: #f5fff9;
+  font-size: 15px;
+}
+
+.top-candidate-decision {
+  margin-top: 4px !important;
+  color: #86efac !important;
+  font-weight: 800;
+}

@@ -240,6 +240,82 @@ function ResultFilterToolbar({
   );
 }
 
+function TopCandidateCard({ player, rank, selected, onClick }) {
+  const decision = player.team_fit_decision || {};
+
+  return (
+    <button
+      type="button"
+      className={selected ? "top-candidate-card selected" : "top-candidate-card"}
+      onClick={onClick}
+    >
+      <div className="rank-medal">
+        {rank}
+      </div>
+
+      <div className="top-candidate-content">
+        <strong>{player.player_name}</strong>
+
+        <p>
+          {player.current_team_name || "-"} • {player.primary_position || "-"}
+        </p>
+
+        <PositionMatchBadge player={player} />
+
+        <div className="top-candidate-score-row">
+          <span>
+            Team Fit
+            <b>{player.team_fit_score ?? "-"}</b>
+          </span>
+
+          <span>
+            Scout v2
+            <b>{player.scout_score_v2 ?? "-"}</b>
+          </span>
+
+          <span>
+            Grade
+            <b>{player.scout_grade_v2 || "-"}</b>
+          </span>
+        </div>
+
+        <p className="top-candidate-decision">
+          {decision.decision || "-"}
+        </p>
+      </div>
+    </button>
+  );
+}
+
+function TopCandidatesPanel({ players, selectedPlayer, onSelectPlayer }) {
+  if (!players || players.length === 0) {
+    return null;
+  }
+
+  const topPlayers = players.slice(0, 3);
+
+  return (
+    <div className="panel top-candidates-panel">
+      <div className="panel-header">
+        <h3>En İyi 3 Aday</h3>
+        <span>mevcut filtre ve sıralamaya göre</span>
+      </div>
+
+      <div className="top-candidate-grid">
+        {topPlayers.map((player, index) => (
+          <TopCandidateCard
+            key={player.id}
+            player={player}
+            rank={index + 1}
+            selected={selectedPlayer?.id === player.id}
+            onClick={() => onSelectPlayer(player)}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function AnalysisMetaPanel({ analysisMeta }) {
   if (!analysisMeta) {
     return (
@@ -710,6 +786,12 @@ export default function TeamFitPage() {
         </div>
 
         <div className="report-main">
+          <TopCandidatesPanel
+            players={visiblePlayers}
+            selectedPlayer={selectedPlayer}
+            onSelectPlayer={setSelectedPlayer}
+          />
+
           <TeamFitDetailPanel player={selectedPlayer} />
         </div>
       </div>

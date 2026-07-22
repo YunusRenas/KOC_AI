@@ -320,6 +320,7 @@ function TeamCard({ team, selected, onClick }) {
 function PlayerFitCard({ player, selected, onClick }) {
   const decision = player.team_fit_decision || {};
   const missingDataWarnings = getMissingDataWarnings(player);
+  const weightProfile = player.weight_profile || {};
 
   return (
     <button
@@ -336,6 +337,12 @@ function PlayerFitCard({ player, selected, onClick }) {
         </p>
 
         <PositionMatchBadge player={player} />
+
+        {weightProfile.profile_name && (
+          <span className="weight-profile-mini">
+            ⚖️ {weightProfile.profile_name}
+          </span>
+        )}
 
         {missingDataWarnings.length > 0 && (
           <span className="card-warning-line">
@@ -464,9 +471,47 @@ function ResultFilterToolbar({
   );
 }
 
+function WeightProfilePanel({ weightProfile, compact = false }) {
+  if (!weightProfile) {
+    return null;
+  }
+
+  const weights = weightProfile.weights || {};
+  const entries = [
+    { key: "position", label: "Pozisyon", value: weights.position },
+    { key: "age", label: "Yaş", value: weights.age },
+    { key: "market", label: "Piyasa", value: weights.market },
+    { key: "performance", label: "Performans", value: weights.performance },
+    { key: "source", label: "Veri Güveni", value: weights.source },
+  ];
+
+  return (
+    <div className={compact ? "weight-profile-panel compact" : "weight-profile-panel"}>
+      <div className="weight-profile-header">
+        <div>
+          <strong>⚖️ {weightProfile.profile_name || "Ağırlık profili"}</strong>
+          <p>{weightProfile.description || "Bu analiz pozisyona göre ağırlıklandırıldı."}</p>
+        </div>
+
+        <span>{weightProfile.need_group || "general"}</span>
+      </div>
+
+      <div className="weight-profile-grid">
+        {entries.map((item) => (
+          <div key={item.key} className="weight-profile-card">
+            <p>{item.label}</p>
+            <h3>{item.value ?? "-"}</h3>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function TopCandidateCard({ player, rank, selected, onClick }) {
   const decision = player.team_fit_decision || {};
   const warningCount = getMissingDataWarnings(player).length;
+  const weightProfile = player.weight_profile || {};
 
   return (
     <button
@@ -486,6 +531,12 @@ function TopCandidateCard({ player, rank, selected, onClick }) {
         </p>
 
         <PositionMatchBadge player={player} />
+
+        {weightProfile.profile_name && (
+          <span className="weight-profile-mini">
+            ⚖️ {weightProfile.profile_name}
+          </span>
+        )}
 
         {warningCount > 0 && (
           <span className="card-warning-line">
@@ -568,26 +619,33 @@ function AnalysisMetaPanel({ analysisMeta }) {
   const positionTerms = analysisMeta.position_terms || [];
 
   return (
-    <div className="note-box">
-      <strong>Analiz Bilgisi</strong>
+    <>
+      <div className="note-box">
+        <strong>Analiz Bilgisi</strong>
 
-      <p>
-        Takım: {analysisMeta.team_name || "-"} • İhtiyaç:{" "}
-        {analysisMeta.position_need || "-"} • Aday sayısı:{" "}
-        {analysisMeta.count ?? 0}
-      </p>
+        <p>
+          Takım: {analysisMeta.team_name || "-"} • İhtiyaç:{" "}
+          {analysisMeta.position_need || "-"} • Aday sayısı:{" "}
+          {analysisMeta.count ?? 0}
+        </p>
 
-      <p>
-        Maksimum piyasa değeri:{" "}
-        {formatMoney(analysisMeta.max_market_value, "EUR")} • Maksimum yaş:{" "}
-        {analysisMeta.preferred_age_max || "-"}
-      </p>
+        <p>
+          Maksimum piyasa değeri:{" "}
+          {formatMoney(analysisMeta.max_market_value, "EUR")} • Maksimum yaş:{" "}
+          {analysisMeta.preferred_age_max || "-"}
+        </p>
 
-      <p>
-        Backend pozisyon terimleri:{" "}
-        {positionTerms.length > 0 ? positionTerms.join(", ") : "-"}
-      </p>
-    </div>
+        <p>
+          Backend pozisyon terimleri:{" "}
+          {positionTerms.length > 0 ? positionTerms.join(", ") : "-"}
+        </p>
+      </div>
+
+      <WeightProfilePanel
+        weightProfile={analysisMeta.weight_profile}
+        compact
+      />
+    </>
   );
 }
 
@@ -678,6 +736,15 @@ function TeamFitDetailPanel({ player }) {
         </div>
       </div>
 
+      <div className="panel weight-profile-detail-panel">
+        <div className="panel-header">
+          <h3>Skor Ağırlık Profili</h3>
+          <span>pozisyona göre hesaplama</span>
+        </div>
+
+        <WeightProfilePanel weightProfile={player.weight_profile} />
+      </div>
+
       <div className="panel decision-panel">
         <div className="panel-header">
           <h3>Takım Uyumu Kararı</h3>
@@ -736,8 +803,18 @@ function TeamFitDetailPanel({ player }) {
 
               <div>
                 <strong>
-                  {item.label}: {item.score} / {item.max_score}
+                  {item.label}: raw {item.score} / {item.max_score}
                 </strong>
+
+                <p>
+                  Ağırlık: {item.weight ?? "-"} • Ağırlıklı katkı:{" "}
+                  {item.weighted_score ?? "-"}
+                </p>
+
+                {item.performance_profile && (
+                  <p>Performans profili: {item.performance_profile}</p>
+                )}
+
                 <p>{item.message}</p>
               </div>
             </div>
@@ -884,6 +961,7 @@ export default function TeamFitPage() {
         team_name: result.team_name,
         position_need: result.position_need,
         position_terms: result.position_terms || [],
+        weight_profile: result.weight_profile || null,
         keyword: result.keyword,
         max_market_value: result.max_market_value,
         preferred_age_max: result.preferred_age_max,

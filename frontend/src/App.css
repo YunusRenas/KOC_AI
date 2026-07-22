@@ -2175,3 +2175,50 @@ tbody tr:hover {
   padding: 8px 13px;
   font-size: 13px;
 }
+/* Team Fit Filter Toolbar */
+.team-fit-toolbar {
+  margin-top: 16px;
+  padding: 14px;
+  border-radius: 16px;
+  background: rgba(3, 31, 20, 0.7);
+  border: 1px solid rgba(46, 204, 113, 0.18);
+  display: grid;
+  gap: 12px;
+}
+
+.team-fit-toolbar strong {
+  color: #f5fff9;
+}
+
+.team-fit-toolbar p {
+  margin: 4px 0 0;
+  color: rgba(245, 255, 249, 0.66);
+  font-size: 13px;
+}
+
+.team-fit-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.team-fit-sort-label {
+  display: grid;
+  gap: 6px;
+  color: rgba(245, 255, 249, 0.82);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.team-fit-sort-label select {
+  background: rgba(3, 31, 20, 0.95);
+  border: 1px solid rgba(46, 204, 113, 0.24);
+  color: #f5fff9;
+  border-radius: 12px;
+  padding: 11px 12px;
+  outline: none;
+}
+
+.team-fit-sort-label select:focus {
+  border-color: rgba(46, 204, 113, 0.8);
+}

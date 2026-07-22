@@ -48,6 +48,16 @@ function formatMoney(value, currency = "EUR") {
   return `${number.toLocaleString("tr-TR")} ${currency || ""}`;
 }
 
+function toNumber(value, defaultValue = 0) {
+  const number = Number(value);
+
+  if (Number.isNaN(number)) {
+    return defaultValue;
+  }
+
+  return number;
+}
+
 function FitStatCard({ title, value, subtitle }) {
   return (
     <div className="stat-card">
@@ -165,6 +175,67 @@ function PositionQuickButtons({ selectedPosition, onSelect }) {
           {option.label}
         </button>
       ))}
+    </div>
+  );
+}
+
+function ResultFilterToolbar({
+  resultFilter,
+  setResultFilter,
+  sortMode,
+  setSortMode,
+  totalCount,
+  visibleCount,
+}) {
+  return (
+    <div className="team-fit-toolbar">
+      <div>
+        <strong>Sonuç Filtreleri</strong>
+        <p>
+          Gösterilen: {visibleCount} / {totalCount}
+        </p>
+      </div>
+
+      <div className="team-fit-filter-row">
+        <button
+          type="button"
+          className={resultFilter === "all" ? "filter-pill active" : "filter-pill"}
+          onClick={() => setResultFilter("all")}
+        >
+          Tümü
+        </button>
+
+        <button
+          type="button"
+          className={resultFilter === "match" ? "filter-pill active" : "filter-pill"}
+          onClick={() => setResultFilter("match")}
+        >
+          Pozisyon Uyumlu
+        </button>
+
+        <button
+          type="button"
+          className={resultFilter === "alternative" ? "filter-pill active" : "filter-pill"}
+          onClick={() => setResultFilter("alternative")}
+        >
+          Pozisyon Dışı Alternatif
+        </button>
+      </div>
+
+      <label className="team-fit-sort-label">
+        Sıralama
+        <select
+          value={sortMode}
+          onChange={(event) => setSortMode(event.target.value)}
+        >
+          <option value="team-fit">Team Fit yüksekten düşüğe</option>
+          <option value="scout-v2">Scout v2 yüksekten düşüğe</option>
+          <option value="youngest">En genç adaylar</option>
+          <option value="cheapest">En düşük piyasa değeri</option>
+          <option value="minutes">En çok süre alanlar</option>
+          <option value="contribution">En yüksek G+A</option>
+        </select>
+      </label>
     </div>
   );
 }
@@ -370,6 +441,47 @@ function TeamFitDetailPanel({ player }) {
   );
 }
 
+function getVisiblePlayers(players, resultFilter, sortMode) {
+  let nextPlayers = [...players];
+
+  if (resultFilter === "match") {
+    nextPlayers = nextPlayers.filter((player) => player.position_match);
+  }
+
+  if (resultFilter === "alternative") {
+    nextPlayers = nextPlayers.filter((player) => !player.position_match);
+  }
+
+  nextPlayers.sort((a, b) => {
+    if (sortMode === "scout-v2") {
+      return toNumber(b.scout_score_v2) - toNumber(a.scout_score_v2);
+    }
+
+    if (sortMode === "youngest") {
+      return toNumber(a.age, 999) - toNumber(b.age, 999);
+    }
+
+    if (sortMode === "cheapest") {
+      return (
+        toNumber(a.latest_market_value, 999999999999) -
+        toNumber(b.latest_market_value, 999999999999)
+      );
+    }
+
+    if (sortMode === "minutes") {
+      return toNumber(b.total_minutes) - toNumber(a.total_minutes);
+    }
+
+    if (sortMode === "contribution") {
+      return toNumber(b.goal_contributions) - toNumber(a.goal_contributions);
+    }
+
+    return toNumber(b.team_fit_score) - toNumber(a.team_fit_score);
+  });
+
+  return nextPlayers;
+}
+
 export default function TeamFitPage() {
   const [teamKeyword, setTeamKeyword] = useState("");
   const [teams, setTeams] = useState([]);
@@ -384,9 +496,14 @@ export default function TeamFitPage() {
   const [selectedPlayer, setSelectedPlayer] = useState(null);
   const [analysisMeta, setAnalysisMeta] = useState(null);
 
+  const [resultFilter, setResultFilter] = useState("all");
+  const [sortMode, setSortMode] = useState("team-fit");
+
   const [loadingTeams, setLoadingTeams] = useState(false);
   const [loadingAnalyze, setLoadingAnalyze] = useState(false);
   const [error, setError] = useState("");
+
+  const visiblePlayers = getVisiblePlayers(players, resultFilter, sortMode);
 
   async function searchTeams() {
     try {
@@ -412,6 +529,8 @@ export default function TeamFitPage() {
       setError("");
       setLoadingAnalyze(true);
       setSelectedPlayer(null);
+      setResultFilter("all");
+      setSortMode("team-fit");
 
       const result = await analyzeTeamFit({
         teamName: selectedTeam?.team_name || teamKeyword || "",
@@ -555,8 +674,19 @@ export default function TeamFitPage() {
 
           <AnalysisMetaPanel analysisMeta={analysisMeta} />
 
+          {players.length > 0 && (
+            <ResultFilterToolbar
+              resultFilter={resultFilter}
+              setResultFilter={setResultFilter}
+              sortMode={sortMode}
+              setSortMode={setSortMode}
+              totalCount={players.length}
+              visibleCount={visiblePlayers.length}
+            />
+          )}
+
           <div className="report-candidate-list">
-            {players.map((player) => (
+            {visiblePlayers.map((player) => (
               <PlayerFitCard
                 key={player.id}
                 player={player}
@@ -569,6 +699,12 @@ export default function TeamFitPage() {
           {players.length === 0 && (
             <p className="muted">
               Henüz takım uyumu adayı yok. Takım ve pozisyon seçip analiz et.
+            </p>
+          )}
+
+          {players.length > 0 && visiblePlayers.length === 0 && (
+            <p className="muted">
+              Bu filtreye uygun aday bulunamadı. “Tümü” filtresini seçebilirsin.
             </p>
           )}
         </div>

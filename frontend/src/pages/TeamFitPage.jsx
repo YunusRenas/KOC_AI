@@ -725,7 +725,82 @@ function AnalysisMetaPanel({ analysisMeta }) {
   );
 }
 
-function TeamFitDetailPanel({ player }) {
+function ProfileComparisonPanel({
+  player,
+  comparisonRows,
+  loading,
+  error,
+  onCompare,
+}) {
+  return (
+    <div className="profile-comparison-box">
+      <div className="profile-comparison-actions">
+        <div>
+          <strong>Aynı Oyuncu / Farklı Profil Skorları</strong>
+          <p>
+            Bu işlem seçili oyuncuyu auto, hücum, düşük maliyet, veri güveni,
+            genç potansiyel ve güvenli tercih profillerinde tekrar analiz eder.
+          </p>
+        </div>
+
+        <button type="button" onClick={onCompare} disabled={loading || !player}>
+          {loading ? "Karşılaştırılıyor..." : "Profilleri Karşılaştır"}
+        </button>
+      </div>
+
+      {error && <div className="mini-error-box">{error}</div>}
+
+      {comparisonRows.length > 0 && (
+        <div className="profile-comparison-table">
+          <div className="profile-comparison-row header">
+            <span>Profil</span>
+            <span>Team Fit</span>
+            <span>Karar</span>
+            <span>Güven</span>
+          </div>
+
+          {comparisonRows.map((row) => (
+            <div
+              key={row.mode}
+              className={
+                row.ok
+                  ? "profile-comparison-row"
+                  : "profile-comparison-row failed"
+              }
+            >
+              <span>
+                <strong>{row.label}</strong>
+                <small>{row.profile_name || row.mode}</small>
+              </span>
+
+              <span>
+                <b>{row.team_fit_score ?? "-"}</b>
+              </span>
+
+              <span>{row.decision || row.message || "-"}</span>
+
+              <span>{row.confidence || "-"}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {comparisonRows.length === 0 && !loading && (
+        <p className="profile-comparison-empty">
+          Karşılaştırma henüz yapılmadı.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function TeamFitDetailPanel({
+  player,
+  profileComparison,
+  profileComparisonLoading,
+  profileComparisonError,
+  onCompareProfiles,
+}) {
   if (!player) {
     return (
       <div className="panel empty-panel">
@@ -819,6 +894,21 @@ function TeamFitDetailPanel({ player }) {
         </div>
 
         <WeightProfilePanel weightProfile={player.weight_profile} />
+      </div>
+
+      <div className="panel profile-comparison-panel">
+        <div className="panel-header">
+          <h3>Profil Karşılaştırması</h3>
+          <span>aynı oyuncu / farklı ağırlık</span>
+        </div>
+
+        <ProfileComparisonPanel
+          player={player}
+          comparisonRows={profileComparison}
+          loading={profileComparisonLoading}
+          error={profileComparisonError}
+          onCompare={onCompareProfiles}
+        />
       </div>
 
       <div className="panel decision-panel">
@@ -984,6 +1074,10 @@ export default function TeamFitPage() {
   const [selectedPlayer, setSelectedPlayer] = useState(null);
   const [analysisMeta, setAnalysisMeta] = useState(null);
 
+  const [profileComparison, setProfileComparison] = useState([]);
+  const [profileComparisonLoading, setProfileComparisonLoading] = useState(false);
+  const [profileComparisonError, setProfileComparisonError] = useState("");
+
   const [resultFilter, setResultFilter] = useState("all");
   const [sortMode, setSortMode] = useState("team-fit");
 
@@ -1033,6 +1127,8 @@ export default function TeamFitPage() {
       setError("");
       setLoadingAnalyze(true);
       setSelectedPlayer(null);
+      setProfileComparison([]);
+      setProfileComparisonError("");
       setResultFilter("all");
       setSortMode("team-fit");
 
@@ -1069,14 +1165,120 @@ export default function TeamFitPage() {
     }
   }
 
+  async function runProfileComparison() {
+    if (!selectedPlayer) {
+      return;
+    }
+
+    try {
+      setProfileComparisonLoading(true);
+      setProfileComparisonError("");
+      setProfileComparison([]);
+
+      const activeProfiles =
+        weightProfiles && weightProfiles.length > 0
+          ? weightProfiles
+          : DEFAULT_WEIGHT_PROFILES;
+
+      const rows = [];
+
+      for (const profile of activeProfiles) {
+        try {
+          const result = await analyzeTeamFit({
+            teamName: selectedTeam?.team_name || teamKeyword || "",
+            positionNeed,
+            keyword: selectedPlayer.player_name || selectedPlayer.display_name || "",
+            maxMarketValue,
+            preferredAgeMax,
+            weightProfileMode: profile.mode,
+            limit: 50,
+          });
+
+          if (!result.ok) {
+            rows.push({
+              mode: profile.mode,
+              label: profile.label,
+              ok: false,
+              message: result.message || "Analiz başarısız.",
+            });
+            continue;
+          }
+
+          const candidates = result.data || [];
+
+          let matchedPlayer = candidates.find(
+            (candidate) => String(candidate.id) === String(selectedPlayer.id)
+          );
+
+          if (!matchedPlayer) {
+            matchedPlayer = candidates.find(
+              (candidate) =>
+                String(candidate.player_name || "").toLowerCase() ===
+                String(selectedPlayer.player_name || "").toLowerCase()
+            );
+          }
+
+          if (!matchedPlayer) {
+            rows.push({
+              mode: profile.mode,
+              label: profile.label,
+              ok: false,
+              message: "Oyuncu bu profil analizinde bulunamadı.",
+            });
+            continue;
+          }
+
+          const decision = matchedPlayer.team_fit_decision || {};
+          const matchedProfile = matchedPlayer.weight_profile || {};
+
+          rows.push({
+            mode: profile.mode,
+            label: profile.label,
+            ok: true,
+            profile_name: matchedProfile.profile_name || profile.label,
+            team_fit_score: matchedPlayer.team_fit_score,
+            decision: decision.decision || "-",
+            confidence: matchedPlayer.team_fit_confidence || "-",
+            position_match: matchedPlayer.position_match,
+          });
+        } catch (err) {
+          rows.push({
+            mode: profile.mode,
+            label: profile.label,
+            ok: false,
+            message: err.message || "Profil karşılaştırması başarısız.",
+          });
+        }
+      }
+
+      rows.sort((a, b) => toNumber(b.team_fit_score, -1) - toNumber(a.team_fit_score, -1));
+
+      setProfileComparison(rows);
+    } catch (err) {
+      setProfileComparisonError(err.message || "Profil karşılaştırması yapılamadı.");
+    } finally {
+      setProfileComparisonLoading(false);
+    }
+  }
+
   function selectPosition(position) {
     setPositionNeed(position);
     setSelectedPlayer(null);
+    setProfileComparison([]);
+    setProfileComparisonError("");
   }
 
   function selectWeightProfile(mode) {
     setWeightProfileMode(mode);
     setSelectedPlayer(null);
+    setProfileComparison([]);
+    setProfileComparisonError("");
+  }
+
+  function handleSelectPlayer(player) {
+    setSelectedPlayer(player);
+    setProfileComparison([]);
+    setProfileComparisonError("");
   }
 
   return (
@@ -1209,7 +1411,7 @@ export default function TeamFitPage() {
                 key={player.id}
                 player={player}
                 selected={selectedPlayer?.id === player.id}
-                onClick={() => setSelectedPlayer(player)}
+                onClick={() => handleSelectPlayer(player)}
               />
             ))}
           </div>
@@ -1231,10 +1433,16 @@ export default function TeamFitPage() {
           <TopCandidatesPanel
             players={visiblePlayers}
             selectedPlayer={selectedPlayer}
-            onSelectPlayer={setSelectedPlayer}
+            onSelectPlayer={handleSelectPlayer}
           />
 
-          <TeamFitDetailPanel player={selectedPlayer} />
+          <TeamFitDetailPanel
+            player={selectedPlayer}
+            profileComparison={profileComparison}
+            profileComparisonLoading={profileComparisonLoading}
+            profileComparisonError={profileComparisonError}
+            onCompareProfiles={runProfileComparison}
+          />
         </div>
       </div>
     </div>

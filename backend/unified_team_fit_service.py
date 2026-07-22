@@ -228,6 +228,153 @@ class UnifiedTeamFitService:
 
         return cleaned_terms
 
+    def _detect_need_group(self, position_need):
+        normalized_need = self._normalize(position_need)
+        terms = self._get_position_search_terms(position_need)
+        joined_terms = " ".join(terms)
+
+        combined_text = f"{normalized_need} {joined_terms}"
+
+        if any(word in combined_text for word in ["kaleci", "goalkeeper", "keeper", "gk"]):
+            return "goalkeeper"
+
+        if any(word in combined_text for word in ["stoper", "centre-back", "center-back", "central defender", "cb"]):
+            return "center_back"
+
+        if any(word in combined_text for word in ["bek", "left-back", "right-back", "left back", "right back", "lb", "rb"]):
+            return "full_back"
+
+        if any(word in combined_text for word in ["kanat", "winger", "wing", "lw", "rw"]):
+            return "winger"
+
+        if any(word in combined_text for word in ["forvet", "striker", "forward", "centre-forward", "center-forward", "st", "cf"]):
+            return "striker"
+
+        if any(word in combined_text for word in ["10 numara", "attacking midfield", "cam", "am"]):
+            return "attacking_midfield"
+
+        if any(word in combined_text for word in ["ön libero", "defensive midfield", "cdm", "dm"]):
+            return "defensive_midfield"
+
+        if any(word in combined_text for word in ["orta saha", "midfield", "midfielder", "cm"]):
+            return "midfield"
+
+        return "general"
+
+    def _get_weight_profile(self, position_need):
+        need_group = self._detect_need_group(position_need)
+
+        profiles = {
+            "winger": {
+                "profile_name": "Kanat profili",
+                "description": "Kanat ihtiyacında pozisyon uyumu, skor katkısı, hızla gelişebilecek yaş profili ve piyasa değeri dengesi öne çıkar.",
+                "weights": {
+                    "position": 22,
+                    "age": 15,
+                    "market": 15,
+                    "performance": 35,
+                    "source": 13
+                }
+            },
+            "striker": {
+                "profile_name": "Forvet profili",
+                "description": "Forvet ihtiyacında skor katkısı ve performans verisi en yüksek ağırlığa sahiptir.",
+                "weights": {
+                    "position": 22,
+                    "age": 14,
+                    "market": 14,
+                    "performance": 38,
+                    "source": 12
+                }
+            },
+            "attacking_midfield": {
+                "profile_name": "10 numara profili",
+                "description": "10 numara ihtiyacında pozisyon uyumu, skor katkısı ve teknik katkıyı temsil eden gol/asist verisi öne çıkar.",
+                "weights": {
+                    "position": 23,
+                    "age": 15,
+                    "market": 14,
+                    "performance": 33,
+                    "source": 15
+                }
+            },
+            "midfield": {
+                "profile_name": "Orta saha profili",
+                "description": "Orta saha ihtiyacında dakika sürekliliği, skor katkısı ve veri güveni dengeli değerlendirilir.",
+                "weights": {
+                    "position": 23,
+                    "age": 15,
+                    "market": 15,
+                    "performance": 30,
+                    "source": 17
+                }
+            },
+            "defensive_midfield": {
+                "profile_name": "Ön libero profili",
+                "description": "Ön libero ihtiyacında pozisyon uyumu, süreklilik, disiplin ve veri güveni daha önemlidir.",
+                "weights": {
+                    "position": 24,
+                    "age": 14,
+                    "market": 14,
+                    "performance": 28,
+                    "source": 20
+                }
+            },
+            "center_back": {
+                "profile_name": "Stoper profili",
+                "description": "Stoper ihtiyacında pozisyon uyumu, dakika sürekliliği, disiplin ve veri güveni skor katkısından daha önemlidir.",
+                "weights": {
+                    "position": 25,
+                    "age": 13,
+                    "market": 13,
+                    "performance": 27,
+                    "source": 22
+                }
+            },
+            "full_back": {
+                "profile_name": "Bek profili",
+                "description": "Bek ihtiyacında pozisyon uyumu, süreklilik, uygun maliyet ve sınırlı skor katkısı birlikte değerlendirilir.",
+                "weights": {
+                    "position": 24,
+                    "age": 15,
+                    "market": 15,
+                    "performance": 29,
+                    "source": 17
+                }
+            },
+            "goalkeeper": {
+                "profile_name": "Kaleci profili",
+                "description": "Kaleci ihtiyacında dakika sürekliliği, kaynak güveni ve pozisyon uyumu en kritik alanlardır.",
+                "weights": {
+                    "position": 25,
+                    "age": 12,
+                    "market": 13,
+                    "performance": 25,
+                    "source": 25
+                }
+            },
+            "general": {
+                "profile_name": "Genel takım uyumu profili",
+                "description": "Pozisyon ihtiyacı net değilse skor dengeli şekilde hesaplanır.",
+                "weights": {
+                    "position": 20,
+                    "age": 18,
+                    "market": 18,
+                    "performance": 28,
+                    "source": 16
+                }
+            }
+        }
+
+        profile = profiles.get(need_group, profiles["general"])
+
+        return {
+            "need_group": need_group,
+            "profile_name": profile["profile_name"],
+            "description": profile["description"],
+            "weights": profile["weights"]
+        }
+
     def _position_matches_need(self, player, position_need):
         if not position_need:
             return True
@@ -253,6 +400,7 @@ class UnifiedTeamFitService:
         if market_value is None:
             return {
                 "score": 5,
+                "max_score": 20,
                 "message": "Piyasa değeri bilgisi eksik."
             }
 
@@ -262,35 +410,41 @@ class UnifiedTeamFitService:
             if max_value is not None and market_value > max_value:
                 return {
                     "score": 0,
+                    "max_score": 20,
                     "message": "Oyuncu belirlenen maksimum piyasa değerinin üzerinde."
                 }
 
         if market_value <= 1_000_000:
             return {
                 "score": 20,
+                "max_score": 20,
                 "message": "Düşük maliyetli fırsat profili."
             }
 
         if market_value <= 5_000_000:
             return {
                 "score": 17,
+                "max_score": 20,
                 "message": "Maliyet/fırsat dengesi güçlü."
             }
 
         if market_value <= 15_000_000:
             return {
                 "score": 12,
+                "max_score": 20,
                 "message": "Orta seviye piyasa değeri."
             }
 
         if market_value <= 40_000_000:
             return {
                 "score": 7,
+                "max_score": 20,
                 "message": "Piyasa değeri yüksek."
             }
 
         return {
             "score": 3,
+            "max_score": 20,
             "message": "Piyasa değeri çok yüksek."
         }
 
@@ -300,6 +454,7 @@ class UnifiedTeamFitService:
         if age is None:
             return {
                 "score": 4,
+                "max_score": 20,
                 "message": "Yaş bilgisi eksik."
             }
 
@@ -309,39 +464,45 @@ class UnifiedTeamFitService:
             if max_age is not None and age > max_age:
                 return {
                     "score": 2,
+                    "max_score": 20,
                     "message": "Oyuncu tercih edilen yaş sınırının üzerinde."
                 }
 
         if 16 <= age <= 21:
             return {
                 "score": 20,
+                "max_score": 20,
                 "message": "Çok genç ve gelişim potansiyeli yüksek."
             }
 
         if 22 <= age <= 24:
             return {
                 "score": 18,
+                "max_score": 20,
                 "message": "Genç ve gelişime açık."
             }
 
         if 25 <= age <= 28:
             return {
                 "score": 14,
+                "max_score": 20,
                 "message": "Olgun performans yaşında."
             }
 
         if 29 <= age <= 32:
             return {
                 "score": 9,
+                "max_score": 20,
                 "message": "Tecrübeli ama gelişim potansiyeli sınırlı."
             }
 
         return {
             "score": 4,
+            "max_score": 20,
             "message": "Yaş profili riskli."
         }
 
-    def _performance_fit_score(self, player):
+    def _performance_fit_score_for_attacker(self, player):
         total_minutes = self._to_number(player.get("total_minutes"), 0)
         goal_contributions = self._to_number(player.get("goal_contributions"), 0)
         goal_contributions_per_90 = self._to_number(player.get("goal_contributions_per_90"), 0)
@@ -350,26 +511,26 @@ class UnifiedTeamFitService:
         messages = []
 
         if total_minutes >= 1800:
-            score += 15
+            score += 12
             messages.append("Düzenli süre almış.")
         elif total_minutes >= 900:
-            score += 11
+            score += 9
             messages.append("Orta-yüksek süre almış.")
         elif total_minutes >= 300:
-            score += 7
+            score += 5
             messages.append("Sınırlı ama anlamlı süre almış.")
         else:
             score += 2
             messages.append("Dakika verisi düşük.")
 
         if goal_contributions >= 15:
-            score += 10
-            messages.append("Gol/asist katkısı güçlü.")
+            score += 13
+            messages.append("Gol/asist katkısı çok güçlü.")
         elif goal_contributions >= 8:
-            score += 7
+            score += 9
             messages.append("Skor katkısı iyi.")
         elif goal_contributions >= 3:
-            score += 4
+            score += 5
             messages.append("Skor katkısı sınırlı.")
         else:
             messages.append("Skor katkısı düşük veya veri eksik.")
@@ -383,8 +544,176 @@ class UnifiedTeamFitService:
 
         return {
             "score": min(score, 30),
+            "max_score": 30,
             "message": " ".join(messages)
         }
+
+    def _performance_fit_score_for_midfielder(self, player):
+        total_minutes = self._to_number(player.get("total_minutes"), 0)
+        goal_contributions = self._to_number(player.get("goal_contributions"), 0)
+        goal_contributions_per_90 = self._to_number(player.get("goal_contributions_per_90"), 0)
+
+        score = 0
+        messages = []
+
+        if total_minutes >= 2200:
+            score += 16
+            messages.append("Çok güçlü süreklilik göstermiş.")
+        elif total_minutes >= 1500:
+            score += 13
+            messages.append("Düzenli süre almış.")
+        elif total_minutes >= 800:
+            score += 9
+            messages.append("Anlamlı seviyede süre almış.")
+        elif total_minutes >= 300:
+            score += 5
+            messages.append("Sınırlı süre almış.")
+        else:
+            score += 2
+            messages.append("Dakika verisi düşük.")
+
+        if goal_contributions >= 12:
+            score += 9
+            messages.append("Orta saha için skor katkısı güçlü.")
+        elif goal_contributions >= 6:
+            score += 6
+            messages.append("Orta saha için skor katkısı iyi.")
+        elif goal_contributions >= 2:
+            score += 3
+            messages.append("Skor katkısı sınırlı.")
+
+        if goal_contributions_per_90 >= 0.35:
+            score += 5
+            messages.append("90 dakika başına katkısı dikkat çekiyor.")
+        elif goal_contributions_per_90 >= 0.20:
+            score += 3
+            messages.append("90 dakika başına katkısı orta.")
+
+        return {
+            "score": min(score, 30),
+            "max_score": 30,
+            "message": " ".join(messages)
+        }
+
+    def _performance_fit_score_for_defender(self, player):
+        total_minutes = self._to_number(player.get("total_minutes"), 0)
+        goal_contributions = self._to_number(player.get("goal_contributions"), 0)
+        yellow_cards = self._to_number(player.get("total_yellow_cards"), 0)
+        red_cards = self._to_number(player.get("total_red_cards"), 0)
+
+        score = 0
+        messages = []
+
+        if total_minutes >= 2400:
+            score += 20
+            messages.append("Savunma oyuncusu için çok güçlü süreklilik göstermiş.")
+        elif total_minutes >= 1800:
+            score += 17
+            messages.append("Savunma oyuncusu için düzenli süre almış.")
+        elif total_minutes >= 900:
+            score += 12
+            messages.append("Savunma oyuncusu için anlamlı süre almış.")
+        elif total_minutes >= 300:
+            score += 6
+            messages.append("Sınırlı süre almış.")
+        else:
+            score += 2
+            messages.append("Dakika verisi düşük.")
+
+        if red_cards >= 2:
+            score += 0
+            messages.append("Kırmızı kart riski dikkat gerektiriyor.")
+        elif red_cards == 1:
+            score += 2
+            messages.append("Bir kırmızı kart kaydı var.")
+        elif yellow_cards <= 5:
+            score += 5
+            messages.append("Disiplin riski düşük görünüyor.")
+        elif yellow_cards <= 10:
+            score += 3
+            messages.append("Kart sayısı orta seviyede.")
+        else:
+            score += 1
+            messages.append("Kart sayısı yüksek.")
+
+        if goal_contributions >= 5:
+            score += 5
+            messages.append("Savunma profiline göre skor katkısı iyi.")
+        elif goal_contributions >= 2:
+            score += 3
+            messages.append("Savunma profiline göre sınırlı skor katkısı var.")
+
+        return {
+            "score": min(score, 30),
+            "max_score": 30,
+            "message": " ".join(messages)
+        }
+
+    def _performance_fit_score_for_goalkeeper(self, player):
+        total_minutes = self._to_number(player.get("total_minutes"), 0)
+        total_appearances = self._to_number(player.get("total_appearances"), 0)
+        red_cards = self._to_number(player.get("total_red_cards"), 0)
+
+        score = 0
+        messages = []
+
+        if total_minutes >= 2700:
+            score += 25
+            messages.append("Kaleci için çok güçlü süreklilik göstermiş.")
+        elif total_minutes >= 1800:
+            score += 21
+            messages.append("Kaleci için düzenli süre almış.")
+        elif total_minutes >= 900:
+            score += 15
+            messages.append("Kaleci için anlamlı süre almış.")
+        elif total_minutes >= 300 or total_appearances >= 5:
+            score += 8
+            messages.append("Kaleci için sınırlı ama anlamlı veri var.")
+        else:
+            score += 2
+            messages.append("Kaleci için dakika verisi düşük.")
+
+        if red_cards == 0:
+            score += 5
+            messages.append("Disiplin riski düşük.")
+        elif red_cards == 1:
+            score += 2
+            messages.append("Bir kırmızı kart kaydı var.")
+        else:
+            messages.append("Kırmızı kart riski dikkat gerektiriyor.")
+
+        return {
+            "score": min(score, 30),
+            "max_score": 30,
+            "message": " ".join(messages)
+        }
+
+    def _performance_fit_score(self, player, position_need=None):
+        need_group = self._detect_need_group(position_need)
+
+        if need_group in ["winger", "striker", "attacking_midfield"]:
+            result = self._performance_fit_score_for_attacker(player)
+            result["performance_profile"] = "attacker"
+            return result
+
+        if need_group in ["midfield", "defensive_midfield"]:
+            result = self._performance_fit_score_for_midfielder(player)
+            result["performance_profile"] = "midfielder"
+            return result
+
+        if need_group in ["center_back", "full_back"]:
+            result = self._performance_fit_score_for_defender(player)
+            result["performance_profile"] = "defender"
+            return result
+
+        if need_group == "goalkeeper":
+            result = self._performance_fit_score_for_goalkeeper(player)
+            result["performance_profile"] = "goalkeeper"
+            return result
+
+        result = self._performance_fit_score_for_attacker(player)
+        result["performance_profile"] = "general"
+        return result
 
     def _source_fit_score(self, player):
         has_transfermarkt_source = bool(player.get("has_transfermarkt_source"))
@@ -417,6 +746,7 @@ class UnifiedTeamFitService:
 
         return {
             "score": min(score, 20),
+            "max_score": 20,
             "message": " ".join(messages)
         }
 
@@ -424,17 +754,20 @@ class UnifiedTeamFitService:
         if not position_need:
             return {
                 "score": 10,
+                "max_score": 20,
                 "message": "Pozisyon ihtiyacı belirtilmediği için nötr pozisyon puanı verildi."
             }
 
         if self._position_matches_need(player, position_need):
             return {
                 "score": 20,
+                "max_score": 20,
                 "message": "Oyuncu pozisyon ihtiyacıyla eşleşiyor."
             }
 
         return {
             "score": 3,
+            "max_score": 20,
             "message": "Oyuncu pozisyon ihtiyacıyla doğrudan eşleşmiyor. Bu yüzden düşük pozisyon uyumu verildi fakat aday havuzundan çıkarılmadı."
         }
 
@@ -487,6 +820,40 @@ class UnifiedTeamFitService:
 
         return "Low"
 
+    def _calculate_weighted_score(self, component_scores, weight_profile):
+        weights = weight_profile.get("weights", {})
+
+        normalized_position = component_scores["position"]["score"] / component_scores["position"]["max_score"]
+        normalized_age = component_scores["age"]["score"] / component_scores["age"]["max_score"]
+        normalized_market = component_scores["market"]["score"] / component_scores["market"]["max_score"]
+        normalized_performance = component_scores["performance"]["score"] / component_scores["performance"]["max_score"]
+        normalized_source = component_scores["source"]["score"] / component_scores["source"]["max_score"]
+
+        weighted_position = normalized_position * weights.get("position", 0)
+        weighted_age = normalized_age * weights.get("age", 0)
+        weighted_market = normalized_market * weights.get("market", 0)
+        weighted_performance = normalized_performance * weights.get("performance", 0)
+        weighted_source = normalized_source * weights.get("source", 0)
+
+        final_score = (
+            weighted_position
+            + weighted_age
+            + weighted_market
+            + weighted_performance
+            + weighted_source
+        )
+
+        return {
+            "final_score": round(max(0, min(100, final_score)), 2),
+            "weighted_parts": {
+                "position": round(weighted_position, 2),
+                "age": round(weighted_age, 2),
+                "market": round(weighted_market, 2),
+                "performance": round(weighted_performance, 2),
+                "source": round(weighted_source, 2)
+            }
+        }
+
     def _calculate_team_fit_score(
         self,
         player,
@@ -499,6 +866,8 @@ class UnifiedTeamFitService:
             player=player,
             position_need=position_need
         )
+
+        weight_profile = self._get_weight_profile(position_need)
 
         position_fit = self._position_fit_score(
             player=player,
@@ -516,22 +885,28 @@ class UnifiedTeamFitService:
         )
 
         performance_fit = self._performance_fit_score(
-            player=player
+            player=player,
+            position_need=position_need
         )
 
         source_fit = self._source_fit_score(
             player=player
         )
 
-        raw_score = (
-            position_fit["score"]
-            + age_fit["score"]
-            + market_value_fit["score"]
-            + performance_fit["score"]
-            + source_fit["score"]
+        component_scores = {
+            "position": position_fit,
+            "age": age_fit,
+            "market": market_value_fit,
+            "performance": performance_fit,
+            "source": source_fit
+        }
+
+        weighted_score = self._calculate_weighted_score(
+            component_scores=component_scores,
+            weight_profile=weight_profile
         )
 
-        final_score = max(0, min(100, round(raw_score, 2)))
+        final_score = weighted_score["final_score"]
         confidence_level = self._confidence_level(player)
 
         decision = self._build_team_fit_decision(
@@ -553,46 +928,62 @@ class UnifiedTeamFitService:
         summary = (
             f"{player_name} için {target_team} takımına uyum skoru {final_score} olarak hesaplandı. "
             f"Pozisyon ihtiyacı: {target_position}. "
+            f"Ağırlık profili: {weight_profile.get('profile_name')}. "
             f"Pozisyon durumu: {position_match_label}. "
             f"Güven seviyesi: {confidence_level}."
         )
+
+        weighted_parts = weighted_score["weighted_parts"]
+        weights = weight_profile["weights"]
 
         return {
             "team_fit_score": final_score,
             "confidence_level": confidence_level,
             "position_match": position_match,
             "position_match_label": position_match_label,
+            "weight_profile": weight_profile,
             "decision": decision,
             "summary": summary,
             "breakdown": [
                 {
                     "label": "Pozisyon uyumu",
                     "score": position_fit["score"],
-                    "max_score": 20,
+                    "max_score": position_fit["max_score"],
+                    "weight": weights.get("position"),
+                    "weighted_score": weighted_parts.get("position"),
                     "message": position_fit["message"]
                 },
                 {
                     "label": "Yaş uyumu",
                     "score": age_fit["score"],
-                    "max_score": 20,
+                    "max_score": age_fit["max_score"],
+                    "weight": weights.get("age"),
+                    "weighted_score": weighted_parts.get("age"),
                     "message": age_fit["message"]
                 },
                 {
                     "label": "Piyasa değeri uyumu",
                     "score": market_value_fit["score"],
-                    "max_score": 20,
+                    "max_score": market_value_fit["max_score"],
+                    "weight": weights.get("market"),
+                    "weighted_score": weighted_parts.get("market"),
                     "message": market_value_fit["message"]
                 },
                 {
                     "label": "Performans uyumu",
                     "score": performance_fit["score"],
-                    "max_score": 30,
+                    "max_score": performance_fit["max_score"],
+                    "weight": weights.get("performance"),
+                    "weighted_score": weighted_parts.get("performance"),
+                    "performance_profile": performance_fit.get("performance_profile"),
                     "message": performance_fit["message"]
                 },
                 {
                     "label": "Veri güvenilirliği",
                     "score": source_fit["score"],
-                    "max_score": 20,
+                    "max_score": source_fit["max_score"],
+                    "weight": weights.get("source"),
+                    "weighted_score": weighted_parts.get("source"),
                     "message": source_fit["message"]
                 }
             ]
@@ -859,6 +1250,7 @@ class UnifiedTeamFitService:
                 "count": len(data),
                 "data": data,
                 "position_terms": position_terms,
+                "weight_profile": self._get_weight_profile(position_need),
                 "message": "Takım uyumu için geniş aday havuzu getirildi. Pozisyon filtresi SQL tarafında eleme yapmadan skor tarafında değerlendirildi."
             }
 
@@ -868,6 +1260,7 @@ class UnifiedTeamFitService:
                 "count": 0,
                 "data": [],
                 "position_terms": [],
+                "weight_profile": self._get_weight_profile(position_need),
                 "message": str(error)
             }
 
@@ -916,6 +1309,7 @@ class UnifiedTeamFitService:
             enriched_player["confidence_level_v2"] = scout_score.get("confidence_level")
             enriched_player["position_match"] = fit_result.get("position_match")
             enriched_player["position_match_label"] = fit_result.get("position_match_label")
+            enriched_player["weight_profile"] = fit_result.get("weight_profile")
             enriched_player["team_fit_score"] = fit_result.get("team_fit_score")
             enriched_player["team_fit_confidence"] = fit_result.get("confidence_level")
             enriched_player["team_fit_decision"] = fit_result.get("decision")
@@ -943,9 +1337,10 @@ class UnifiedTeamFitService:
             "team_name": team_name,
             "position_need": position_need,
             "position_terms": candidate_result.get("position_terms", []),
+            "weight_profile": candidate_result.get("weight_profile"),
             "keyword": keyword,
             "max_market_value": max_market_value,
             "preferred_age_max": preferred_age_max,
             "data": analyzed_players,
-            "message": "Takım uyumu analizi tamamlandı. Pozisyon eşleşmeyen oyuncular silinmedi, düşük öncelikli olarak skorlandı."
+            "message": "Takım uyumu analizi pozisyona göre ağırlıklandırılmış skorla tamamlandı."
         }

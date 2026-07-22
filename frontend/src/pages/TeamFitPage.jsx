@@ -20,8 +20,12 @@ function ErrorBox({ message }) {
   return <div className="error-box">HATA: {message}</div>;
 }
 
+function hasValue(value) {
+  return value !== null && value !== undefined && value !== "";
+}
+
 function formatNumber(value) {
-  if (value === null || value === undefined || value === "") {
+  if (!hasValue(value)) {
     return "-";
   }
 
@@ -35,7 +39,7 @@ function formatNumber(value) {
 }
 
 function formatMoney(value, currency = "EUR") {
-  if (value === null || value === undefined || value === "") {
+  if (!hasValue(value)) {
     return "-";
   }
 
@@ -49,6 +53,10 @@ function formatMoney(value, currency = "EUR") {
 }
 
 function toNumber(value, defaultValue = 0) {
+  if (!hasValue(value)) {
+    return defaultValue;
+  }
+
   const number = Number(value);
 
   if (Number.isNaN(number)) {
@@ -85,6 +93,123 @@ function PositionMatchBadge({ player, large = false }) {
     >
       {isMatch ? "✅ Pozisyon Uyumlu" : "⚠️ Pozisyon Dışı Alternatif"}
     </span>
+  );
+}
+
+function getMissingDataWarnings(player) {
+  if (!player) {
+    return [];
+  }
+
+  const warnings = [];
+
+  if (!hasValue(player.age)) {
+    warnings.push({
+      key: "age",
+      label: "Yaş bilgisi eksik",
+      level: "medium",
+      detail: "Yaş olmadığı için gelişim potansiyeli daha düşük güvenle yorumlanır.",
+    });
+  }
+
+  if (!hasValue(player.primary_position) && !hasValue(player.detailed_position)) {
+    warnings.push({
+      key: "position",
+      label: "Pozisyon bilgisi eksik",
+      level: "high",
+      detail: "Pozisyon bilgisi eksikse takım ihtiyacına uyum daha zayıf hesaplanır.",
+    });
+  }
+
+  if (!hasValue(player.latest_market_value)) {
+    warnings.push({
+      key: "market_value",
+      label: "Piyasa değeri eksik",
+      level: "medium",
+      detail: "Piyasa değeri eksikse maliyet/fırsat analizi sınırlı kalır.",
+    });
+  }
+
+  const minutes = toNumber(player.total_minutes, 0);
+  const appearances = toNumber(player.total_appearances, 0);
+
+  if (minutes <= 0 && appearances <= 0) {
+    warnings.push({
+      key: "performance",
+      label: "Performans verisi eksik",
+      level: "high",
+      detail: "Dakika ve maç verisi olmadığı için performans yorumu düşük güvenlidir.",
+    });
+  } else if (minutes > 0 && minutes < 300) {
+    warnings.push({
+      key: "low_minutes",
+      label: "Dakika verisi düşük",
+      level: "medium",
+      detail: "Oyuncunun süre verisi sınırlı olduğu için performans yorumu dikkatli okunmalı.",
+    });
+  }
+
+  const sourceCodes = String(player.source_codes || "").toUpperCase();
+
+  if (!sourceCodes.includes("TRANSFERMARKT")) {
+    warnings.push({
+      key: "transfermarkt",
+      label: "Transfermarkt kaynağı yok",
+      level: "low",
+      detail: "Transfermarkt kaynağı yoksa piyasa ve profil güveni daha sınırlı olabilir.",
+    });
+  }
+
+  if (!player.has_performance_data) {
+    warnings.push({
+      key: "has_performance_data",
+      label: "Performans işareti zayıf",
+      level: "medium",
+      detail: "Backend bu oyuncuda güçlü performans verisi görmedi.",
+    });
+  }
+
+  return warnings;
+}
+
+function MissingDataBadges({ player, compact = false }) {
+  const warnings = getMissingDataWarnings(player);
+
+  if (warnings.length === 0) {
+    return (
+      <div className={compact ? "missing-data-box compact good" : "missing-data-box good"}>
+        <strong>✅ Veri durumu iyi</strong>
+        <p>Bu oyuncuda temel analiz için kritik veri eksikleri görünmüyor.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className={compact ? "missing-data-box compact warning" : "missing-data-box warning"}>
+      <strong>⚠️ Eksik Veri</strong>
+
+      <div className="missing-data-chip-row">
+        {warnings.slice(0, compact ? 3 : 8).map((warning) => (
+          <span
+            key={warning.key}
+            className={`missing-data-chip ${warning.level}`}
+            title={warning.detail}
+          >
+            {warning.label}
+          </span>
+        ))}
+      </div>
+
+      {!compact && (
+        <div className="missing-data-detail-list">
+          {warnings.map((warning) => (
+            <p key={warning.key}>
+              • <b>{warning.label}:</b> {warning.detail}
+            </p>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -160,6 +285,12 @@ function buildShortScoutReason(player) {
     reasons.push("Scout v2 skoru iyi");
   }
 
+  const warnings = getMissingDataWarnings(player);
+
+  if (warnings.length >= 3) {
+    reasons.push("ancak veri eksikleri nedeniyle dikkatli incelenmeli");
+  }
+
   const uniqueReasons = [...new Set(reasons)].slice(0, 4);
 
   if (uniqueReasons.length === 0) {
@@ -188,6 +319,7 @@ function TeamCard({ team, selected, onClick }) {
 
 function PlayerFitCard({ player, selected, onClick }) {
   const decision = player.team_fit_decision || {};
+  const missingDataWarnings = getMissingDataWarnings(player);
 
   return (
     <button
@@ -204,6 +336,12 @@ function PlayerFitCard({ player, selected, onClick }) {
         </p>
 
         <PositionMatchBadge player={player} />
+
+        {missingDataWarnings.length > 0 && (
+          <span className="card-warning-line">
+            ⚠️ {missingDataWarnings.length} eksik veri uyarısı
+          </span>
+        )}
 
         <div className="short-scout-reason compact">
           <strong>Neden aday?</strong>
@@ -328,6 +466,7 @@ function ResultFilterToolbar({
 
 function TopCandidateCard({ player, rank, selected, onClick }) {
   const decision = player.team_fit_decision || {};
+  const warningCount = getMissingDataWarnings(player).length;
 
   return (
     <button
@@ -347,6 +486,12 @@ function TopCandidateCard({ player, rank, selected, onClick }) {
         </p>
 
         <PositionMatchBadge player={player} />
+
+        {warningCount > 0 && (
+          <span className="card-warning-line">
+            ⚠️ {warningCount} eksik veri uyarısı
+          </span>
+        )}
 
         <div className="short-scout-reason">
           <strong>Neden iyi aday?</strong>
@@ -555,6 +700,15 @@ function TeamFitDetailPanel({ player }) {
           <strong>Kısa Açıklama</strong>
           <p>{buildShortScoutReason(player)}</p>
         </div>
+      </div>
+
+      <div className="panel missing-data-panel">
+        <div className="panel-header">
+          <h3>Eksik Veri Kontrolü</h3>
+          <span>güven uyarıları</span>
+        </div>
+
+        <MissingDataBadges player={player} />
       </div>
 
       <div className="panel">

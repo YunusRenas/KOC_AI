@@ -30,6 +30,15 @@ def _load_score_service():
         return None
 
 
+def _load_team_fit_service():
+    try:
+        from unified_team_fit_service import UnifiedTeamFitService
+
+        return UnifiedTeamFitService()
+    except Exception:
+        return None
+
+
 def _apply_player_report_filter(players, filter_mode):
     if filter_mode == "performance":
         return [
@@ -132,6 +141,8 @@ def _attach_score_v2_to_report(report):
         profile["scout_score_v2"] = score_result.get("score")
         profile["scout_grade_v2"] = score_result.get("grade")
         profile["position_group_v2"] = score_result.get("position_group")
+        profile["score_level_v2"] = score_result.get("score_level")
+        profile["confidence_level_v2"] = score_result.get("confidence_level")
 
         report["profile"] = profile
         report["scout_score_v2"] = score_result
@@ -154,6 +165,11 @@ def player_report_health():
             "performance",
             "transfermarkt",
             "strong"
+        ],
+        "team_fit_endpoints": [
+            "/api/v1/unified/player-report/team-fit/health",
+            "/api/v1/unified/player-report/team-fit/teams",
+            "/api/v1/unified/player-report/team-fit/analyze"
         ],
         "message": "Oyuncu scout raporu endpointleri aktif."
     }
@@ -215,6 +231,119 @@ def search_players_for_report(
             "ok": False,
             "count": 0,
             "filter_mode": filter_mode,
+            "data": [],
+            "message": str(error)
+        }
+
+
+@router.get("/team-fit/health")
+def team_fit_health():
+    service = _load_team_fit_service()
+
+    if service is None:
+        return {
+            "ok": False,
+            "module": "Unified Team Fit API",
+            "message": "UnifiedTeamFitService yüklenemedi."
+        }
+
+    return {
+        "ok": True,
+        "module": "Unified Team Fit API",
+        "endpoints": [
+            "/api/v1/unified/player-report/team-fit/teams",
+            "/api/v1/unified/player-report/team-fit/analyze"
+        ],
+        "message": "Takım uyumu endpointleri aktif."
+    }
+
+
+@router.get("/team-fit/teams")
+def search_teams_for_team_fit(
+    keyword: Optional[str] = Query(default=None),
+    limit: int = Query(default=20, ge=1, le=100)
+):
+    try:
+        service = _load_team_fit_service()
+
+        if service is None:
+            return {
+                "ok": False,
+                "count": 0,
+                "data": [],
+                "message": "UnifiedTeamFitService yüklenemedi."
+            }
+
+        safe_keyword = None
+
+        if keyword and keyword.strip():
+            safe_keyword = keyword.strip()
+
+        return service.search_teams(
+            keyword=safe_keyword,
+            limit=limit
+        )
+
+    except Exception as error:
+        return {
+            "ok": False,
+            "count": 0,
+            "data": [],
+            "message": str(error)
+        }
+
+
+@router.get("/team-fit/analyze")
+def analyze_team_fit(
+    team_name: Optional[str] = Query(default=None),
+    position_need: Optional[str] = Query(default=None),
+    keyword: Optional[str] = Query(default=None),
+    max_market_value: Optional[float] = Query(default=None),
+    preferred_age_max: Optional[int] = Query(default=None),
+    limit: int = Query(default=30, ge=1, le=100)
+):
+    try:
+        service = _load_team_fit_service()
+
+        if service is None:
+            return {
+                "ok": False,
+                "count": 0,
+                "data": [],
+                "message": "UnifiedTeamFitService yüklenemedi."
+            }
+
+        safe_team_name = None
+        safe_position_need = None
+        safe_keyword = None
+
+        if team_name and team_name.strip():
+            safe_team_name = team_name.strip()
+
+        if position_need and position_need.strip():
+            safe_position_need = position_need.strip()
+
+        if keyword and keyword.strip():
+            safe_keyword = keyword.strip()
+
+        return service.analyze_team_fit(
+            team_name=safe_team_name,
+            position_need=safe_position_need,
+            keyword=safe_keyword,
+            max_market_value=max_market_value,
+            preferred_age_max=preferred_age_max,
+            limit=limit
+        )
+
+    except Exception as error:
+        return {
+            "ok": False,
+            "count": 0,
+            "team_name": team_name,
+            "position_need": position_need,
+            "keyword": keyword,
+            "max_market_value": max_market_value,
+            "preferred_age_max": preferred_age_max,
             "data": [],
             "message": str(error)
         }

@@ -1,9 +1,43 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   searchTeamsForTeamFit,
   analyzeTeamFit,
+  getTeamFitWeightProfiles,
 } from "../services/unifiedTeamFitApi.js";
+
+const DEFAULT_WEIGHT_PROFILES = [
+  {
+    mode: "auto",
+    label: "Otomatik pozisyon profili",
+    description: "Seçilen pozisyona göre otomatik ağırlıklandırma yapar.",
+  },
+  {
+    mode: "attacking",
+    label: "Hücum odaklı",
+    description: "Skor katkısı ve hücum performansını öne çıkarır.",
+  },
+  {
+    mode: "low_cost",
+    label: "Düşük maliyet odaklı",
+    description: "Piyasa değeri ve fırsat maliyetini öne çıkarır.",
+  },
+  {
+    mode: "data_confidence",
+    label: "Veri güveni odaklı",
+    description: "Kaynak ve performans verisi güvenini öne çıkarır.",
+  },
+  {
+    mode: "youth",
+    label: "Genç potansiyel",
+    description: "Yaş ve gelişim potansiyelini öne çıkarır.",
+  },
+  {
+    mode: "safe",
+    label: "Güvenli tercih",
+    description: "Süreklilik, veri güveni ve düşük risk mantığını öne çıkarır.",
+  },
+];
 
 function PageTitle({ title, description }) {
   return (
@@ -410,6 +444,47 @@ function PositionQuickButtons({ selectedPosition, onSelect }) {
   );
 }
 
+function WeightProfileSelector({
+  profiles,
+  selectedMode,
+  onSelect,
+}) {
+  const activeProfiles = profiles && profiles.length > 0 ? profiles : DEFAULT_WEIGHT_PROFILES;
+
+  return (
+    <div className="weight-mode-panel">
+      <div className="panel-header">
+        <h3>Ağırlık Profili</h3>
+        <span>kullanıcı seçimi</span>
+      </div>
+
+      <p className="weight-mode-helper">
+        Bu seçim Team Fit skorunun hangi mantıkla hesaplanacağını belirler.
+        Örneğin hücum odaklı seçersen performans/skor katkısı daha fazla önem kazanır.
+      </p>
+
+      <div className="weight-mode-grid">
+        {activeProfiles.map((profile) => (
+          <button
+            key={profile.mode}
+            type="button"
+            className={
+              selectedMode === profile.mode
+                ? "weight-mode-card active"
+                : "weight-mode-card"
+            }
+            onClick={() => onSelect(profile.mode)}
+          >
+            <strong>{profile.label}</strong>
+            <p>{profile.description}</p>
+            <span>{profile.mode}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function ResultFilterToolbar({
   resultFilter,
   setResultFilter,
@@ -630,6 +705,7 @@ function AnalysisMetaPanel({ analysisMeta }) {
         </p>
 
         <p>
+          Seçilen profil modu: {analysisMeta.weight_profile_mode || "auto"} •
           Maksimum piyasa değeri:{" "}
           {formatMoney(analysisMeta.max_market_value, "EUR")} • Maksimum yaş:{" "}
           {analysisMeta.preferred_age_max || "-"}
@@ -739,7 +815,7 @@ function TeamFitDetailPanel({ player }) {
       <div className="panel weight-profile-detail-panel">
         <div className="panel-header">
           <h3>Skor Ağırlık Profili</h3>
-          <span>pozisyona göre hesaplama</span>
+          <span>seçilen hesaplama mantığı</span>
         </div>
 
         <WeightProfilePanel weightProfile={player.weight_profile} />
@@ -901,6 +977,8 @@ export default function TeamFitPage() {
   const [playerKeyword, setPlayerKeyword] = useState("");
   const [maxMarketValue, setMaxMarketValue] = useState("50000000");
   const [preferredAgeMax, setPreferredAgeMax] = useState("26");
+  const [weightProfileMode, setWeightProfileMode] = useState("auto");
+  const [weightProfiles, setWeightProfiles] = useState(DEFAULT_WEIGHT_PROFILES);
 
   const [players, setPlayers] = useState([]);
   const [selectedPlayer, setSelectedPlayer] = useState(null);
@@ -914,6 +992,22 @@ export default function TeamFitPage() {
   const [error, setError] = useState("");
 
   const visiblePlayers = getVisiblePlayers(players, resultFilter, sortMode);
+
+  useEffect(() => {
+    async function loadWeightProfiles() {
+      try {
+        const result = await getTeamFitWeightProfiles();
+
+        if (result.ok && Array.isArray(result.data) && result.data.length > 0) {
+          setWeightProfiles(result.data);
+        }
+      } catch {
+        setWeightProfiles(DEFAULT_WEIGHT_PROFILES);
+      }
+    }
+
+    loadWeightProfiles();
+  }, []);
 
   async function searchTeams() {
     try {
@@ -948,6 +1042,7 @@ export default function TeamFitPage() {
         keyword: playerKeyword,
         maxMarketValue,
         preferredAgeMax,
+        weightProfileMode,
         limit: 30,
       });
 
@@ -961,6 +1056,7 @@ export default function TeamFitPage() {
         team_name: result.team_name,
         position_need: result.position_need,
         position_terms: result.position_terms || [],
+        weight_profile_mode: result.weight_profile_mode || weightProfileMode,
         weight_profile: result.weight_profile || null,
         keyword: result.keyword,
         max_market_value: result.max_market_value,
@@ -978,11 +1074,16 @@ export default function TeamFitPage() {
     setSelectedPlayer(null);
   }
 
+  function selectWeightProfile(mode) {
+    setWeightProfileMode(mode);
+    setSelectedPlayer(null);
+  }
+
   return (
     <div>
       <PageTitle
         title="Takım Uyumu Analizi"
-        description="Seçilen takım ve pozisyon ihtiyacına göre oyuncu adaylarını Team Fit skoru ile sırala."
+        description="Seçilen takım, pozisyon ihtiyacı ve ağırlık profiline göre oyuncu adaylarını Team Fit skoru ile sırala."
       />
 
       {error && <ErrorBox message={error} />}
@@ -1079,6 +1180,12 @@ export default function TeamFitPage() {
             </label>
           </div>
 
+          <WeightProfileSelector
+            profiles={weightProfiles}
+            selectedMode={weightProfileMode}
+            onSelect={selectWeightProfile}
+          />
+
           <button className="wide-action-button" onClick={runAnalysis}>
             {loadingAnalyze ? "Analiz yapılıyor..." : "Takım Uyumu Analiz Et"}
           </button>
@@ -1109,7 +1216,7 @@ export default function TeamFitPage() {
 
           {players.length === 0 && (
             <p className="muted">
-              Henüz takım uyumu adayı yok. Takım ve pozisyon seçip analiz et.
+              Henüz takım uyumu adayı yok. Takım, pozisyon ve ağırlık profili seçip analiz et.
             </p>
           )}
 

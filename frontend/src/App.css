@@ -2540,3 +2540,80 @@ tbody tr:hover {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+/* Team Fit Selectable Weight Mode */
+.weight-mode-panel {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 14px;
+  border-radius: 16px;
+  background: rgba(8, 47, 73, 0.18);
+  border: 1px solid rgba(59, 130, 246, 0.24);
+}
+
+.weight-mode-helper {
+  margin: 0;
+  color: rgba(245, 255, 249, 0.72);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.weight-mode-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.weight-mode-card {
+  width: 100%;
+  text-align: left;
+  display: grid;
+  gap: 6px;
+  border-radius: 15px;
+  border: 1px solid rgba(59, 130, 246, 0.22);
+  background: rgba(3, 31, 20, 0.72);
+  color: #f5fff9;
+  padding: 12px;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.weight-mode-card:hover {
+  border-color: rgba(59, 130, 246, 0.65);
+  transform: translateY(-1px);
+}
+
+.weight-mode-card.active {
+  border-color: rgba(46, 204, 113, 0.95);
+  background: rgba(17, 185, 110, 0.16);
+  box-shadow: 0 0 0 1px rgba(46, 204, 113, 0.25);
+}
+
+.weight-mode-card strong {
+  color: #f5fff9;
+  font-size: 13px;
+}
+
+.weight-mode-card p {
+  margin: 0;
+  color: rgba(245, 255, 249, 0.68);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.weight-mode-card span {
+  width: fit-content;
+  border-radius: 999px;
+  padding: 5px 8px;
+  background: rgba(59, 130, 246, 0.14);
+  border: 1px solid rgba(59, 130, 246, 0.32);
+  color: #93c5fd;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.weight-mode-card.active span {
+  background: rgba(46, 204, 113, 0.16);
+  border-color: rgba(46, 204, 113, 0.4);
+  color: #86efac;
+}

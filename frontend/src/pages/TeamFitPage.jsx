@@ -115,6 +115,77 @@ function PlayerFitCard({ player, selected, onClick }) {
   );
 }
 
+function PositionQuickButtons({ selectedPosition, onSelect }) {
+  const options = [
+    { label: "Kanat", value: "kanat" },
+    { label: "Forvet", value: "forvet" },
+    { label: "Orta Saha", value: "orta saha" },
+    { label: "10 Numara", value: "10 numara" },
+    { label: "Ön Libero", value: "ön libero" },
+    { label: "Stoper", value: "stoper" },
+    { label: "Bek", value: "bek" },
+    { label: "Kaleci", value: "kaleci" },
+  ];
+
+  return (
+    <div className="report-filter-row">
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          className={
+            selectedPosition === option.value
+              ? "filter-pill active"
+              : "filter-pill"
+          }
+          onClick={() => onSelect(option.value)}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function AnalysisMetaPanel({ analysisMeta }) {
+  if (!analysisMeta) {
+    return (
+      <div className="note-box">
+        <strong>Analiz Bilgisi</strong>
+        <p>
+          Henüz analiz yapılmadı. Takım seçip pozisyon ihtiyacını belirledikten
+          sonra “Takım Uyumu Analiz Et” butonuna bas.
+        </p>
+      </div>
+    );
+  }
+
+  const positionTerms = analysisMeta.position_terms || [];
+
+  return (
+    <div className="note-box">
+      <strong>Analiz Bilgisi</strong>
+
+      <p>
+        Takım: {analysisMeta.team_name || "-"} • İhtiyaç:{" "}
+        {analysisMeta.position_need || "-"} • Aday sayısı:{" "}
+        {analysisMeta.count ?? 0}
+      </p>
+
+      <p>
+        Maksimum piyasa değeri:{" "}
+        {formatMoney(analysisMeta.max_market_value, "EUR")} • Maksimum yaş:{" "}
+        {analysisMeta.preferred_age_max || "-"}
+      </p>
+
+      <p>
+        Backend pozisyon terimleri:{" "}
+        {positionTerms.length > 0 ? positionTerms.join(", ") : "-"}
+      </p>
+    </div>
+  );
+}
+
 function TeamFitDetailPanel({ player }) {
   if (!player) {
     return (
@@ -275,13 +346,14 @@ export default function TeamFitPage() {
   const [teams, setTeams] = useState([]);
   const [selectedTeam, setSelectedTeam] = useState(null);
 
-  const [positionNeed, setPositionNeed] = useState("winger");
+  const [positionNeed, setPositionNeed] = useState("kanat");
   const [playerKeyword, setPlayerKeyword] = useState("");
   const [maxMarketValue, setMaxMarketValue] = useState("50000000");
   const [preferredAgeMax, setPreferredAgeMax] = useState("26");
 
   const [players, setPlayers] = useState([]);
   const [selectedPlayer, setSelectedPlayer] = useState(null);
+  const [analysisMeta, setAnalysisMeta] = useState(null);
 
   const [loadingTeams, setLoadingTeams] = useState(false);
   const [loadingAnalyze, setLoadingAnalyze] = useState(false);
@@ -326,11 +398,25 @@ export default function TeamFitPage() {
       }
 
       setPlayers(result.data || []);
+      setAnalysisMeta({
+        count: result.count,
+        team_name: result.team_name,
+        position_need: result.position_need,
+        position_terms: result.position_terms || [],
+        keyword: result.keyword,
+        max_market_value: result.max_market_value,
+        preferred_age_max: result.preferred_age_max,
+      });
     } catch (err) {
       setError(err.message);
     } finally {
       setLoadingAnalyze(false);
     }
+  }
+
+  function selectPosition(position) {
+    setPositionNeed(position);
+    setSelectedPlayer(null);
   }
 
   return (
@@ -380,9 +466,21 @@ export default function TeamFitPage() {
           {selectedTeam && (
             <div className="note-box">
               <strong>Seçilen takım</strong>
-              <p>{selectedTeam.team_name}</p>
+              <p>
+                {selectedTeam.team_name} • {selectedTeam.country_name || "-"}
+              </p>
             </div>
           )}
+
+          <div className="panel-header">
+            <h3>Pozisyon İhtiyacı</h3>
+            <span>Hızlı seçim</span>
+          </div>
+
+          <PositionQuickButtons
+            selectedPosition={positionNeed}
+            onSelect={selectPosition}
+          />
 
           <div className="form-grid">
             <label>
@@ -390,7 +488,7 @@ export default function TeamFitPage() {
               <input
                 value={positionNeed}
                 onChange={(event) => setPositionNeed(event.target.value)}
-                placeholder="winger, striker, midfield, kanat..."
+                placeholder="kanat, forvet, stoper, bek..."
               />
             </label>
 
@@ -425,6 +523,8 @@ export default function TeamFitPage() {
           <button className="wide-action-button" onClick={runAnalysis}>
             {loadingAnalyze ? "Analiz yapılıyor..." : "Takım Uyumu Analiz Et"}
           </button>
+
+          <AnalysisMetaPanel analysisMeta={analysisMeta} />
 
           <div className="report-candidate-list">
             {players.map((player) => (

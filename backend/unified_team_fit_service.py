@@ -52,18 +52,10 @@ class UnifiedTeamFitService:
     def _normalize(self, value):
         return self._to_text(value).lower()
 
-    def _position_matches_need(self, player, position_need):
-        if not position_need:
-            return True
-
-        position_need = self._normalize(position_need)
-        primary_position = self._normalize(player.get("primary_position"))
-        detailed_position = self._normalize(player.get("detailed_position"))
-
-        joined_position = f"{primary_position} {detailed_position}"
-
-        aliases = {
+    def _get_position_aliases(self):
+        return {
             "forvet": [
+                "forvet",
                 "attack",
                 "attacker",
                 "forward",
@@ -71,19 +63,67 @@ class UnifiedTeamFitService:
                 "centre-forward",
                 "center-forward",
                 "st",
-                "cf"
+                "cf",
+                "ss"
+            ],
+            "striker": [
+                "forvet",
+                "attack",
+                "attacker",
+                "forward",
+                "striker",
+                "centre-forward",
+                "center-forward",
+                "st",
+                "cf",
+                "ss"
             ],
             "kanat": [
+                "kanat",
+                "wing",
                 "winger",
                 "left-winger",
                 "right-winger",
+                "left winger",
+                "right winger",
                 "lw",
                 "rw",
-                "attack"
+                "attack",
+                "attacker"
+            ],
+            "winger": [
+                "kanat",
+                "wing",
+                "winger",
+                "left-winger",
+                "right-winger",
+                "left winger",
+                "right winger",
+                "lw",
+                "rw",
+                "attack",
+                "attacker"
             ],
             "orta saha": [
+                "orta saha",
                 "midfield",
                 "midfielder",
+                "central midfield",
+                "defensive midfield",
+                "attacking midfield",
+                "cm",
+                "am",
+                "dm",
+                "cam",
+                "cdm"
+            ],
+            "midfield": [
+                "orta saha",
+                "midfield",
+                "midfielder",
+                "central midfield",
+                "defensive midfield",
+                "attacking midfield",
                 "cm",
                 "am",
                 "dm",
@@ -91,46 +131,121 @@ class UnifiedTeamFitService:
                 "cdm"
             ],
             "10 numara": [
+                "10 numara",
                 "attacking midfield",
                 "am",
                 "cam",
-                "midfield"
+                "midfield",
+                "midfielder"
             ],
             "ön libero": [
+                "ön libero",
                 "defensive midfield",
                 "dm",
                 "cdm",
-                "midfield"
+                "midfield",
+                "midfielder"
             ],
             "stoper": [
+                "stoper",
                 "centre-back",
                 "center-back",
+                "central defender",
                 "cb",
-                "defender"
+                "defender",
+                "defence",
+                "defense"
             ],
-            "bek": [
+            "defender": [
+                "stoper",
+                "centre-back",
+                "center-back",
+                "central defender",
+                "cb",
+                "defender",
+                "defence",
+                "defense",
                 "left-back",
                 "right-back",
+                "lb",
+                "rb",
+                "back"
+            ],
+            "bek": [
+                "bek",
+                "left-back",
+                "right-back",
+                "left back",
+                "right back",
                 "lb",
                 "rb",
                 "back",
                 "defender"
             ],
             "kaleci": [
+                "kaleci",
                 "goalkeeper",
                 "keeper",
                 "gk"
             ],
+            "goalkeeper": [
+                "kaleci",
+                "goalkeeper",
+                "keeper",
+                "gk"
+            ]
         }
 
-        if position_need in joined_position:
+    def _get_position_search_terms(self, position_need):
+        if not position_need:
+            return []
+
+        normalized_need = self._normalize(position_need)
+        terms = set()
+
+        terms.add(normalized_need)
+
+        aliases = self._get_position_aliases()
+
+        for key, values in aliases.items():
+            if key in normalized_need:
+                for value in values:
+                    terms.add(value)
+
+        for key, values in aliases.items():
+            if normalized_need in values:
+                terms.add(key)
+                for value in values:
+                    terms.add(value)
+
+        cleaned_terms = []
+
+        for term in terms:
+            clean_term = self._normalize(term)
+
+            if clean_term and clean_term not in cleaned_terms:
+                cleaned_terms.append(clean_term)
+
+        return cleaned_terms
+
+    def _position_matches_need(self, player, position_need):
+        if not position_need:
             return True
 
-        for key, words in aliases.items():
-            if key in position_need:
-                return any(word in joined_position for word in words)
+        primary_position = self._normalize(player.get("primary_position"))
+        detailed_position = self._normalize(player.get("detailed_position"))
 
-        return position_need in joined_position
+        joined_position = f"{primary_position} {detailed_position}"
+        search_terms = self._get_position_search_terms(position_need)
+
+        if not search_terms:
+            return True
+
+        for term in search_terms:
+            if term in joined_position:
+                return True
+
+        return False
 
     def _market_value_fit_score(self, player, max_market_value=None):
         market_value = self._to_number(player.get("latest_market_value"), None)
@@ -551,17 +666,25 @@ class UnifiedTeamFitService:
                 )
                 params.extend([search_value, search_value, search_value])
 
-            if position_need:
-                position_value = f"%{position_need}%"
-                where_parts.append(
-                    """
-                    (
-                        LOWER(COALESCE(p.primary_position, '')) LIKE LOWER(%s)
-                        OR LOWER(COALESCE(p.detailed_position, '')) LIKE LOWER(%s)
+            position_terms = self._get_position_search_terms(position_need)
+
+            if position_terms:
+                position_conditions = []
+
+                for term in position_terms:
+                    position_conditions.append(
+                        """
+                        (
+                            LOWER(COALESCE(p.primary_position, '')) LIKE LOWER(%s)
+                            OR LOWER(COALESCE(p.detailed_position, '')) LIKE LOWER(%s)
+                        )
+                        """
                     )
-                    """
+                    params.extend([f"%{term}%", f"%{term}%"])
+
+                where_parts.append(
+                    "(" + " OR ".join(position_conditions) + ")"
                 )
-                params.extend([position_value, position_value])
 
             where_sql = ""
 
@@ -731,6 +854,7 @@ class UnifiedTeamFitService:
                 "ok": True,
                 "count": len(data),
                 "data": data,
+                "position_terms": position_terms,
                 "message": "Takım uyumu için aday oyuncular getirildi."
             }
 
@@ -739,6 +863,7 @@ class UnifiedTeamFitService:
                 "ok": False,
                 "count": 0,
                 "data": [],
+                "position_terms": [],
                 "message": str(error)
             }
 
@@ -810,6 +935,7 @@ class UnifiedTeamFitService:
             "count": len(analyzed_players),
             "team_name": team_name,
             "position_need": position_need,
+            "position_terms": candidate_result.get("position_terms", []),
             "keyword": keyword,
             "max_market_value": max_market_value,
             "preferred_age_max": preferred_age_max,

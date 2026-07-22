@@ -2313,3 +2313,47 @@ tbody tr:hover {
   color: #86efac !important;
   font-weight: 800;
 }
+/* Team Fit Short Scout Reason */
+.short-scout-reason {
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(9, 48, 32, 0.78);
+  border: 1px solid rgba(46, 204, 113, 0.18);
+}
+
+.short-scout-reason strong {
+  color: #86efac;
+  font-size: 12px;
+}
+
+.short-scout-reason p {
+  margin: 0;
+  color: rgba(245, 255, 249, 0.76);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.short-scout-reason.compact {
+  margin: 8px 0;
+  padding: 9px 10px;
+}
+
+.short-scout-reason.detail {
+  margin-top: 0;
+  padding: 14px;
+}
+
+.short-scout-reason.detail strong {
+  font-size: 14px;
+}
+
+.short-scout-reason.detail p {
+  font-size: 14px;
+}
+
+.scout-reason-panel {
+  border-color: rgba(46, 204, 113, 0.28);
+}

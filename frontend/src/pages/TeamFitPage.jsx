@@ -88,6 +88,87 @@ function PositionMatchBadge({ player, large = false }) {
   );
 }
 
+function buildShortScoutReason(player) {
+  if (!player) {
+    return "-";
+  }
+
+  const reasons = [];
+
+  if (player.position_match) {
+    reasons.push("pozisyon ihtiyacıyla doğrudan uyumlu");
+  } else {
+    reasons.push("pozisyon dışı ama izlenebilir alternatif");
+  }
+
+  const age = toNumber(player.age, null);
+
+  if (age !== null) {
+    if (age <= 21) {
+      reasons.push("çok genç ve gelişim potansiyeli yüksek");
+    } else if (age <= 24) {
+      reasons.push("genç ve gelişime açık");
+    } else if (age <= 28) {
+      reasons.push("performans yaşında");
+    } else {
+      reasons.push("tecrübeli profil");
+    }
+  }
+
+  const marketValue = toNumber(player.latest_market_value, null);
+
+  if (marketValue !== null) {
+    if (marketValue <= 5_000_000) {
+      reasons.push("maliyet/fırsat dengesi güçlü");
+    } else if (marketValue <= 15_000_000) {
+      reasons.push("orta maliyetli aday");
+    } else if (marketValue <= 50_000_000) {
+      reasons.push("yüksek kalite ama maliyeti dikkat gerektiriyor");
+    }
+  }
+
+  const minutes = toNumber(player.total_minutes, 0);
+  const contribution = toNumber(player.goal_contributions, 0);
+  const contributionPer90 = toNumber(player.goal_contributions_per_90, 0);
+
+  if (minutes >= 1800) {
+    reasons.push("düzenli süre almış");
+  } else if (minutes >= 900) {
+    reasons.push("anlamlı seviyede süre almış");
+  }
+
+  if (contribution >= 15) {
+    reasons.push("gol/asist katkısı güçlü");
+  } else if (contribution >= 8) {
+    reasons.push("skor katkısı iyi");
+  } else if (contributionPer90 >= 0.35) {
+    reasons.push("90 dakika başına katkısı dikkat çekiyor");
+  }
+
+  const scoutScore = toNumber(player.scout_score_v2, 0);
+  const teamFitScore = toNumber(player.team_fit_score, 0);
+
+  if (teamFitScore >= 80) {
+    reasons.push("Team Fit skoru çok yüksek");
+  } else if (teamFitScore >= 70) {
+    reasons.push("Team Fit skoru güçlü");
+  }
+
+  if (scoutScore >= 80) {
+    reasons.push("Scout v2 skoru çok güçlü");
+  } else if (scoutScore >= 70) {
+    reasons.push("Scout v2 skoru iyi");
+  }
+
+  const uniqueReasons = [...new Set(reasons)].slice(0, 4);
+
+  if (uniqueReasons.length === 0) {
+    return "Bu oyuncu için kısa scout açıklaması üretmek için veri sınırlı.";
+  }
+
+  return `${uniqueReasons.join(", ")} olduğu için takip listesine alınabilir.`;
+}
+
 function TeamCard({ team, selected, onClick }) {
   return (
     <button
@@ -123,6 +204,11 @@ function PlayerFitCard({ player, selected, onClick }) {
         </p>
 
         <PositionMatchBadge player={player} />
+
+        <div className="short-scout-reason compact">
+          <strong>Neden aday?</strong>
+          <p>{buildShortScoutReason(player)}</p>
+        </div>
 
         <span>
           Team Fit: {player.team_fit_score ?? "-"} • Scout v2:{" "}
@@ -261,6 +347,11 @@ function TopCandidateCard({ player, rank, selected, onClick }) {
         </p>
 
         <PositionMatchBadge player={player} />
+
+        <div className="short-scout-reason">
+          <strong>Neden iyi aday?</strong>
+          <p>{buildShortScoutReason(player)}</p>
+        </div>
 
         <div className="top-candidate-score-row">
           <span>
@@ -451,6 +542,18 @@ function TeamFitDetailPanel({ player }) {
         <div className="decision-result">
           <h2>{decision.decision || "-"}</h2>
           <p>{decision.recommendation || "-"}</p>
+        </div>
+      </div>
+
+      <div className="panel scout-reason-panel">
+        <div className="panel-header">
+          <h3>Neden İyi Aday?</h3>
+          <span>kısa scout yorumu</span>
+        </div>
+
+        <div className="short-scout-reason detail">
+          <strong>Kısa Açıklama</strong>
+          <p>{buildShortScoutReason(player)}</p>
         </div>
       </div>
 

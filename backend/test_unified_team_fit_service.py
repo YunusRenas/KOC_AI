@@ -14,6 +14,7 @@ def print_title(title):
 def print_weight_profile(result):
     profile = result.get("weight_profile") or {}
 
+    print("Weight Profile Mode:", result.get("weight_profile_mode"))
     print("Weight Profile:", profile.get("profile_name"))
     print("Need Group:", profile.get("need_group"))
     print("Description:", profile.get("description"))
@@ -30,92 +31,137 @@ def print_fit_result(title, result):
     print("Position terms:", result.get("position_terms"))
     print_weight_profile(result)
 
-    for player in result.get("data", [])[:5]:
+    for player in result.get("data", [])[:3]:
         print_line()
         print(
             f"{player.get('id')} | "
             f"{player.get('player_name')} | "
-            f"Takım: {player.get('current_team_name')} | "
             f"Pozisyon: {player.get('primary_position')} / {player.get('detailed_position')}"
-        )
-
-        print(
-            f"Position Match: {player.get('position_match')} | "
-            f"{player.get('position_match_label')}"
         )
 
         print(
             f"Team Fit: {player.get('team_fit_score')} | "
             f"Scout v2: {player.get('scout_score_v2')} | "
-            f"Grade: {player.get('scout_grade_v2')} | "
-            f"Confidence: {player.get('team_fit_confidence')}"
+            f"Grade: {player.get('scout_grade_v2')}"
         )
 
         player_profile = player.get("weight_profile") or {}
         print("Player Weight Profile:", player_profile.get("profile_name"))
-
-        print("Karar:", player.get("team_fit_decision"))
-        print("Özet:", player.get("team_fit_summary"))
 
         for item in player.get("team_fit_breakdown", []):
             print(
                 f"- {item.get('label')}: "
                 f"raw {item.get('score')} / {item.get('max_score')} | "
                 f"weight {item.get('weight')} | "
-                f"weighted {item.get('weighted_score')} | "
-                f"{item.get('message')}"
+                f"weighted {item.get('weighted_score')}"
             )
 
 
 def test_unified_team_fit_service():
-    print("🔍 Unified Team Fit Service pozisyon ağırlık testi başlıyor...")
+    print("🔍 Unified Team Fit Service seçilebilir ağırlık profili testi başlıyor...")
 
     service = UnifiedTeamFitService()
 
-    kanat_result = service.analyze_team_fit(
+    profiles = service.get_available_weight_profiles()
+
+    print_title("0) Kullanılabilir ağırlık profilleri")
+    print("OK:", profiles.get("ok"))
+
+    for item in profiles.get("data", []):
+        print(f"{item.get('mode')} | {item.get('label')} | {item.get('description')}")
+
+    auto_result = service.analyze_team_fit(
         team_name="Real Madrid",
         position_need="kanat",
         keyword="",
         max_market_value=50_000_000,
         preferred_age_max=26,
+        weight_profile_mode="auto",
         limit=10
     )
 
     print_fit_result(
-        title="1) Kanat ihtiyacı - skor katkısı ağırlıklı",
-        result=kanat_result
+        title="1) Otomatik profil - kanat",
+        result=auto_result
     )
 
-    stoper_result = service.analyze_team_fit(
+    attacking_result = service.analyze_team_fit(
         team_name="Real Madrid",
-        position_need="stoper",
+        position_need="kanat",
         keyword="",
         max_market_value=50_000_000,
-        preferred_age_max=28,
+        preferred_age_max=26,
+        weight_profile_mode="attacking",
         limit=10
     )
 
     print_fit_result(
-        title="2) Stoper ihtiyacı - dakika ve güven ağırlıklı",
-        result=stoper_result
+        title="2) Hücum odaklı profil",
+        result=attacking_result
     )
 
-    kaleci_result = service.analyze_team_fit(
+    low_cost_result = service.analyze_team_fit(
         team_name="Real Madrid",
-        position_need="kaleci",
+        position_need="kanat",
         keyword="",
         max_market_value=50_000_000,
-        preferred_age_max=30,
+        preferred_age_max=26,
+        weight_profile_mode="low_cost",
         limit=10
     )
 
     print_fit_result(
-        title="3) Kaleci ihtiyacı - dakika ve kaynak güveni ağırlıklı",
-        result=kaleci_result
+        title="3) Düşük maliyet odaklı profil",
+        result=low_cost_result
+    )
+
+    data_result = service.analyze_team_fit(
+        team_name="Real Madrid",
+        position_need="kanat",
+        keyword="",
+        max_market_value=50_000_000,
+        preferred_age_max=26,
+        weight_profile_mode="data_confidence",
+        limit=10
+    )
+
+    print_fit_result(
+        title="4) Veri güveni odaklı profil",
+        result=data_result
+    )
+
+    youth_result = service.analyze_team_fit(
+        team_name="Real Madrid",
+        position_need="kanat",
+        keyword="",
+        max_market_value=50_000_000,
+        preferred_age_max=26,
+        weight_profile_mode="youth",
+        limit=10
+    )
+
+    print_fit_result(
+        title="5) Genç potansiyel profili",
+        result=youth_result
+    )
+
+    safe_result = service.analyze_team_fit(
+        team_name="Real Madrid",
+        position_need="kanat",
+        keyword="",
+        max_market_value=50_000_000,
+        preferred_age_max=26,
+        weight_profile_mode="safe",
+        limit=10
+    )
+
+    print_fit_result(
+        title="6) Güvenli tercih profili",
+        result=safe_result
     )
 
     print_line()
-    print("✅ Unified Team Fit Service pozisyon ağırlık testi tamamlandı.")
+    print("✅ Unified Team Fit Service seçilebilir ağırlık profili testi tamamlandı.")
 
 
 if __name__ == "__main__":

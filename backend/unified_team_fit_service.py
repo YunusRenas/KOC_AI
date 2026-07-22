@@ -52,6 +52,136 @@ class UnifiedTeamFitService:
     def _normalize(self, value):
         return self._to_text(value).lower()
 
+    def _normalize_weight_profile_mode(self, weight_profile_mode=None):
+        mode = self._normalize(weight_profile_mode)
+
+        if mode in ["", "auto", "otomatik", "position", "pozisyon"]:
+            return "auto"
+
+        if mode in ["attacking", "attack", "hucum", "hücum", "hucum_odakli", "hücum_odaklı"]:
+            return "attacking"
+
+        if mode in ["low_cost", "cheap", "budget", "dusuk_maliyet", "düşük_maliyet", "maliyet"]:
+            return "low_cost"
+
+        if mode in ["data_confidence", "data", "guven", "güven", "veri_guveni", "veri_güveni"]:
+            return "data_confidence"
+
+        if mode in ["youth", "young", "genc", "genç", "potansiyel"]:
+            return "youth"
+
+        if mode in ["safe", "guvenli", "güvenli", "risk_low", "dusuk_risk", "düşük_risk"]:
+            return "safe"
+
+        return "auto"
+
+    def _get_custom_weight_profiles(self):
+        return {
+            "attacking": {
+                "need_group": "custom_attacking",
+                "profile_mode": "attacking",
+                "profile_name": "Hücum odaklı profil",
+                "description": "Skor katkısı ve hücum performansı daha yüksek ağırlıkla hesaplanır.",
+                "weights": {
+                    "position": 22,
+                    "age": 12,
+                    "market": 12,
+                    "performance": 42,
+                    "source": 12
+                }
+            },
+            "low_cost": {
+                "need_group": "custom_low_cost",
+                "profile_mode": "low_cost",
+                "profile_name": "Düşük maliyet odaklı profil",
+                "description": "Piyasa değeri ve yaş/fırsat dengesi daha yüksek ağırlıkla hesaplanır.",
+                "weights": {
+                    "position": 20,
+                    "age": 20,
+                    "market": 35,
+                    "performance": 15,
+                    "source": 10
+                }
+            },
+            "data_confidence": {
+                "need_group": "custom_data_confidence",
+                "profile_mode": "data_confidence",
+                "profile_name": "Veri güveni odaklı profil",
+                "description": "Kaynak güvenilirliği ve performans verisi daha yüksek ağırlıkla hesaplanır.",
+                "weights": {
+                    "position": 20,
+                    "age": 10,
+                    "market": 10,
+                    "performance": 25,
+                    "source": 35
+                }
+            },
+            "youth": {
+                "need_group": "custom_youth",
+                "profile_mode": "youth",
+                "profile_name": "Genç potansiyel profili",
+                "description": "Yaş, gelişim potansiyeli ve uygun maliyet daha yüksek ağırlıkla hesaplanır.",
+                "weights": {
+                    "position": 20,
+                    "age": 35,
+                    "market": 20,
+                    "performance": 15,
+                    "source": 10
+                }
+            },
+            "safe": {
+                "need_group": "custom_safe",
+                "profile_mode": "safe",
+                "profile_name": "Güvenli tercih profili",
+                "description": "Veri güveni, süreklilik ve düşük risk mantığı daha yüksek ağırlıkla hesaplanır.",
+                "weights": {
+                    "position": 20,
+                    "age": 10,
+                    "market": 10,
+                    "performance": 30,
+                    "source": 30
+                }
+            }
+        }
+
+    def get_available_weight_profiles(self):
+        return {
+            "ok": True,
+            "data": [
+                {
+                    "mode": "auto",
+                    "label": "Otomatik pozisyon profili",
+                    "description": "Seçilen pozisyona göre otomatik ağırlıklandırma yapar."
+                },
+                {
+                    "mode": "attacking",
+                    "label": "Hücum odaklı",
+                    "description": "Skor katkısı ve hücum performansını öne çıkarır."
+                },
+                {
+                    "mode": "low_cost",
+                    "label": "Düşük maliyet odaklı",
+                    "description": "Piyasa değeri ve fırsat maliyetini öne çıkarır."
+                },
+                {
+                    "mode": "data_confidence",
+                    "label": "Veri güveni odaklı",
+                    "description": "Kaynak ve performans verisi güvenini öne çıkarır."
+                },
+                {
+                    "mode": "youth",
+                    "label": "Genç potansiyel",
+                    "description": "Yaş ve gelişim potansiyelini öne çıkarır."
+                },
+                {
+                    "mode": "safe",
+                    "label": "Güvenli tercih",
+                    "description": "Süreklilik, veri güveni ve düşük risk mantığını öne çıkarır."
+                }
+            ],
+            "message": "Kullanılabilir Team Fit ağırlık profilleri getirildi."
+        }
+
     def _get_position_aliases(self):
         return {
             "forvet": [
@@ -261,13 +391,19 @@ class UnifiedTeamFitService:
 
         return "general"
 
-    def _get_weight_profile(self, position_need):
+    def _get_weight_profile(self, position_need, weight_profile_mode=None):
+        normalized_mode = self._normalize_weight_profile_mode(weight_profile_mode)
+
+        if normalized_mode != "auto":
+            return self._get_custom_weight_profiles()[normalized_mode]
+
         need_group = self._detect_need_group(position_need)
 
         profiles = {
             "winger": {
+                "profile_mode": "auto",
                 "profile_name": "Kanat profili",
-                "description": "Kanat ihtiyacında pozisyon uyumu, skor katkısı, hızla gelişebilecek yaş profili ve piyasa değeri dengesi öne çıkar.",
+                "description": "Kanat ihtiyacında pozisyon uyumu, skor katkısı, yaş profili ve piyasa değeri dengesi öne çıkar.",
                 "weights": {
                     "position": 22,
                     "age": 15,
@@ -277,6 +413,7 @@ class UnifiedTeamFitService:
                 }
             },
             "striker": {
+                "profile_mode": "auto",
                 "profile_name": "Forvet profili",
                 "description": "Forvet ihtiyacında skor katkısı ve performans verisi en yüksek ağırlığa sahiptir.",
                 "weights": {
@@ -288,6 +425,7 @@ class UnifiedTeamFitService:
                 }
             },
             "attacking_midfield": {
+                "profile_mode": "auto",
                 "profile_name": "10 numara profili",
                 "description": "10 numara ihtiyacında pozisyon uyumu, skor katkısı ve teknik katkıyı temsil eden gol/asist verisi öne çıkar.",
                 "weights": {
@@ -299,6 +437,7 @@ class UnifiedTeamFitService:
                 }
             },
             "midfield": {
+                "profile_mode": "auto",
                 "profile_name": "Orta saha profili",
                 "description": "Orta saha ihtiyacında dakika sürekliliği, skor katkısı ve veri güveni dengeli değerlendirilir.",
                 "weights": {
@@ -310,6 +449,7 @@ class UnifiedTeamFitService:
                 }
             },
             "defensive_midfield": {
+                "profile_mode": "auto",
                 "profile_name": "Ön libero profili",
                 "description": "Ön libero ihtiyacında pozisyon uyumu, süreklilik, disiplin ve veri güveni daha önemlidir.",
                 "weights": {
@@ -321,6 +461,7 @@ class UnifiedTeamFitService:
                 }
             },
             "center_back": {
+                "profile_mode": "auto",
                 "profile_name": "Stoper profili",
                 "description": "Stoper ihtiyacında pozisyon uyumu, dakika sürekliliği, disiplin ve veri güveni skor katkısından daha önemlidir.",
                 "weights": {
@@ -332,6 +473,7 @@ class UnifiedTeamFitService:
                 }
             },
             "full_back": {
+                "profile_mode": "auto",
                 "profile_name": "Bek profili",
                 "description": "Bek ihtiyacında pozisyon uyumu, süreklilik, uygun maliyet ve sınırlı skor katkısı birlikte değerlendirilir.",
                 "weights": {
@@ -343,6 +485,7 @@ class UnifiedTeamFitService:
                 }
             },
             "goalkeeper": {
+                "profile_mode": "auto",
                 "profile_name": "Kaleci profili",
                 "description": "Kaleci ihtiyacında dakika sürekliliği, kaynak güveni ve pozisyon uyumu en kritik alanlardır.",
                 "weights": {
@@ -354,6 +497,7 @@ class UnifiedTeamFitService:
                 }
             },
             "general": {
+                "profile_mode": "auto",
                 "profile_name": "Genel takım uyumu profili",
                 "description": "Pozisyon ihtiyacı net değilse skor dengeli şekilde hesaplanır.",
                 "weights": {
@@ -370,6 +514,7 @@ class UnifiedTeamFitService:
 
         return {
             "need_group": need_group,
+            "profile_mode": profile["profile_mode"],
             "profile_name": profile["profile_name"],
             "description": profile["description"],
             "weights": profile["weights"]
@@ -621,7 +766,6 @@ class UnifiedTeamFitService:
             messages.append("Dakika verisi düşük.")
 
         if red_cards >= 2:
-            score += 0
             messages.append("Kırmızı kart riski dikkat gerektiriyor.")
         elif red_cards == 1:
             score += 2
@@ -860,14 +1004,18 @@ class UnifiedTeamFitService:
         team_name=None,
         position_need=None,
         max_market_value=None,
-        preferred_age_max=None
+        preferred_age_max=None,
+        weight_profile_mode=None
     ):
         position_match = self._position_matches_need(
             player=player,
             position_need=position_need
         )
 
-        weight_profile = self._get_weight_profile(position_need)
+        weight_profile = self._get_weight_profile(
+            position_need=position_need,
+            weight_profile_mode=weight_profile_mode
+        )
 
         position_fit = self._position_fit_score(
             player=player,
@@ -1011,15 +1159,23 @@ class UnifiedTeamFitService:
                 SELECT
                     t.id,
                     t.team_name,
-                    c.country_name,
-                    ds.source_code,
+                    NULL::TEXT AS country_name,
+                    source_info.source_codes AS source_code,
                     t.data_quality_level
                 FROM unified_teams t
-                LEFT JOIN unified_countries c
-                    ON c.id = t.country_id
-                LEFT JOIN unified_data_sources ds
-                    ON ds.id = t.source_id
+
+                LEFT JOIN LATERAL (
+                    SELECT
+                        STRING_AGG(DISTINCT ds.source_code, ', ') AS source_codes
+                    FROM unified_external_mappings m
+                    JOIN unified_data_sources ds
+                        ON ds.id = m.source_id
+                    WHERE m.entity_type = 'team'
+                    AND m.unified_entity_id = t.id
+                ) source_info ON TRUE
+
                 {where_sql}
+
                 ORDER BY
                     t.data_quality_level DESC NULLS LAST,
                     t.team_name
@@ -1055,7 +1211,8 @@ class UnifiedTeamFitService:
         self,
         keyword=None,
         position_need=None,
-        limit=50
+        limit=50,
+        weight_profile_mode=None
     ):
         connection = None
 
@@ -1250,8 +1407,9 @@ class UnifiedTeamFitService:
                 "count": len(data),
                 "data": data,
                 "position_terms": position_terms,
-                "weight_profile": self._get_weight_profile(position_need),
-                "message": "Takım uyumu için geniş aday havuzu getirildi. Pozisyon filtresi SQL tarafında eleme yapmadan skor tarafında değerlendirildi."
+                "weight_profile_mode": self._normalize_weight_profile_mode(weight_profile_mode),
+                "weight_profile": self._get_weight_profile(position_need, weight_profile_mode),
+                "message": "Takım uyumu için geniş aday havuzu getirildi."
             }
 
         except Exception as error:
@@ -1260,7 +1418,8 @@ class UnifiedTeamFitService:
                 "count": 0,
                 "data": [],
                 "position_terms": [],
-                "weight_profile": self._get_weight_profile(position_need),
+                "weight_profile_mode": self._normalize_weight_profile_mode(weight_profile_mode),
+                "weight_profile": self._get_weight_profile(position_need, weight_profile_mode),
                 "message": str(error)
             }
 
@@ -1275,12 +1434,14 @@ class UnifiedTeamFitService:
         keyword=None,
         max_market_value=None,
         preferred_age_max=None,
-        limit=30
+        limit=30,
+        weight_profile_mode=None
     ):
         candidate_result = self.search_candidate_players(
             keyword=keyword,
             position_need=position_need,
-            limit=max(limit, 200)
+            limit=max(limit, 200),
+            weight_profile_mode=weight_profile_mode
         )
 
         if not candidate_result.get("ok"):
@@ -1299,7 +1460,8 @@ class UnifiedTeamFitService:
                 team_name=team_name,
                 position_need=position_need,
                 max_market_value=max_market_value,
-                preferred_age_max=preferred_age_max
+                preferred_age_max=preferred_age_max,
+                weight_profile_mode=weight_profile_mode
             )
 
             enriched_player = dict(player)
@@ -1337,10 +1499,12 @@ class UnifiedTeamFitService:
             "team_name": team_name,
             "position_need": position_need,
             "position_terms": candidate_result.get("position_terms", []),
+            "weight_profile_mode": candidate_result.get("weight_profile_mode"),
             "weight_profile": candidate_result.get("weight_profile"),
+            "available_weight_profiles": self.get_available_weight_profiles().get("data", []),
             "keyword": keyword,
             "max_market_value": max_market_value,
             "preferred_age_max": preferred_age_max,
             "data": analyzed_players,
-            "message": "Takım uyumu analizi pozisyona göre ağırlıklandırılmış skorla tamamlandı."
+            "message": "Takım uyumu analizi seçilebilir ağırlık profiliyle tamamlandı."
         }

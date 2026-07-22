@@ -23,6 +23,10 @@ export async function getTeamFitHealth() {
   return apiGet("/api/v1/unified/player-report/team-fit/health");
 }
 
+export async function getTeamFitWeightProfiles() {
+  return apiGet("/api/v1/unified/player-report/team-fit/weight-profiles");
+}
+
 export async function searchTeamsForTeamFit(keyword = "", limit = 20) {
   const params = new URLSearchParams();
 
@@ -41,6 +45,7 @@ export async function analyzeTeamFit({
   keyword = "",
   maxMarketValue = "",
   preferredAgeMax = "",
+  weightProfileMode = "auto",
   limit = 30,
 }) {
   const params = new URLSearchParams();
@@ -63,6 +68,10 @@ export async function analyzeTeamFit({
 
   if (preferredAgeMax !== "" && preferredAgeMax !== null && preferredAgeMax !== undefined) {
     params.append("preferred_age_max", String(preferredAgeMax));
+  }
+
+  if (weightProfileMode && weightProfileMode.trim() !== "") {
+    params.append("weight_profile_mode", weightProfileMode.trim());
   }
 
   params.append("limit", String(limit));

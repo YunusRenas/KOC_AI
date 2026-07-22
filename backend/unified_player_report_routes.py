@@ -169,6 +169,7 @@ def player_report_health():
         "team_fit_endpoints": [
             "/api/v1/unified/player-report/team-fit/health",
             "/api/v1/unified/player-report/team-fit/teams",
+            "/api/v1/unified/player-report/team-fit/weight-profiles",
             "/api/v1/unified/player-report/team-fit/analyze"
         ],
         "message": "Oyuncu scout raporu endpointleri aktif."
@@ -252,10 +253,33 @@ def team_fit_health():
         "module": "Unified Team Fit API",
         "endpoints": [
             "/api/v1/unified/player-report/team-fit/teams",
+            "/api/v1/unified/player-report/team-fit/weight-profiles",
             "/api/v1/unified/player-report/team-fit/analyze"
         ],
         "message": "Takım uyumu endpointleri aktif."
     }
+
+
+@router.get("/team-fit/weight-profiles")
+def get_team_fit_weight_profiles():
+    try:
+        service = _load_team_fit_service()
+
+        if service is None:
+            return {
+                "ok": False,
+                "data": [],
+                "message": "UnifiedTeamFitService yüklenemedi."
+            }
+
+        return service.get_available_weight_profiles()
+
+    except Exception as error:
+        return {
+            "ok": False,
+            "data": [],
+            "message": str(error)
+        }
 
 
 @router.get("/team-fit/teams")
@@ -300,6 +324,7 @@ def analyze_team_fit(
     keyword: Optional[str] = Query(default=None),
     max_market_value: Optional[float] = Query(default=None),
     preferred_age_max: Optional[int] = Query(default=None),
+    weight_profile_mode: Optional[str] = Query(default="auto"),
     limit: int = Query(default=30, ge=1, le=100)
 ):
     try:
@@ -316,6 +341,7 @@ def analyze_team_fit(
         safe_team_name = None
         safe_position_need = None
         safe_keyword = None
+        safe_weight_profile_mode = "auto"
 
         if team_name and team_name.strip():
             safe_team_name = team_name.strip()
@@ -326,13 +352,17 @@ def analyze_team_fit(
         if keyword and keyword.strip():
             safe_keyword = keyword.strip()
 
+        if weight_profile_mode and weight_profile_mode.strip():
+            safe_weight_profile_mode = weight_profile_mode.strip()
+
         return service.analyze_team_fit(
             team_name=safe_team_name,
             position_need=safe_position_need,
             keyword=safe_keyword,
             max_market_value=max_market_value,
             preferred_age_max=preferred_age_max,
-            limit=limit
+            limit=limit,
+            weight_profile_mode=safe_weight_profile_mode
         )
 
     except Exception as error:
@@ -344,6 +374,7 @@ def analyze_team_fit(
             "keyword": keyword,
             "max_market_value": max_market_value,
             "preferred_age_max": preferred_age_max,
+            "weight_profile_mode": weight_profile_mode,
             "data": [],
             "message": str(error)
         }

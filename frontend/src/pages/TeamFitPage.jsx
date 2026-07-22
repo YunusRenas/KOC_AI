@@ -725,6 +725,82 @@ function AnalysisMetaPanel({ analysisMeta }) {
   );
 }
 
+function buildBestProfileRecommendation(comparisonRows) {
+  const validRows = comparisonRows
+    .filter((row) => row.ok && hasValue(row.team_fit_score))
+    .map((row) => ({
+      ...row,
+      numericScore: toNumber(row.team_fit_score, 0),
+    }))
+    .sort((a, b) => b.numericScore - a.numericScore);
+
+  if (validRows.length === 0) {
+    return null;
+  }
+
+  const best = validRows[0];
+  const second = validRows[1] || null;
+  const difference = second ? best.numericScore - second.numericScore : null;
+
+  let strengthLabel = "yakın farkla öne çıkıyor";
+  let explanation = "Profil skorları birbirine yakın. Bu oyuncu için tek profile bağlı kalmadan detaylı scout incelemesi yapılmalı.";
+
+  if (difference === null) {
+    strengthLabel = "tek başarılı profil";
+    explanation = "Bu oyuncu için yalnızca bir profilde sağlıklı skor üretildi.";
+  } else if (difference >= 8) {
+    strengthLabel = "çok belirgin şekilde öne çıkıyor";
+    explanation = "Bu profil diğer profillere göre ciddi skor farkı oluşturdu. Oyuncunun bu profil mantığıyla değerlendirilmesi daha doğru olur.";
+  } else if (difference >= 4) {
+    strengthLabel = "belirgin şekilde öne çıkıyor";
+    explanation = "Bu profil diğer profillere göre daha güçlü Team Fit skoru verdi.";
+  } else if (difference >= 1.5) {
+    strengthLabel = "hafif farkla öne çıkıyor";
+    explanation = "Bu profil en yüksek skoru verdi fakat fark çok büyük değil. İkinci profil de dikkate alınmalı.";
+  }
+
+  return {
+    best,
+    second,
+    difference,
+    strengthLabel,
+    explanation,
+  };
+}
+
+function BestProfileRecommendationPanel({ comparisonRows }) {
+  const recommendation = buildBestProfileRecommendation(comparisonRows);
+
+  if (!recommendation) {
+    return null;
+  }
+
+  const { best, second, difference, strengthLabel, explanation } = recommendation;
+
+  return (
+    <div className="best-profile-recommendation">
+      <div className="best-profile-badge">🏆 En uygun profil</div>
+
+      <div>
+        <h4>{best.label}</h4>
+        <p>
+          Bu oyuncu en iyi <b>{best.label}</b> profilinde parlıyor.
+          Bu profil <b>{best.team_fit_score}</b> Team Fit skoru ile {strengthLabel}.
+        </p>
+
+        <p>{explanation}</p>
+
+        {second && (
+          <p>
+            En yakın ikinci profil: <b>{second.label}</b> ({second.team_fit_score}).
+            Fark: <b>{difference.toFixed(2)}</b> puan.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function ProfileComparisonPanel({
   player,
   comparisonRows,
@@ -751,38 +827,42 @@ function ProfileComparisonPanel({
       {error && <div className="mini-error-box">{error}</div>}
 
       {comparisonRows.length > 0 && (
-        <div className="profile-comparison-table">
-          <div className="profile-comparison-row header">
-            <span>Profil</span>
-            <span>Team Fit</span>
-            <span>Karar</span>
-            <span>Güven</span>
-          </div>
+        <>
+          <BestProfileRecommendationPanel comparisonRows={comparisonRows} />
 
-          {comparisonRows.map((row) => (
-            <div
-              key={row.mode}
-              className={
-                row.ok
-                  ? "profile-comparison-row"
-                  : "profile-comparison-row failed"
-              }
-            >
-              <span>
-                <strong>{row.label}</strong>
-                <small>{row.profile_name || row.mode}</small>
-              </span>
-
-              <span>
-                <b>{row.team_fit_score ?? "-"}</b>
-              </span>
-
-              <span>{row.decision || row.message || "-"}</span>
-
-              <span>{row.confidence || "-"}</span>
+          <div className="profile-comparison-table">
+            <div className="profile-comparison-row header">
+              <span>Profil</span>
+              <span>Team Fit</span>
+              <span>Karar</span>
+              <span>Güven</span>
             </div>
-          ))}
-        </div>
+
+            {comparisonRows.map((row) => (
+              <div
+                key={row.mode}
+                className={
+                  row.ok
+                    ? "profile-comparison-row"
+                    : "profile-comparison-row failed"
+                }
+              >
+                <span>
+                  <strong>{row.label}</strong>
+                  <small>{row.profile_name || row.mode}</small>
+                </span>
+
+                <span>
+                  <b>{row.team_fit_score ?? "-"}</b>
+                </span>
+
+                <span>{row.decision || row.message || "-"}</span>
+
+                <span>{row.confidence || "-"}</span>
+              </div>
+            ))}
+          </div>
+        </>
       )}
 
       {comparisonRows.length === 0 && !loading && (

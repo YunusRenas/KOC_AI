@@ -2617,3 +2617,40 @@ tbody tr:hover {
   border-color: rgba(46, 204, 113, 0.4);
   color: #86efac;
 }
+/* Team Fit Best Profile Recommendation */
+.best-profile-recommendation {
+  display: grid;
+  gap: 10px;
+  padding: 15px;
+  border-radius: 16px;
+  background: rgba(113, 63, 18, 0.24);
+  border: 1px solid rgba(251, 191, 36, 0.38);
+}
+
+.best-profile-badge {
+  width: fit-content;
+  border-radius: 999px;
+  padding: 7px 10px;
+  background: rgba(251, 191, 36, 0.16);
+  border: 1px solid rgba(251, 191, 36, 0.42);
+  color: #fde68a;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.best-profile-recommendation h4 {
+  margin: 0 0 7px;
+  color: #fef3c7;
+  font-size: 18px;
+}
+
+.best-profile-recommendation p {
+  margin: 0 0 7px;
+  color: rgba(245, 255, 249, 0.78);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.best-profile-recommendation b {
+  color: #fde68a;
+}

@@ -1137,76 +1137,92 @@ class UnifiedTeamFitService:
             ]
         }
 
-    def search_teams(self, keyword=None, limit=20):
-        connection = None
+    def search_teams(self, keyword="", limit=20):
+        safe_keyword = (keyword or "").strip()
+        safe_limit = max(1, min(int(limit or 20), 50))
+
+        where_sql = ""
+        query_params = []
+
+        if safe_keyword:
+            where_sql = "WHERE LOWER(t.team_name) LIKE LOWER(%s)"
+            query_params.append(f"%{safe_keyword}%")
+
+        sql = f"""
+            SELECT
+                t.id,
+                t.team_name,
+                NULL::TEXT AS country_name,
+                COALESCE(source_info.source_codes, '-') AS source_code,
+                NULL::TEXT AS data_quality_level
+            FROM unified_teams t
+            LEFT JOIN LATERAL (
+                SELECT
+                    STRING_AGG(DISTINCT ds.source_code, ', ') AS source_codes
+                FROM unified_external_mappings em
+                LEFT JOIN unified_data_sources ds ON ds.id = em.source_id
+                WHERE em.entity_type = 'team'
+                  AND em.unified_entity_id = t.id
+            ) source_info ON TRUE
+            {where_sql}
+            ORDER BY
+                CASE
+                    WHEN LOWER(t.team_name) = LOWER(%s) THEN 1
+                    WHEN LOWER(t.team_name) LIKE LOWER(%s) THEN 2
+                    ELSE 3
+                END,
+                t.team_name ASC
+            LIMIT %s
+        """
+
+        exact_keyword = safe_keyword if safe_keyword else ""
+        starts_keyword = f"{safe_keyword}%" if safe_keyword else "%"
+
+        query_params.extend([exact_keyword, starts_keyword, safe_limit])
+
+        conn = None
+        cursor = None
 
         try:
-            connection = get_connection()
-            cursor = connection.cursor()
+            conn = get_connection()
+            cursor = conn.cursor()
+            cursor.execute(sql, query_params)
 
-            params = []
-            where_sql = ""
+            columns = [description[0] for description in cursor.description]
+            rows = cursor.fetchall()
 
-            if keyword:
-                where_sql = """
-                    WHERE LOWER(COALESCE(t.team_name, '')) LIKE LOWER(%s)
-                """
-                params.append(f"%{keyword}%")
+            teams = []
 
-            params.append(limit)
+            for row in rows:
+                item = {}
 
-            query = f"""
-                SELECT
-                    t.id,
-                    t.team_name,
-                    NULL::TEXT AS country_name,
-                    source_info.source_codes AS source_code,
-                    t.data_quality_level
-                FROM unified_teams t
+                for index, column in enumerate(columns):
+                    value = row[index]
+                    item[column] = self._clean_value(value)
 
-                LEFT JOIN LATERAL (
-                    SELECT
-                        STRING_AGG(DISTINCT ds.source_code, ', ') AS source_codes
-                    FROM unified_external_mappings m
-                    JOIN unified_data_sources ds
-                        ON ds.id = m.source_id
-                    WHERE m.entity_type = 'team'
-                    AND m.unified_entity_id = t.id
-                ) source_info ON TRUE
-
-                {where_sql}
-
-                ORDER BY
-                    t.data_quality_level DESC NULLS LAST,
-                    t.team_name
-                LIMIT %s;
-            """
-
-            data = self._fetch_all(
-                cursor=cursor,
-                query=query,
-                params=tuple(params)
-            )
+                teams.append(item)
 
             return {
                 "ok": True,
-                "count": len(data),
-                "data": data,
-                "message": "Takımlar getirildi."
+                "count": len(teams),
+                "data": teams,
+                "message": "Team Fit takım araması tamamlandı."
             }
 
-        except Exception as error:
+        except Exception as exc:
             return {
                 "ok": False,
                 "count": 0,
                 "data": [],
-                "message": str(error)
+                "message": f"Team Fit takım araması başarısız oldu: {exc}"
             }
 
         finally:
-            if connection:
-                connection.close()
+            if cursor:
+                cursor.close()
 
+            if conn:
+                conn.close()
     def search_candidate_players(
         self,
         keyword=None,

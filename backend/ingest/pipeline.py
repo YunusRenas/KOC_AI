@@ -1,26 +1,38 @@
 """Tüm veri toplama zincirini sırayla çalıştırır.
 
 Kullanım:
-    python -m ingest.pipeline haftalik            (tüm ligler: kadro + oyuncu + sakatlık + yükleme)
-    python -m ingest.pipeline haftalik BUL1 SRB1  (sadece seçilen ligler)
-    python -m ingest.pipeline gunluk              (sadece FotMob kadroları: güncel sakatlık durumu)
+    python -m ingest.pipeline haftalik                 (her iki kaynak, tüm ligler)
+    python -m ingest.pipeline haftalik --kaynak tm     (sadece Transfermarkt + Kaggle)
+    python -m ingest.pipeline haftalik --kaynak fm     (sadece FotMob)
+    python -m ingest.pipeline haftalik BUL1 SRB1       (sadece seçilen ligler)
+    python -m ingest.pipeline gunluk                   (sadece FotMob kadroları: güncel sakatlık durumu)
 
-Bir lig veya adım hata verirse kaydedilir ve zincir sonraki ligle devam eder;
-hatalar /api/v2/data/health ucunda görünür.
+Transfermarkt ve FotMob ayrı siteler olduğu için iki ayrı süreçte paralel
+çalıştırılabilir; her biri kendi sitesine karşı kibar tempoda kalır.
+
+KALDIĞI YERDEN DEVAM: indirilen her sayfa diske yazılır (data_lake/cache).
+Süreç durdurulup aynı komut tekrar çalıştırılırsa, önbellekteki sayfalar
+siteye gidilmeden okunur; sadece eksikler indirilir.
+
+İlerleme: data_lake/logs/pipeline_<kaynak>_<tarih>.log
 """
 
 import logging
 import sys
+from datetime import datetime
 
 from db import get_connection
 from ingest import kaggle_tm, loader
 from ingest.fotmob import collector as fotmob
 from ingest.http_client import PoliteHttpClient
 from ingest.leagues import BY_KEY, LEAGUES, sync_competitions
+from ingest.paths import DATA_LAKE
 from ingest.transfermarkt import collector as transfermarkt
 
 
 logger = logging.getLogger(__name__)
+
+KAYNAK_ADI = {"tm": "transfermarkt", "fm": "fotmob"}
 
 
 def _guvenli(adim, fonksiyon, *args, **kwargs):
@@ -32,27 +44,67 @@ def _guvenli(adim, fonksiyon, *args, **kwargs):
         return False
 
 
-def haftalik(league_keys=None):
+def close_abandoned_runs(kaynaklar):
+    """Önceki süreç yarıda kesildiyse 'running' kalan kayıtları 'aborted' yapar.
+
+    Aynı kaynak için aynı anda tek süreç çalıştığı varsayılır.
+    """
+
+    adlar = [KAYNAK_ADI[k] for k in kaynaklar] + (["kaggle_tm", "loader"] if "tm" in kaynaklar else [])
+    conn = get_connection()
+
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE core.ingest_runs
+                SET status = 'aborted', finished_at = now(),
+                    message = COALESCE(message || ' | ', '') || 'süreç yarıda kesildi'
+                WHERE status = 'running' AND source = ANY(%s);
+                """,
+                (adlar,),
+            )
+            adet = cur.rowcount
+        conn.commit()
+    finally:
+        conn.close()
+
+    if adet:
+        logger.info("Yarıda kalmış %d çalışma 'aborted' olarak kapatıldı", adet)
+
+
+def haftalik(league_keys=None, kaynaklar=("tm", "fm")):
     ligler = league_keys or [lg.key for lg in LEAGUES]
-    tm_istemci = PoliteHttpClient(min_delay=3.0)
-    fm_istemci = PoliteHttpClient(min_delay=2.0)
+    close_abandoned_runs(kaynaklar)
 
-    _guvenli("kaggle", kaggle_tm.calistir)
+    if "tm" in kaynaklar:
+        tm_istemci = PoliteHttpClient(min_delay=3.0)
+        _guvenli("kaggle", kaggle_tm.calistir)
 
-    for key in ligler:
-        lig = BY_KEY[key]
-        logger.info("=== %s (%s) ===", key, lig.name)
+        # Önce bütün kadrolar (birkaç saat) → oyuncular erkenden sistemde olur
+        for key in ligler:
+            if BY_KEY[key].tm_code:
+                logger.info("=== TM kadro: %s ===", key)
+                _guvenli(f"{key} tm kadro", transfermarkt.run_squads, [key], tm_istemci)
+                _guvenli(f"{key} yükleme", _yukle, key)
 
-        if lig.tm_code:
-            _guvenli(f"{key} tm kadro", transfermarkt.run_squads, [key], tm_istemci)
+        # Sonra sakatlık geçmişleri (en uzun adım)
+        for key in ligler:
+            if BY_KEY[key].tm_code:
+                logger.info("=== TM sakatlık: %s ===", key)
+                _guvenli(f"{key} tm sakatlık", transfermarkt.run_injuries, [key], tm_istemci)
+                _guvenli(f"{key} yükleme", _yukle, key)
 
-        if lig.fotmob_id:
-            _guvenli(f"{key} fotmob", fotmob.run_league, key, fm_istemci)
+    if "fm" in kaynaklar:
+        fm_istemci = PoliteHttpClient(min_delay=2.0)
 
-        if lig.tm_code:
-            _guvenli(f"{key} tm sakatlık", transfermarkt.run_injuries, [key], tm_istemci)
+        for key in ligler:
+            if BY_KEY[key].fotmob_id:
+                logger.info("=== FotMob: %s ===", key)
+                _guvenli(f"{key} fotmob", fotmob.run_league, key, fm_istemci)
+                _guvenli(f"{key} yükleme", _yukle, key)
 
-        _guvenli(f"{key} yükleme", _yukle, key)
+    logger.info("Haftalık zincir tamamlandı (%s)", ", ".join(kaynaklar))
 
 
 def gunluk(league_keys=None):
@@ -66,21 +118,54 @@ def gunluk(league_keys=None):
 
 
 def _yukle(key):
+    """Bir ligi core tablolarına yükler.
+
+    İki süreç (TM ve FotMob) aynı ligi aynı anda yüklemesin diye lig başına
+    PostgreSQL advisory lock alınır.
+    """
+
     conn = get_connection()
 
     try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT pg_advisory_lock(hashtext(%s));", (f"loader:{key}",))
+
         sync_competitions(conn)
         loader.load_league(conn, key)
     finally:
-        conn.close()
+        conn.close()  # bağlantı kapanınca kilit de bırakılır
+
+
+def _log_ayarla(etiket):
+    klasor = DATA_LAKE / "logs"
+    klasor.mkdir(parents=True, exist_ok=True)
+    dosya = klasor / f"pipeline_{etiket}_{datetime.now():%Y%m%d_%H%M}.log"
+
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(message)s",
+        handlers=[logging.StreamHandler(), logging.FileHandler(dosya, encoding="utf-8")],
+    )
+    return dosya
 
 
 def main(argv):
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-
     if not argv or argv[0] not in ("haftalik", "gunluk"):
         print(__doc__)
         return
+
+    kaynaklar = ("tm", "fm")
+
+    if "--kaynak" in argv:
+        i = argv.index("--kaynak")
+        secim = argv[i + 1] if i + 1 < len(argv) else ""
+
+        if secim not in KAYNAK_ADI:
+            print("--kaynak tm veya fm olmalı")
+            return
+
+        kaynaklar = (secim,)
+        argv = argv[:i] + argv[i + 2:]
 
     ligler = argv[1:] or None
     bilinmeyen = [k for k in (ligler or []) if k not in BY_KEY]
@@ -89,7 +174,13 @@ def main(argv):
         print("Bilinmeyen lig anahtarı: " + ", ".join(bilinmeyen))
         return
 
-    (haftalik if argv[0] == "haftalik" else gunluk)(ligler)
+    dosya = _log_ayarla(f"{argv[0]}_{'_'.join(kaynaklar)}")
+    logger.info("Log dosyası: %s", dosya)
+
+    if argv[0] == "haftalik":
+        haftalik(ligler, kaynaklar)
+    else:
+        gunluk(ligler)
 
 
 if __name__ == "__main__":

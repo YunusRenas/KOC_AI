@@ -1,30 +1,54 @@
+import pytest
+
 from ingest import pipeline
 
 
-def test_haftalik_zincir_bir_lig_patlasa_da_devam_eder(monkeypatch):
-    cagrilar = []
+@pytest.fixture
+def cagrilar(monkeypatch):
+    kayit = []
 
     def kaydet(ad, patla_lig=None):
         def f(*args, **kwargs):
             lig = args[0][0] if isinstance(args[0], list) else args[0]
-            cagrilar.append((ad, lig))
+            kayit.append((ad, lig))
 
             if lig == patla_lig:
                 raise RuntimeError("site çöktü")
         return f
 
-    monkeypatch.setattr(pipeline.kaggle_tm, "calistir", lambda: cagrilar.append(("kaggle", None)))
+    monkeypatch.setattr(pipeline, "close_abandoned_runs", lambda kaynaklar: None)
+    monkeypatch.setattr(pipeline.kaggle_tm, "calistir", lambda: kayit.append(("kaggle", None)))
     monkeypatch.setattr(pipeline.transfermarkt, "run_squads", kaydet("tm_kadro", patla_lig="BUL1"))
     monkeypatch.setattr(pipeline.transfermarkt, "run_injuries", kaydet("tm_sakatlik"))
     monkeypatch.setattr(pipeline.fotmob, "run_league", kaydet("fotmob"))
     monkeypatch.setattr(pipeline, "_yukle", kaydet("yukle"))
 
+    return kayit
+
+
+def test_bir_lig_patlasa_da_zincir_devam_eder(cagrilar):
     pipeline.haftalik(["BUL1", "KOS1"])
 
     assert cagrilar[0] == ("kaggle", None)
     # BUL1'in TM kadrosu patladı ama diğer adımları ve sonraki lig yine çalıştı
+    assert ("tm_sakatlik", "BUL1") in cagrilar
     assert ("fotmob", "BUL1") in cagrilar
-    assert ("yukle", "BUL1") in cagrilar
     assert ("tm_kadro", "KOS1") in cagrilar
     # KOS1'in FotMob kimliği yok → FotMob adımı atlanır
     assert ("fotmob", "KOS1") not in cagrilar
+
+
+def test_once_tum_kadrolar_sonra_sakatliklar(cagrilar):
+    pipeline.haftalik(["SRB1", "KOS1"], kaynaklar=("tm",))
+
+    sira = [c for c in cagrilar if c[0] in ("tm_kadro", "tm_sakatlik")]
+    assert sira == [("tm_kadro", "SRB1"), ("tm_kadro", "KOS1"),
+                    ("tm_sakatlik", "SRB1"), ("tm_sakatlik", "KOS1")]
+    assert not any(c[0] == "fotmob" for c in cagrilar)
+
+
+def test_sadece_fotmob_kaynagi(cagrilar):
+    pipeline.haftalik(["SRB1"], kaynaklar=("fm",))
+
+    assert ("fotmob", "SRB1") in cagrilar
+    assert not any(c[0] in ("kaggle", "tm_kadro", "tm_sakatlik") for c in cagrilar)

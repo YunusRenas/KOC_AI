@@ -7,53 +7,53 @@ Oyuncunun önümüzdeki 180 ve 365 gün içinde zaman kaybettiren bir sakatlık 
 en az 4 gün) yaşama olasılığını tahmin eder; aynı pozisyondaki oyunculara göre yüzdelik dilim verir.
 
 ## Veri
-Her 1 Temmuz anlık görüntüsü (2014–2025), sakatlık geçmişi taranmış 1,645 oyuncu.
-Zamana göre bölme: eğitim ≤ 2021-07-01 (2,733 görüntü), test 2022–2025 (3,820 görüntü).
-Test olay oranı (365 gün): 60.9%.
+Her 1 Temmuz anlık görüntüsü (2014–2025), sakatlık geçmişi taranmış 2,153 oyuncu.
+Zamana göre bölme: eğitim ≤ 2021-07-01 (3,428 görüntü), test 2022–2025 (4,807 görüntü).
+Test olay oranı (365 gün): 48.4%.
 
 ## Sonuçlar (test)
 | Model | C-index | AUC (365 gün) | Brier (düşük = iyi) |
 |---|---|---|---|
-| Baz: yaş + son 3 yıl sakat gün (Cox) | 0.5322 | 0.5471 | 0.2385 |
-| Cox (tüm özellikler) | 0.5908 | 0.6384 | 0.2252 |
-| LightGBM | 0.5847 | 0.6251 | 0.2373 |
+| Baz: yaş + son 3 yıl sakat gün (Cox) | 0.5924 | 0.6283 | 0.2392 |
+| Cox (tüm özellikler) | 0.6317 | 0.682 | 0.2227 |
+| LightGBM | 0.6202 | 0.6645 | 0.2361 |
 
 Seçilen (C-index'e göre): **cox**.
 
 ## Kalibrasyon (seçilen model, test, ondalık dilimler)
 | Dilim | Tahmin edilen | Gerçekleşen | n |
 |---|---|---|---|
-| 1 | 35.5% | 36.6% | 382 |
-| 2 | 44.3% | 47.9% | 382 |
-| 3 | 49.9% | 55.2% | 382 |
-| 4 | 53.6% | 58.1% | 382 |
-| 5 | 56.7% | 62.3% | 382 |
-| 6 | 59.9% | 63.1% | 382 |
-| 7 | 63.7% | 65.4% | 382 |
-| 8 | 67.8% | 64.7% | 382 |
-| 9 | 73.5% | 75.7% | 382 |
-| 10 | 83.5% | 79.6% | 382 |
+| 1 | 26.1% | 26.8% | 481 |
+| 2 | 32.4% | 31.4% | 481 |
+| 3 | 35.7% | 39.8% | 480 |
+| 4 | 38.7% | 39.1% | 481 |
+| 5 | 41.4% | 44.1% | 481 |
+| 6 | 44.2% | 42.7% | 480 |
+| 7 | 48.1% | 49.1% | 481 |
+| 8 | 54.7% | 57.9% | 480 |
+| 9 | 64.7% | 69.6% | 481 |
+| 10 | 82.1% | 83.2% | 481 |
 
 ## Cox modeli: etkenlerin riske etkisi (1 standart sapma artış başına tehlike oranı)
 | Özellik | Tehlike oranı | p |
 |---|---|---|
-| apps_365 | ×1.16 | 0.00032 |
-| minutes_prev_365 | ×1.10 | 0.0014 |
-| injuries_total | ×1.09 | 0.0042 |
-| injuries_365 | ×1.08 | 0.017 |
-| pos_defender | ×1.07 | 0.092 |
-| games_missed_365 | ×1.03 | 0.44 |
-| pos_midfield | ×1.02 | 0.55 |
-| age | ×1.02 | 0.49 |
-| minutes_365 | ×1.02 | 0.64 |
-| pos_attack | ×1.02 | 0.65 |
-| longest_injury_days | ×1.00 | 0.98 |
-| days_out_3y | ×0.99 | 0.83 |
-| days_out_365 | ×0.98 | 0.63 |
-| height_cm | ×0.97 | 0.27 |
-| injured_now | ×0.97 | 0.24 |
-| days_since_injury | ×0.90 | 0.0099 |
-| pos_goalkeeper | ×0.87 | 3.2e-05 |
+| injuries_total | ×1.15 | 7.9e-08 |
+| apps_365 | ×1.14 | 0.00067 |
+| injuries_365 | ×1.14 | 1.9e-05 |
+| days_out_3y | ×1.08 | 0.017 |
+| minutes_prev_365 | ×1.07 | 0.02 |
+| minutes_365 | ×1.05 | 0.22 |
+| pos_midfield | ×1.04 | 0.25 |
+| pos_defender | ×1.04 | 0.3 |
+| games_missed_365 | ×1.03 | 0.4 |
+| pos_attack | ×1.00 | 0.91 |
+| days_out_365 | ×1.00 | 0.96 |
+| days_since_injury | ×0.98 | 0.6 |
+| injured_now | ×0.98 | 0.31 |
+| age | ×0.96 | 0.15 |
+| height_cm | ×0.93 | 0.007 |
+| longest_injury_days | ×0.91 | 0.025 |
+| pos_goalkeeper | ×0.90 | 0.001 |
 
 ## Bilinçli karar: piyasa değeri ve kulüp/lig gücü modelde yok
 İlk sürümde en güçlü etken piyasa değeriydi (×1,24) ve model yıldız oyuncuları (Haaland, Saka)

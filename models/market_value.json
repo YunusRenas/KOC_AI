@@ -1,0 +1,72 @@
+{
+  "model": "market_value",
+  "trained_at": "2026-10-19T18:11:09.367804+00:00",
+  "metrics": {
+    "egitim": 53235,
+    "test": 27404,
+    "model": {
+      "mae_log10": 0.2759,
+      "ortalama_kat_hata": 1.887,
+      "medyan_mutlak_yuzde_hata": 47.4,
+      "yuzde50_icinde": 0.4076
+    },
+    "baz": {
+      "mae_log10": 0.4351,
+      "ortalama_kat_hata": 2.724,
+      "medyan_mutlak_yuzde_hata": 66.7,
+      "yuzde50_icinde": 0.2578
+    }
+  },
+  "features": [
+    "position",
+    "sub_position",
+    "foot",
+    "age",
+    "height_cm",
+    "minutes_365",
+    "minutes_prev_365",
+    "apps_365",
+    "goals_p90",
+    "assists_p90",
+    "ga_p90",
+    "ga_p90_prev",
+    "cards_p90",
+    "days_since_match",
+    "league_elo",
+    "club_elo",
+    "transfers_3y",
+    "days_since_transfer"
+  ],
+  "categories": {
+    "position": [
+      "Attack",
+      "Defender",
+      "Goalkeeper",
+      "Midfield",
+      "Missing"
+    ],
+    "sub_position": [
+      "Attacking Midfield",
+      "Central Midfield",
+      "Centre-Back",
+      "Centre-Forward",
+      "Defensive Midfield",
+      "Goalkeeper",
+      "Left Midfield",
+      "Left Winger",
+      "Left-Back",
+      "Right Midfield",
+      "Right Winger",
+      "Right-Back",
+      "Second Striker",
+      "unknown"
+    ],
+    "foot": [
+      "both",
+      "left",
+      "right",
+      "unknown"
+    ]
+  },
+  "train_until": "2021-07-01"
+}

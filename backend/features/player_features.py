@@ -211,7 +211,7 @@ def kaynaklari_bagla(con):
             FROM core.player_matches m
             JOIN core.players p ON p.id = m.player_id
             LEFT JOIN core.clubs cl ON 'fotmob:' || cl.fotmob_id = m.team_ref
-            WHERE p.tm_id IS NOT NULL AND m.date >= %(kesim)s AND coalesce(m.minutes, 0) > 0
+            WHERE p.tm_id IS NOT NULL AND m.date >= %(kesim)s - INTERVAL '730 days' AND coalesce(m.minutes, 0) > 0
             """,
             {"kesim": KAGGLE_KESIM},
         )
@@ -229,6 +229,12 @@ def kaynaklari_bagla(con):
     fm_maclar["game_id"] = -fm_maclar.match_id  # Kaggle game_id'leriyle çakışmasın
     con.register("fm_maclar", fm_maclar.drop(columns=["league_ref", "match_id"]))
 
+    # Kaggle'a 2024'te eklenen ligler (BRA1, ARG1, SER1, KR1, RO1...) için maç var ama oyuncu
+    # kaydı yok → bu liglerde FotMob maçları kesim tarihinden bağımsız, tüm tarihler için kullanılır.
+    kayitli_ligler = [r[0] for r in con.execute(
+        f"SELECT DISTINCT competition_id FROM '{k}/appearances.parquet'").fetchall()]
+    con.register("kayitli_ligler", pd.DataFrame({"competition_id": kayitli_ligler}))
+
     con.execute(
         f"""CREATE OR REPLACE VIEW appearances AS
             SELECT player_id, game_id, date, minutes_played, goals, assists, yellow_cards, red_cards,
@@ -237,7 +243,9 @@ def kaynaklari_bagla(con):
             UNION ALL
             SELECT player_id, game_id, date, minutes_played, goals, assists, yellow_cards, red_cards,
                    competition_id, player_club_id
-            FROM fm_maclar"""
+            FROM fm_maclar
+            WHERE date >= DATE '{KAGGLE_KESIM}'
+               OR competition_id NOT IN (SELECT competition_id FROM kayitli_ligler)"""
     )
     con.execute(f"CREATE OR REPLACE VIEW valuations AS SELECT * FROM '{k}/player_valuations.parquet'")
     con.execute(f"CREATE OR REPLACE VIEW transfers AS SELECT * FROM '{k}/transfers.parquet'")
@@ -259,10 +267,10 @@ def kaynaklari_bagla(con):
                 f"FROM '{f}/league_strength.parquet'")
 
     con.register("injuries", sakatlik)
-    return aktif.tm_id.tolist()
+    return aktif.tm_id.tolist(), set(kayitli_ligler)
 
 
-def bugunku_fotmob_ekleri(ozellik):
+def bugunku_fotmob_ekleri(ozellik, kayitli_ligler=()):
     """Bugünkü anlık görüntüye sadece güncel olan bilgiler: sözleşme, FotMob reyting/istatistikleri."""
 
     from db import get_connection
@@ -273,6 +281,8 @@ def bugunku_fotmob_ekleri(ozellik):
         ek = _sql_df(conn,
             """
             SELECT p.tm_id AS player_id, p.id AS core_player_id, p.contract_until, p.fotmob_id,
+                   cl.competition_key AS current_league,
+                   EXISTS (SELECT 1 FROM core.player_matches pm WHERE pm.player_id = p.id) AS has_fotmob_matches,
                    (SELECT avg(m.rating) FROM (SELECT rating FROM core.player_matches pm
                        WHERE pm.player_id = p.id AND pm.rating IS NOT NULL
                        ORDER BY pm.date DESC LIMIT 10) m)                  AS rating_last10,
@@ -281,6 +291,7 @@ def bugunku_fotmob_ekleri(ozellik):
                    (s.stats -> 'expected_assists' ->> 'per90')::float    AS xa_p90,
                    (s.stats -> 'rating' ->> 'value')::float              AS fm_rating_season
             FROM core.players p
+            LEFT JOIN core.clubs cl ON cl.id = p.current_club_id
             LEFT JOIN LATERAL (
                 SELECT minutes, stats FROM core.player_season_stats
                 WHERE player_id = p.id AND source = 'fotmob'
@@ -292,6 +303,13 @@ def bugunku_fotmob_ekleri(ozellik):
         conn.close()
 
     sonuc = ozellik.merge(ek, on="player_id", how="left")
+
+    # Maç verisi kapsaması: oyuncunun şu anki liginin oyuncu bazında maç kaydı yüklenmiş mi?
+    # (Kaggle oyuncu kaydı olan lig ya da oyuncunun FotMob maçları var.) Kapsanmayan oyuncuda
+    # dakika/üretim eksik görünür; modeller bu oyunculara tahmin üretmez.
+    kaggle_kapsayan = {lg.key for lg in LEAGUES if lg.tm_code in kayitli_ligler}
+    sonuc["match_data_covered"] = (sonuc.current_league.isin(kaggle_kapsayan)
+                                   | sonuc.has_fotmob_matches.fillna(False).astype(bool))
     sonuc["contract_months_left"] = (
         (pd.to_datetime(sonuc.contract_until) - pd.to_datetime(sonuc.as_of)).dt.days / 30.44
     )
@@ -301,10 +319,10 @@ def bugunku_fotmob_ekleri(ozellik):
 def main(argv):
     CIKTI.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect()
-    aktifler = kaynaklari_bagla(con)
+    aktifler, kayitli_ligler = kaynaklari_bagla(con)
 
     bugun = ozellikler(con, date.today(), evren=aktifler)
-    bugun = bugunku_fotmob_ekleri(bugun)
+    bugun = bugunku_fotmob_ekleri(bugun, kayitli_ligler)
     bugun.to_parquet(CIKTI / "player_features_current.parquet", index=False)
     print(f"Bugün: {len(bugun):,} aktif oyuncu, {bugun.shape[1]} özellik")
 

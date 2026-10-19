@@ -201,6 +201,8 @@ def puanla(cox, ort, sap, lgbm, secilen):
     from psycopg2.extras import execute_values
 
     bugun = hazirla(pd.read_parquet(PARQUET_DIR / "features" / "player_features_current.parquet"))
+    # Maç kaydı olmayan oyuncuda dakika = 0 "düşük risk" demek olurdu → tahmin yapılmaz
+    bugun = bugun[bugun.match_data_covered.fillna(False)]
     p180 = _cox_olasilik(cox, ort, sap, bugun, OZELLIKLER, 180)
     p365_cox = _cox_olasilik(cox, ort, sap, bugun, OZELLIKLER, UFUK)
     p365 = lgbm.predict_proba(bugun[OZELLIKLER])[:, 1] if secilen == "lgbm" else p365_cox

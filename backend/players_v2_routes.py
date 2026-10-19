@@ -185,6 +185,13 @@ def get_player(player_id: int):
     )
     oyuncu["injury_risk"] = risk[0] if risk else None
 
+    deger = _sorgula(
+        "SELECT fair_value_eur, market_value_eur, ratio, confidence, factors, computed_at "
+        "FROM core.player_valuation WHERE player_id = %s;",
+        (player_id,),
+    )
+    oyuncu["valuation"] = deger[0] if deger else None
+
     return {"ok": True, "player": oyuncu}
 
 

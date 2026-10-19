@@ -21,3 +21,20 @@ jobs:
       - run: pip install -r requirements-dev.txt
       # Veritabanı gerektiren testler CI'da otomatik atlanır.
       - run: pytest -q -rs
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      # Yeni arayüz kodu lint'ten geçmeli (eski ekranlar src/App.jsx, src/pages/ hariç)
+      - run: npx eslint src/pages-v2 src/components src/layout src/lib src/api src/router.jsx src/lazyPages.jsx src/main.jsx
+      - run: npm run build

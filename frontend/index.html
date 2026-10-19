@@ -8,8 +8,9 @@
     <title>KOÇ AI</title>
     <script>
       // Kayıtlı tema, sayfa çizilmeden uygulanır (beyaz parlama olmasın)
+      // Öncelik: adresteki ?tema=light|dark, sonra kayıtlı tercih
       try {
-        var t = localStorage.getItem("koc-tema");
+        var t = new URLSearchParams(location.search).get("tema") || localStorage.getItem("koc-tema");
         if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
       } catch (e) {}
     </script>

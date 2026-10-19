@@ -3,7 +3,7 @@ import clsx from "clsx";
 
 import { api } from "../api/client";
 import { DataLevel, ErrorBox, Loading, Panel } from "../components/ui";
-import { BOLGE } from "../lib/format";
+import { BOLGE, tarih } from "../lib/format";
 
 const KAYNAK = { kaggle_tm: "Kaggle", transfermarkt: "Transfermarkt", fotmob: "FotMob", loader: "Yükleme" };
 const IS = {
@@ -44,8 +44,8 @@ export default function DataHealthPage() {
         <h1 className="font-display text-4xl font-bold tracking-wide sm:text-5xl">Veri sağlığı</h1>
         <p className="mt-1 text-muted">
           {summary.leagues_with_data} / {summary.leagues_total} ligde veri var
-          {summary.failed_last_run > 0 && `, ${summary.failed_last_run} işin son çalışması başarısız`}
-          . Sayfa dakikada bir yenilenir.
+          {summary.failed_last_run > 0 && `, ${summary.failed_last_run} işin son çalışması başarısız`}.
+          {" "}“İki kaynakta eşleşen” FotMob verisi yüklenince dolar. Sayfa dakikada bir yenilenir.
         </p>
       </header>
 
@@ -55,7 +55,14 @@ export default function DataHealthPage() {
             <div key={ad}>
               <h3 className="mb-2 text-sm text-muted">{ad}</h3>
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
+                <table className="w-full table-fixed text-left text-sm">
+                  <colgroup>
+                    <col />
+                    <col className="w-28" />
+                    <col className="hidden w-40 sm:table-column" />
+                    <col className="hidden w-32 sm:table-column" />
+                    <col className="w-32" />
+                  </colgroup>
                   <thead>
                     <tr className="border-b border-line-strong text-xs text-muted">
                       <th scope="col" className="py-1.5 pr-3 font-medium">Lig</th>
@@ -69,18 +76,19 @@ export default function DataHealthPage() {
                     {liste.map((l) => (
                       <tr key={l.key} className={clsx("border-b border-line", !l.players && "text-muted")}>
                         <td className="py-2 pr-3">
-                          <div className="flex items-center gap-2">
-                            <DataLevel level={l.data_level} />
-                            <span>{l.name}</span>
-                            <span className="text-xs text-muted">{l.country}</span>
+                          <div className="flex min-w-0 items-center gap-2">
+                            {l.data_level ? <DataLevel level={l.data_level} className="shrink-0" />
+                              : <span className="size-5 shrink-0" title="FotMob bu ligi kapsamıyor" />}
+                            <span className="truncate">{l.name}</span>
+                            <span className="hidden truncate text-xs text-muted md:inline">{l.country}</span>
                           </div>
                         </td>
                         <td className="num py-2 pr-3 text-right text-base">{l.active_players || "—"}</td>
                         <td className="num hidden py-2 pr-3 text-right sm:table-cell">
-                          {l.players ? `%${Math.round((100 * l.matched_players) / l.players)}` : "—"}
+                          {l.matched_players ? `%${Math.round((100 * l.matched_players) / l.players)}` : "—"}
                         </td>
                         <td className="num hidden py-2 pr-3 text-right sm:table-cell">{l.injuries || "—"}</td>
-                        <td className="py-2 text-right text-muted">{l.last_seen ?? "veri bekleniyor"}</td>
+                        <td className="py-2 text-right text-muted">{l.last_seen ? tarih(l.last_seen) : "veri bekleniyor"}</td>
                       </tr>
                     ))}
                   </tbody>

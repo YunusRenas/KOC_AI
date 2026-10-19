@@ -15,7 +15,7 @@ const FILTRELER = ["position", "competition", "age_min", "age_max", "max_value"]
 
 function Secim({ label, value, onChange, children }) {
   return (
-    <label className="flex flex-col gap-1 text-xs text-muted">
+    <label className="flex min-w-0 flex-col gap-1 text-xs text-muted">
       {label}
       <select
         value={value}
@@ -32,7 +32,7 @@ function YasAraligi({ min, max, onChange }) {
   const yaslar = Array.from({ length: 27 }, (_, i) => 16 + i);
 
   return (
-    <fieldset className="flex flex-col gap-1 text-xs text-muted">
+    <fieldset className="flex min-w-0 flex-col gap-1 text-xs text-muted">
       <legend className="mb-1">Yaş</legend>
       <div className="flex items-center gap-1">
         <select

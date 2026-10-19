@@ -20,7 +20,7 @@ function Bilgi({ etiket, children }) {
 
 function Baslik({ p }) {
   return (
-    <header className="grid gap-6 md:grid-cols-[minmax(0,1fr)_11rem]">
+    <header className="grid gap-6 md:grid-cols-[minmax(0,1fr)_9.5rem]">
       <div className="min-w-0">
         <h1 className="font-display text-4xl font-bold leading-none tracking-wide sm:text-6xl">{p.name}</h1>
         <p className="mt-3 flex flex-wrap items-center gap-2 text-muted">

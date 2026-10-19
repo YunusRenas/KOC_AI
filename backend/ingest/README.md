@@ -1,0 +1,68 @@
+# Veri platformu (`ingest/`)
+
+KOÇ AI'ın bütün verisi üç ücretsiz kaynaktan toplanır, Parquet olarak saklanır ve
+temiz `core` şemasına yüklenir. Kaynak seçiminin gerekçesi: [`docs/veri_kaynaklari.md`](../../docs/veri_kaynaklari.md).
+
+## Akış
+
+```
+Kaggle Transfermarkt ──┐ (geçmiş: maçlar, değerler, transferler — Temmuz 2026'ya kadar)
+Transfermarkt sayfaları ┼─→ data_lake/parquet/<kaynak>/<veri>/date=YYYY-MM-DD/<LIG>.parquet
+FotMob sayfaları ───────┘                │
+                                         ▼
+                               loader.py (eşleştirme)
+                                         ▼
+                     PostgreSQL core şeması (players, clubs, injuries, season_stats)
+                                         ▼
+                    /api/v2/players/search   /api/v2/data/health
+```
+
+| Dosya | Görev |
+|---|---|
+| `leagues.py` | Takip edilen 30 lig: Transfermarkt kodu, FotMob kimliği, veri seviyesi |
+| `http_client.py` | Nazik HTTP: site başına bekleme, tekrar deneme, disk önbelleği |
+| `kaggle_tm.py` | Kaggle veri seti → Parquet (sadece yeni sürüm varsa indirir) |
+| `transfermarkt/` | Lig → kulüpler → detaylı kadro; oyuncu sakatlık geçmişi |
+| `fotmob/` | Lig → takımlar → kadro → oyuncu sayfası (istatistik, maçlar, şutlar, pozisyon) |
+| `matching.py` | FotMob ↔ Transfermarkt oyuncu/kulüp eşleştirme |
+| `loader.py` | Parquet → `core` tabloları, `is_active` hesaplama |
+| `pipeline.py` | Tüm zinciri sırayla çalıştırır (haftalık / günlük) |
+| `scheduler.py` | Zamanlanmış çalıştırma (her gün 06:00, pazartesi 02:00) |
+| `dogrula.py` | Aşama 2 doğrulama raporu |
+
+## Sık kullanılan komutlar (`backend/` klasöründen)
+
+```powershell
+.\veri_topla.ps1                                    # tüm ligler, iki pencerede paralel
+.\veri_topla.ps1 BUL1 SRB1                          # sadece seçilen ligler
+python -m ingest.pipeline haftalik --kaynak fm MKD1 # tek kaynak, tek lig
+python -m ingest.loader BUL1                        # sadece yükleme (indirme yok)
+python -m ingest.dogrula                            # doğrulama raporu
+python migrate.py                                   # veritabanı şemasını güncelle
+```
+
+## Kaldığı yerden devam
+
+İndirilen her sayfa `data_lake/cache/` altına yazılır. Kadro sayfaları 3-6 gün,
+oyuncu ve sakatlık sayfaları 6-7 gün boyunca tekrar indirilmez. Süreç durdurulup aynı
+komut tekrar çalıştırılırsa önbellekteki sayfalar siteye gidilmeden okunur. Yarıda
+kalan çalışmalar bir sonraki başlatmada `aborted` olarak kapatılır.
+
+## Kurallar
+
+- **FotMob:** sadece normal sayfalardaki gömülü veri (`__NEXT_DATA__`) okunur; robots.txt
+  gereği `/api` uçları kullanılmaz.
+- **Transfermarkt:** istekler arası en az 3 sn.
+- **Sofascore ve Understat kullanılmaz** (biri erişimi engelliyor, diğerinin robots.txt'i yasaklıyor).
+
+## Bir oyuncu ne zaman "aktif"?
+
+Son 45 gün içinde Transfermarkt veya FotMob kadrosunda görünmüşse. Kaggle'daki
+`last_season` alanı ölçüt olarak **kullanılmaz**: Kaggle'ın kapsamadığı bir lige geçen
+aktif oyuncular orada emekli gibi görünür (doğrulama raporunda örnekleri var).
+
+## Veri seviyeleri
+
+FotMob her ligde aynı derinlikte veri vermez (A: xG dahil tam, B: xG yok, C: sadece
+gol/asist/kart). Lig seviyesi `core.competitions.data_level` alanındadır; modeller ve
+arayüz buna göre davranır. Kosova'yı FotMob kapsamaz (sadece Transfermarkt).

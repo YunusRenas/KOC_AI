@@ -1,0 +1,47 @@
+{
+  "model": "injury_risk",
+  "trained_at": "2026-10-19T17:28:46.852499+00:00",
+  "selected": "cox",
+  "metrics": {
+    "cox": {
+      "c_index": 0.5908,
+      "auc_365": 0.6384,
+      "brier_365": 0.2252,
+      "olay_orani": 0.6086
+    },
+    "lgbm": {
+      "c_index": 0.5847,
+      "auc_365": 0.6251,
+      "brier_365": 0.2373,
+      "olay_orani": 0.6086
+    },
+    "baz": {
+      "c_index": 0.5322,
+      "auc_365": 0.5471,
+      "brier_365": 0.2385,
+      "olay_orani": 0.6086
+    }
+  },
+  "n_train": 2733,
+  "n_test": 3820,
+  "features": [
+    "age",
+    "height_cm",
+    "minutes_365",
+    "minutes_prev_365",
+    "apps_365",
+    "injuries_365",
+    "days_out_365",
+    "days_out_3y",
+    "games_missed_365",
+    "injuries_total",
+    "longest_injury_days",
+    "days_since_injury",
+    "injured_now",
+    "pos_goalkeeper",
+    "pos_defender",
+    "pos_midfield",
+    "pos_attack"
+  ],
+  "event": "non-illness injury with days_out >= 4 within 365 days"
+}

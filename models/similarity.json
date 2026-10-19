@@ -1,0 +1,32 @@
+{
+  "model": "similarity",
+  "trained_at": "2026-10-19T18:14:57.545221+00:00",
+  "metrics": {
+    "Attack": {
+      "oyuncu": 554,
+      "pca_bilesen": 13,
+      "alt_pozisyon_uyumu_top5": 0.704,
+      "rastgele": 0.338
+    },
+    "Midfield": {
+      "oyuncu": 704,
+      "pca_bilesen": 13,
+      "alt_pozisyon_uyumu_top5": 0.461,
+      "rastgele": 0.324
+    },
+    "Defender": {
+      "oyuncu": 916,
+      "pca_bilesen": 13,
+      "alt_pozisyon_uyumu_top5": 0.848,
+      "rastgele": 0.405
+    },
+    "Goalkeeper": {
+      "oyuncu": 272,
+      "pca_bilesen": 7,
+      "alt_pozisyon_uyumu_top5": 0.981,
+      "rastgele": 0.979
+    }
+  },
+  "min_minutes": 300,
+  "neighbors": 20
+}

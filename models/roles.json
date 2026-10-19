@@ -1,0 +1,129 @@
+{
+  "model": "roles",
+  "trained_at": "2026-10-19T18:17:20.993747+00:00",
+  "groups": {
+    "Attack": [
+      {
+        "side": "central",
+        "depth": "advanced",
+        "traits": [
+          "goals",
+          "aerials_won"
+        ],
+        "size": 228
+      },
+      {
+        "side": "wide",
+        "depth": "advanced",
+        "traits": [
+          "assists",
+          "expected_assists"
+        ],
+        "size": 151
+      },
+      {
+        "side": "wide",
+        "depth": "middle",
+        "traits": [
+          "non_penalty_xg",
+          "shots"
+        ],
+        "size": 74
+      },
+      {
+        "side": "central",
+        "depth": "middle",
+        "traits": [
+          "aerials_won",
+          "fouls_won"
+        ],
+        "size": 43
+      },
+      {
+        "side": "wide",
+        "depth": "middle",
+        "traits": [
+          "chances_created",
+          "expected_assists"
+        ],
+        "size": 33
+      },
+      {
+        "side": "central",
+        "depth": "middle",
+        "traits": [
+          "dispossessed",
+          "goals"
+        ],
+        "size": 25
+      }
+    ],
+    "Midfield": [
+      {
+        "side": "central",
+        "depth": "middle",
+        "traits": [
+          "chances_created",
+          "expected_assists"
+        ],
+        "size": 390
+      },
+      {
+        "side": "central",
+        "depth": "middle",
+        "traits": [
+          "aerials_won",
+          "successful_passes_accuracy"
+        ],
+        "size": 248
+      },
+      {
+        "side": "wide",
+        "depth": "middle",
+        "traits": [
+          "fouls",
+          "crosses_succeeeded"
+        ],
+        "size": 66
+      }
+    ],
+    "Defender": [
+      {
+        "side": "wide",
+        "depth": "deep",
+        "traits": [
+          "crosses_succeeeded",
+          "long_balls_accurate"
+        ],
+        "size": 389
+      },
+      {
+        "side": "central",
+        "depth": "deep",
+        "traits": [
+          "successful_passes_accuracy",
+          "successful_passes"
+        ],
+        "size": 363
+      },
+      {
+        "side": "central",
+        "depth": "middle",
+        "traits": [
+          "crosses_succeeeded",
+          "clearances"
+        ],
+        "size": 108
+      },
+      {
+        "side": "central",
+        "depth": "middle",
+        "traits": [
+          "successful_passes",
+          "touches"
+        ],
+        "size": 56
+      }
+    ]
+  }
+}

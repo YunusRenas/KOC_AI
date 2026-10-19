@@ -30,6 +30,7 @@ Lig istatistik sayfasındaki oyuncu istatistik listesi sayısına göre:
 | **B — Orta** (≈29-31 istatistik) | Reyting, şut, pas, ikili vb. — **xG yok** | TFF 1. Lig, Sırbistan, Hırvatistan, Romanya, Şili, Ekvador, Paraguay |
 | **C — Temel** (2-5 istatistik) | Sadece gol, asist, kart | Bulgaristan, Bosna, Slovenya, K. Makedonya, Arnavutluk, Karadağ, Uruguay |
 | **Yok** | FotMob kapsamıyor | Kosova (sadece Transfermarkt: kadro, değer, sakatlık) |
+| **Kadro yok** | FotMob'da lig istatistikleri ve fikstür var ama takım kadroları boş (kadro sayfaları HTTP 500) | TFF 1. Lig → oyuncular sadece Transfermarkt'tan; fikstürler Elo için kullanılır (2026-10-19) |
 
 Örnek: Championship'te bir kanat oyuncusu için 39 istatistik ve 15 şutluk şut haritası geldi. Bulgaristan'da lig maçlarında reyting 0, sadece Avrupa kupası maçlarında detaylı veri var.
 

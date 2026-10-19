@@ -131,7 +131,7 @@ def _yukle(key):
 
     try:
         sync_competitions(conn)
-        loader.load_league(conn, key)
+        loader.load_league_tekrarli(conn, key)
     finally:
         conn.close()
 

@@ -449,8 +449,12 @@ def load_fotmob_details(cur, matches, shots, positions, stats):
 
 def refresh_active_flags(cur, bugun=None):
     sinir = (bugun or date.today()) - timedelta(days=AKTIFLIK_GUN)
+    # Sadece durumu değişen satırlar (daha az kilit, daha hızlı)
     cur.execute(
-        "UPDATE core.players SET is_active = (last_seen_date IS NOT NULL AND last_seen_date >= %s);",
+        """
+        UPDATE core.players SET is_active = NOT is_active
+        WHERE is_active IS DISTINCT FROM (last_seen_date IS NOT NULL AND last_seen_date >= %s);
+        """,
         (sinir,),
     )
 
@@ -469,8 +473,9 @@ def load_league(conn, key):
     rapor = {}
 
     with conn.cursor() as cur:
-        # Aynı lig iki süreçten (TM ve FotMob) aynı anda yüklenmesin; commit'te bırakılır
-        cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s));", (f"loader:{key}",))
+        # Yüklemeler sırayla: hepsi core.players'a dokunuyor (aktiflik güncellemesi tüm tabloyu
+        # kapsıyor), lig başına kilit kilitlenmeyi (deadlock) önlemiyordu. Commit'te bırakılır.
+        cur.execute("SELECT pg_advisory_xact_lock(hashtext('loader:core'));")
 
         if tm is not None and len(tm):
             rapor["tm_oyuncu"] = load_tm_squad(cur, key, tm, tm_gun)
@@ -492,6 +497,28 @@ def load_league(conn, key):
     return rapor
 
 
+def load_league_tekrarli(conn, key, deneme=3):
+    """Kilitlenme (deadlock) olursa geri alıp kısa bekleyerek tekrar dener.
+
+    Eski kodla çalışan bir süreç genel kilidi almıyorsa çakışma hâlâ mümkündür.
+    """
+
+    import time
+
+    from psycopg2 import errors
+
+    for i in range(deneme):
+        try:
+            return load_league(conn, key)
+        except errors.DeadlockDetected:
+            conn.rollback()
+
+            if i == deneme - 1:
+                raise
+
+            time.sleep(5 * (i + 1))
+
+
 def main(argv):
     ligler = [lg.key for lg in LEAGUES] if "--hepsi" in argv else [a for a in argv if not a.startswith("--")]
 
@@ -506,7 +533,7 @@ def main(argv):
 
         for key in ligler:
             with ingest_run("loader", "core", key) as run:
-                rapor = load_league(conn, key)
+                rapor = load_league_tekrarli(conn, key)
                 run.ok()
 
             print(f"{key}: {rapor or 'yüklenecek veri yok'}")

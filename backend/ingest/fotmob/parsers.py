@@ -251,3 +251,60 @@ def parse_player(html):
         "shots": sutlar,
         "positions": pozisyonlar,
     }
+
+
+# ---------------- lig fikstürü / sonuçlar ----------------
+
+_SKOR_RE = re.compile(r"(\d+)\s*-\s*(\d+)")
+
+
+def sezon_kimligi(sezon):
+    """FotMob sezonu → Transfermarkt sezon kimliği (başlangıç yılı).
+
+    '2026/2027' → 2026. Takvim yılı sezonu '2026' → 2025 (Transfermarkt, ör. Brezilya
+    2026 sezonunu saison_id=2025 ile tutar; Kaggle verisiyle aynı sayılsın diye).
+    """
+
+    sezon = str(sezon or "")
+    eslesme = re.match(r"(\d{4})(?:/(\d{4}))?", sezon)
+
+    if not eslesme:
+        return None
+
+    yil = int(eslesme.group(1))
+    return yil if eslesme.group(2) else yil - 1
+
+
+def parse_league_fixtures(html):
+    """Lig sayfası → (sezon, [maç]). Sadece biten, iptal/hükmen olmayan maçlarda skor doludur."""
+
+    props = page_props(html)
+    sezon = (props.get("details") or {}).get("selectedSeason")
+    lig_id = (props.get("details") or {}).get("id")
+    maclar = []
+
+    for m in ((props.get("fixtures") or {}).get("allMatches") or []):
+        durum = m.get("status") or {}
+        skor = _SKOR_RE.search(durum.get("scoreStr") or "")
+        gecerli = durum.get("finished") and not durum.get("cancelled") and not durum.get("awarded") and skor
+
+        maclar.append({
+            "match_id": int(m["id"]),
+            "league_fotmob_id": lig_id,
+            "season": sezon,
+            "date": _utc_tarih(durum.get("utcTime")),
+            "round": str(m.get("round")) if m.get("round") is not None else None,
+            "home_fotmob_id": int(m["home"]["id"]),
+            "home_name": m["home"].get("name"),
+            "away_fotmob_id": int(m["away"]["id"]),
+            "away_name": m["away"].get("name"),
+            "home_goals": int(skor.group(1)) if gecerli else None,
+            "away_goals": int(skor.group(2)) if gecerli else None,
+            "finished": bool(gecerli),
+        })
+
+    return sezon, maclar
+
+
+def available_seasons(html):
+    return list(page_props(html).get("allAvailableSeasons") or [])

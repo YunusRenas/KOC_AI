@@ -24,6 +24,7 @@ from datetime import datetime
 from db import get_connection
 from ingest import kaggle_loader, kaggle_tm, loader
 from ingest.fotmob import collector as fotmob
+from ingest.fotmob import fixtures as fotmob_fikstur
 from ingest.http_client import PoliteHttpClient
 from ingest.leagues import BY_KEY, LEAGUES, sync_competitions
 from ingest.paths import DATA_LAKE
@@ -106,6 +107,9 @@ def haftalik(league_keys=None, kaynaklar=("tm", "fm")):
                 logger.info("=== FotMob: %s ===", key)
                 _guvenli(f"{key} fotmob", fotmob.run_league, key, fm_istemci)
                 _guvenli(f"{key} yükleme", _yukle, key)
+
+        # Maç sonuçları (Elo için): lig başına sezon başına tek sayfa, hızlı
+        _guvenli("fotmob fikstürler", fotmob_fikstur.main, list(ligler) + list(fotmob_fikstur.KITA_KUPALARI))
 
     logger.info("Haftalık zincir tamamlandı (%s)", ", ".join(kaynaklar))
 

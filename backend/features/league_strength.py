@@ -25,7 +25,9 @@ from psycopg2.extras import execute_values
 
 from db import get_connection
 from features.elo import IC_SAHA, EloSistemi
+from ingest.fotmob.parsers import sezon_kimligi
 from ingest.leagues import LEAGUES
+from ingest.parquet_store import latest_snapshot
 from ingest.paths import PARQUET_DIR
 from ingest.runs import ingest_run
 
@@ -62,19 +64,100 @@ def mac_listesi(kaynak=KAGGLE):
             return "league"
         return "cup"
 
+    lig_anahtari = {lg.tm_code: lg.key for lg in LEAGUES if lg.tm_code}
     df["tur"] = [tur(r) for r in df.itertuples()]
+    df["lig_ref"] = [lig_anahtari.get(c, f"tm:{c}") for c in df.competition_id]
+    df["game_id"] = df.game_id.astype(str)
     return df
+
+
+def fotmob_maclari(kaggle):
+    """FotMob fikstür sonuçları; Kaggle'ın kapsadığı lig/dönemle çakışanlar atılır.
+
+    Kulüp kimlikleri core.clubs üzerinden Transfermarkt kimliğine çevrilir (aynı kulüp iki
+    kez sayılmasın); karşılığı olmayanlar 'fm:<id>' olarak kalır.
+    """
+
+    from ingest.fotmob.fixtures import KITA_KUPALARI, hedefler
+
+    parcalar = []
+
+    for anahtar in hedefler():
+        yol = latest_snapshot("fotmob", "fixtures", anahtar)
+        if yol is not None:
+            parcalar.append(pd.read_parquet(yol))
+
+    if not parcalar:
+        return kaggle.iloc[0:0]
+
+    fm = pd.concat(parcalar, ignore_index=True)
+    fm = fm[fm.finished].drop_duplicates("match_id")
+    fm["date"] = pd.to_datetime(fm["date"]).dt.date
+
+    kita = set(KITA_KUPALARI)
+    fm = cakismayanlar(fm, kaggle, kita)
+
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT fotmob_id, tm_id FROM core.clubs WHERE fotmob_id IS NOT NULL AND tm_id IS NOT NULL;")
+            tm_karsiligi = dict(cur.fetchall())
+    finally:
+        conn.close()
+
+    def kulup(fotmob_id):
+        return tm_karsiligi.get(int(fotmob_id), f"fm:{int(fotmob_id)}")
+
+    return pd.DataFrame({
+        "game_id": "fm:" + fm.match_id.astype(str),
+        "date": fm.date,
+        "season": [sezon_kimligi(s) for s in fm.season],
+        "competition_id": fm.competition_key,
+        "comp_type": None,
+        "home_club_id": [kulup(x) for x in fm.home_fotmob_id],
+        "away_club_id": [kulup(x) for x in fm.away_fotmob_id],
+        "home_club_goals": fm.home_goals.astype(int),
+        "away_club_goals": fm.away_goals.astype(int),
+        "tur": ["continental" if k in kita else "league" for k in fm.competition_key],
+        "lig_ref": fm.competition_key,
+    })
+
+
+def cakismayanlar(fm, kaggle, kita):
+    """Kaggle'da olan lig/kupa maçları, Kaggle'ın o yarışmadaki son tarihine kadar Kaggle'dan
+    gelir; FotMob'dan sadece Kaggle'da hiç olmayan yarışmalar ve o tarihten sonrası alınır.
+    Avrupa kupaları için Kaggle'ın Avrupa maçlarındaki son tarih kullanılır."""
+
+    kaggle_son = kaggle.groupby("lig_ref").date.max().to_dict()
+    kaggle_kita_son = kaggle[kaggle.tur == "continental"].date.max()
+    avrupa = {"CUP_UCL", "CUP_UEL", "CUP_UECL"}
+
+    def tut(r):
+        if r.competition_key in kita:
+            return r.competition_key not in avrupa or pd.isna(kaggle_kita_son) or r.date > kaggle_kita_son
+        son = kaggle_son.get(r.competition_key)
+        return son is None or r.date > son
+
+    return fm[[tut(r) for r in fm.itertuples()]]
+
+
+def tum_maclar():
+    """Kaggle + FotMob, tarih sırasında."""
+
+    kaggle = mac_listesi()
+    fm = fotmob_maclari(kaggle)
+    birlesik = pd.concat([kaggle, fm], ignore_index=True)
+    return birlesik.sort_values(["date", "game_id"], kind="stable").reset_index(drop=True), len(fm)
 
 
 def elo_calistir(maclar, **ayarlar):
     """Maçları sırayla işler. ayarlar → EloSistemi alanları. Dönen: (sistem, maç başına satırlar)."""
 
-    lig_anahtari = {lg.tm_code: lg.key for lg in LEAGUES if lg.tm_code}
     sistem = EloSistemi(**ayarlar)
     satirlar = []
 
     for m in maclar.itertuples():
-        lig_ref = lig_anahtari.get(m.competition_id, f"tm:{m.competition_id}")
+        lig_ref = m.lig_ref
         r_ev, r_dep, beklenen = sistem.oyna(
             m.home_club_id, m.away_club_id, m.home_club_goals, m.away_club_goals,
             tur=m.tur, lig_ref=lig_ref, sezon=m.season, tarih=m.date,
@@ -141,7 +224,7 @@ def _uzun_puanlar(sonuclar):
     uzun = pd.concat([ev, dep], ignore_index=True)
     uzun["date"] = pd.to_datetime(uzun["date"])
     uzun = uzun.sort_values("date", kind="stable").reset_index(drop=True)
-    uzun["mac_no"] = uzun.groupby("club_id").cumcount() + 1
+    uzun["mac_no"] = uzun.groupby("club_id", sort=False).cumcount() + 1
     return uzun
 
 
@@ -156,6 +239,7 @@ def deger_elo_iliskisi(sonuclar, son_sezon=EGITIM_SON_SEZON, min_mac=60):
         pd.DataFrame({"club_id": sonuclar[sonuclar.season == s][c].unique(), "date": pd.Timestamp(s, 8, 1).date()})
         for s in sezonlar for c in ("home_club_id", "away_club_id")
     ]).drop_duplicates()
+    istek = istek[[isinstance(k, (int, np.integer)) for k in istek.club_id]].astype({"club_id": "int64"})
 
     degerler = kadro_degerleri(istek)
     degerler = degerler[(degerler.players >= MIN_OYUNCU) & (degerler.squad_value > 0)].copy()
@@ -179,7 +263,8 @@ def baslangic_tahmincisi(maclar, a, b, alt=1200.0, ust=1950.0):
     ilk = pd.concat([
         maclar[["home_club_id", "date"]].set_axis(["club_id", "date"], axis=1),
         maclar[["away_club_id", "date"]].set_axis(["club_id", "date"], axis=1),
-    ]).groupby("club_id").date.min().reset_index()
+    ]).groupby("club_id", sort=False).date.min().reset_index()
+    ilk = ilk[[isinstance(k, (int, np.integer)) for k in ilk.club_id]].astype({"club_id": "int64"})
 
     degerler = kadro_degerleri(ilk)
     tahmin = {
@@ -187,7 +272,8 @@ def baslangic_tahmincisi(maclar, a, b, alt=1200.0, ust=1950.0):
         for r in degerler.itertuples() if r.players >= MIN_OYUNCU and r.squad_value > 0
     }
 
-    return lambda kulup, lig_ref, tarih: tahmin.get(int(kulup))
+    # FotMob'dan gelen 'fm:<id>' kulüplerin Kaggle değer geçmişi yok → kurallara düşer
+    return lambda kulup, lig_ref, tarih: tahmin.get(kulup) if isinstance(kulup, (int, np.integer)) else None
 
 
 def ayar_sec(maclar, baslangic_fn):
@@ -218,7 +304,7 @@ def lig_gucu(sonuclar):
         ["season", "competition", "date", "club_id", "elo"], axis=1)
     uzun = pd.concat([ev, dep]).sort_values("date")
 
-    kulup_sezon = uzun.groupby(["competition", "season", "club_id"]).agg(
+    kulup_sezon = uzun.groupby(["competition", "season", "club_id"], sort=False).agg(
         mac=("elo", "size"), elo=("elo", "last")).reset_index()
     kulup_sezon = kulup_sezon[kulup_sezon.mac >= MIN_LIG_MACI]
 
@@ -301,7 +387,7 @@ def kaydet(sistem, sonuclar, guc):
     son_mac = pd.concat([
         sonuclar[["home_club_id", "date"]].set_axis(["club_id", "date"], axis=1),
         sonuclar[["away_club_id", "date"]].set_axis(["club_id", "date"], axis=1),
-    ]).groupby("club_id").date.max()
+    ]).groupby("club_id", sort=False).date.max()
 
     conn = get_connection()
 
@@ -310,8 +396,10 @@ def kaydet(sistem, sonuclar, guc):
             cur.execute("DELETE FROM core.club_ratings WHERE source = 'kaggle_tm';")
             execute_values(
                 cur,
-                "INSERT INTO core.club_ratings (tm_club_id, elo, matches, league_ref, last_match, source) VALUES %s",
-                [(int(k), round(p, 1), int(sistem.mac_sayisi[k]), sistem.lig.get(k), son_mac.get(k), "kaggle_tm")
+                "INSERT INTO core.club_ratings (tm_club_id, fotmob_team_id, elo, matches, league_ref, last_match, source) VALUES %s",
+                [(None if str(k).startswith("fm:") else int(k),
+                  int(str(k)[3:]) if str(k).startswith("fm:") else None,
+                  round(p, 1), int(sistem.mac_sayisi[k]), sistem.lig.get(k), son_mac.get(k), "kaggle_tm")
                  for k, p in sistem.puan.items()],
                 page_size=5000,
             )
@@ -329,7 +417,8 @@ def kaydet(sistem, sonuclar, guc):
 
 def main():
     with ingest_run("features", "elo", "kaggle_tm") as run:
-        maclar = mac_listesi()
+        maclar, fotmob_sayisi = tum_maclar()
+        print(f"{len(maclar):,} maç ({fotmob_sayisi:,} tanesi FotMob'dan)")
 
         # 1) Kalibrasyonsuz geçiş: hem karşılaştırma hem değer↔Elo ilişkisini öğrenmek için
         _, ilk = elo_calistir(maclar)

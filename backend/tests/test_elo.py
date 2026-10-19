@@ -114,3 +114,30 @@ def test_k_degeri_ayarlanabilir():
     sabit.oyna("A", "B", 5, 0, tur="cup")
 
     assert sabit.puan["A"] == sabit.puan["B"] == BASLANGIC
+
+
+def test_fotmob_kaggle_cakismasi():
+    from datetime import date
+
+    import pandas as pd
+
+    from features.league_strength import cakismayanlar
+
+    kaggle = pd.DataFrame({
+        "lig_ref": ["TUR1", "TUR1", "tm:CL"],
+        "tur": ["league", "league", "continental"],
+        "date": [date(2026, 5, 1), date(2026, 7, 6), date(2026, 5, 20)],
+    })
+    fm = pd.DataFrame({
+        "competition_key": ["TUR1", "TUR1", "BUL1", "CUP_UCL", "CUP_UCL", "CUP_LIB"],
+        "date": [date(2026, 6, 1), date(2026, 9, 1), date(2025, 3, 1), date(2026, 4, 1), date(2026, 9, 20), date(2024, 5, 1)],
+    })
+
+    kalan = cakismayanlar(fm, kaggle, {"CUP_UCL", "CUP_LIB"})
+
+    assert list(zip(kalan.competition_key, kalan.date)) == [
+        ("TUR1", date(2026, 9, 1)),      # Kaggle'ın son TUR1 tarihinden sonra
+        ("BUL1", date(2025, 3, 1)),      # Kaggle'da hiç yok
+        ("CUP_UCL", date(2026, 9, 20)),  # Kaggle'ın Avrupa son tarihinden sonra
+        ("CUP_LIB", date(2024, 5, 1)),   # Libertadores Kaggle'da yok
+    ]

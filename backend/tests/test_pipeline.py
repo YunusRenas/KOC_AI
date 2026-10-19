@@ -22,6 +22,7 @@ def cagrilar(monkeypatch):
     monkeypatch.setattr(pipeline.transfermarkt, "run_squads", kaydet("tm_kadro", patla_lig="BUL1"))
     monkeypatch.setattr(pipeline.transfermarkt, "run_injuries", kaydet("tm_sakatlik"))
     monkeypatch.setattr(pipeline.fotmob, "run_league", kaydet("fotmob"))
+    monkeypatch.setattr(pipeline.fotmob_fikstur, "main", lambda ligler: kayit.append(("fikstur", None)))
     monkeypatch.setattr(pipeline, "_yukle", kaydet("yukle"))
 
     return kayit

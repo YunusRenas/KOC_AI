@@ -178,6 +178,13 @@ def get_player(player_id: int):
     )
     oyuncu["current_injury"] = aktif[0] if aktif else None
 
+    risk = _sorgula(
+        "SELECT p_injury_180, p_injury_365, percentile, model, factors, computed_at "
+        "FROM core.player_injury_risk WHERE player_id = %s;",
+        (player_id,),
+    )
+    oyuncu["injury_risk"] = risk[0] if risk else None
+
     return {"ok": True, "player": oyuncu}
 
 

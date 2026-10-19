@@ -128,6 +128,54 @@ function BuSezon({ p }) {
   );
 }
 
+function RiskKarti({ risk }) {
+  const { t } = useTranslation();
+  const f = useFormat();
+
+  if (!risk) return <Empty>{t("player.risk.none")}</Empty>;
+
+  const yuzde = (p) => `%${Math.round(p * 100)}`;
+  const pct = risk.percentile ?? 50;
+  const dilim = pct >= 50
+    ? t("player.risk.top", { value: Math.max(1, Math.round(100 - pct)) })
+    : t("player.risk.bottom", { value: Math.max(1, Math.round(pct)) });
+  const artiran = (risk.factors ?? []).filter((x) => x.effect > 0);
+  const azaltan = (risk.factors ?? []).filter((x) => x.effect < 0);
+  const etiket = (x) => t(`player.risk.factor.${x.feature}`, { value: f.sayi(x.value), defaultValue: x.feature });
+
+  return (
+    <div>
+      <dl className="grid grid-cols-2 gap-4">
+        <Bilgi etiket={t("player.risk.in180")}><span className="text-2xl">{yuzde(risk.p_injury_180)}</span></Bilgi>
+        <Bilgi etiket={t("player.risk.in365")}><span className="text-2xl">{yuzde(risk.p_injury_365)}</span></Bilgi>
+      </dl>
+
+      <div className="mt-3">
+        <div className="relative h-1.5 rounded-full bg-gradient-to-r from-accent via-level-b to-warn" aria-hidden>
+          <span className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-bg bg-text"
+                style={{ left: `${pct}%` }} />
+        </div>
+        <p className="mt-2 text-sm">{dilim}</p>
+      </div>
+
+      {(artiran.length > 0 || azaltan.length > 0) && (
+        <div className="mt-4 grid grid-cols-2 gap-4 text-sm">
+          <div>
+            <p className="mb-1 text-xs text-muted">{t("player.risk.up")}</p>
+            <ul className="space-y-1">{artiran.map((x) => <li key={x.feature} className="text-warn">+ {etiket(x)}</li>)}</ul>
+          </div>
+          <div>
+            <p className="mb-1 text-xs text-muted">{t("player.risk.down")}</p>
+            <ul className="space-y-1">{azaltan.map((x) => <li key={x.feature} className="text-accent">− {etiket(x)}</li>)}</ul>
+          </div>
+        </div>
+      )}
+
+      <p className="mt-4 text-xs text-muted">{t("player.risk.definition")} {t("player.risk.note")}</p>
+    </div>
+  );
+}
+
 const SIDDET_RENGI = { minimal: "bg-line-strong", mild: "bg-level-b", moderate: "bg-warn", severe: "bg-danger" };
 
 function Sakatliklar({ injuries, level }) {
@@ -342,6 +390,10 @@ export default function PlayerPage() {
                 </figure>
               )
               : <Empty>{p.data_level === "A" ? t("player.noShots") : t("player.noShotData")}</Empty>)}
+          </Panel>
+
+          <Panel title={t("player.risk.title")}>
+            <RiskKarti risk={p.injury_risk} />
           </Panel>
 
           <Panel title={t("player.injuries")}>

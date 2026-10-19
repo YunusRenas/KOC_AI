@@ -210,6 +210,7 @@ def puanla(cox, ort, sap, lgbm, secilen):
         p180 = np.clip(p180 * (p365 / np.clip(p365_cox, 1e-6, None)), 0, 1)
 
     bugun["p180"], bugun["p365"] = p180, p365
+    bugun["factors"] = etkenler(cox, ort, sap, bugun)
     # Aynı pozisyondaki oyunculara göre yüzdelik dilim
     bugun["pct"] = bugun.groupby(bugun.position.fillna("?")).p365.rank(pct=True) * 100
 
@@ -219,15 +220,41 @@ def puanla(cox, ort, sap, lgbm, secilen):
             cur.execute("DELETE FROM core.player_injury_risk;")
             execute_values(
                 cur,
-                "INSERT INTO core.player_injury_risk (player_id, p_injury_180, p_injury_365, percentile, model) "
+                "INSERT INTO core.player_injury_risk (player_id, p_injury_180, p_injury_365, percentile, model, factors) "
                 "VALUES %s",
-                [(int(r.core_player_id), round(float(r.p180), 4), round(float(r.p365), 4), round(float(r.pct), 1), secilen)
+                [(int(r.core_player_id), round(float(r.p180), 4), round(float(r.p365), 4), round(float(r.pct), 1),
+                  secilen, json.dumps(r.factors))
                  for r in bugun.itertuples() if pd.notna(r.core_player_id)],
                 page_size=5000,
             )
         conn.commit()
     finally:
         conn.close()
+
+
+def etkenler(cox, ort, sap, veri, artiran=3, azaltan=2, esik=0.03):
+    """Oyuncu başına Cox katkıları: β × standartlaştırılmış değer. En çok artıran/azaltanlar."""
+
+    beta = cox.params_.reindex(OZELLIKLER).fillna(0)
+    z = ((veri[OZELLIKLER] - ort) / sap).fillna(0)
+    katki = z * beta
+    # "Kaleci değil" gibi yokluk bilgisi koça bir şey anlatmaz: evet/hayır özellikleri sadece 1 iken gösterilir
+    for ad in IKILI:
+        katki.loc[veri[ad].fillna(0).to_numpy() == 0, ad] = 0.0
+
+    sonuc = []
+
+    for i in range(len(veri)):
+        k = katki.iloc[i]
+        ham = veri[OZELLIKLER].iloc[i]
+        secim = [*k[k > esik].nlargest(artiran).items(), *k[k < -esik].nsmallest(azaltan).items()]
+        sonuc.append([
+            {"feature": ad, "effect": round(float(etki), 3),
+             "value": None if pd.isna(ham[ad]) else round(float(ham[ad]), 2)}
+            for ad, etki in secim
+        ])
+
+    return sonuc
 
 
 def model_karti(sonuc, secilen, oranlar, n_egitim, n_test, n_oyuncu):

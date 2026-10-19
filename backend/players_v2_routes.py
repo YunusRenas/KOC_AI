@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Literal
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 from psycopg2.extras import RealDictCursor
 
 from db import get_connection
@@ -17,6 +17,22 @@ Pozisyon = Literal["Goalkeeper", "Defender", "Midfield", "Attack"]
 
 def _json(satir):
     return {k: (v.isoformat() if isinstance(v, date) else v) for k, v in satir.items()}
+
+
+def _sorgula(sorgu, parametreler):
+    conn = get_connection()
+
+    try:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute(sorgu, parametreler)
+            return [_json(s) for s in cur.fetchall()]
+    finally:
+        conn.close()
+
+
+def _oyuncu_var_mi(player_id):
+    if not _sorgula("SELECT 1 FROM core.players WHERE id = %s;", (player_id,)):
+        raise HTTPException(status_code=404, detail=f"Oyuncu bulunamadı: {player_id}")
 
 
 @router.get("/search")
@@ -108,4 +124,123 @@ def search_players(
         "limit": limit,
         "offset": offset,
         "players": [_json({k: v for k, v in s.items() if k != "total"}) for s in satirlar],
+    }
+
+
+@router.get("/{player_id}")
+def get_player(player_id: int):
+    """Profil: kimlik, kulüp, lig, veri seviyesi, pozisyonlar, güncel sezon, aktif sakatlık."""
+
+    satirlar = _sorgula(
+        """
+        SELECT p.id, p.name, p.date_of_birth, date_part('year', age(p.date_of_birth))::int AS age,
+               p.nationality, p.position, p.sub_position, p.foot, p.height_cm,
+               p.contract_until, p.market_value_eur, p.is_active, p.last_seen_date,
+               p.tm_id, p.fotmob_id,
+               cl.id AS club_id, cl.name AS club,
+               c.key AS competition_key, c.name AS competition, c.country, c.region,
+               c.tier, c.data_level
+        FROM core.players p
+        LEFT JOIN core.clubs cl ON cl.id = p.current_club_id
+        LEFT JOIN core.competitions c ON c.key = cl.competition_key
+        WHERE p.id = %s;
+        """,
+        (player_id,),
+    )
+
+    if not satirlar:
+        raise HTTPException(status_code=404, detail=f"Oyuncu bulunamadı: {player_id}")
+
+    oyuncu = satirlar[0]
+
+    oyuncu["positions"] = _sorgula(
+        "SELECT position, label, matches, is_main, pitch_x, pitch_y FROM core.player_positions "
+        "WHERE player_id = %s ORDER BY is_main DESC, matches DESC NULLS LAST;",
+        (player_id,),
+    )
+
+    # En güncel FotMob sezonu (per-90 ve yüzdelik dilimlerle)
+    guncel = _sorgula(
+        "SELECT league_ref, season, minutes, stats FROM core.player_season_stats "
+        "WHERE player_id = %s AND source = 'fotmob' ORDER BY season DESC, updated_at DESC LIMIT 1;",
+        (player_id,),
+    )
+    oyuncu["current_season"] = guncel[0] if guncel else None
+
+    # Bitiş tarihi olmayan veya bugünden sonra biten sakatlık = şu an sakat
+    aktif = _sorgula(
+        "SELECT injury_raw, date_from, date_until, days_out FROM core.player_injuries "
+        "WHERE player_id = %s AND date_from <= current_date "
+        "AND (date_until IS NULL OR date_until >= current_date) "
+        "ORDER BY date_from DESC LIMIT 1;",
+        (player_id,),
+    )
+    oyuncu["current_injury"] = aktif[0] if aktif else None
+
+    return {"ok": True, "player": oyuncu}
+
+
+@router.get("/{player_id}/history")
+def get_player_history(player_id: int):
+    """Değer geçmişi, transferler, sezon özetleri (tüm kaynaklar), sakatlık geçmişi."""
+
+    _oyuncu_var_mi(player_id)
+
+    return {
+        "ok": True,
+        "market_values": _sorgula(
+            "SELECT date, value_eur, club_name FROM core.player_market_values "
+            "WHERE player_id = %s ORDER BY date;",
+            (player_id,),
+        ),
+        "transfers": _sorgula(
+            "SELECT date, season, from_club_name, to_club_name, fee_eur, market_value_eur "
+            "FROM core.player_transfers WHERE player_id = %s ORDER BY date DESC NULLS LAST;",
+            (player_id,),
+        ),
+        "seasons": _sorgula(
+            "SELECT s.source, s.league_ref, c.name AS league, s.season, s.minutes, s.stats "
+            "FROM core.player_season_stats s LEFT JOIN core.competitions c ON c.key = s.league_ref "
+            "WHERE s.player_id = %s ORDER BY s.season DESC, s.minutes DESC NULLS LAST;",
+            (player_id,),
+        ),
+        "injuries": _sorgula(
+            "SELECT season, injury_raw, body_part, category, date_from, date_until, days_out, games_missed "
+            "FROM core.player_injuries WHERE player_id = %s ORDER BY date_from DESC NULLS LAST;",
+            (player_id,),
+        ),
+    }
+
+
+@router.get("/{player_id}/matches")
+def get_player_matches(player_id: int, limit: int = Query(default=60, ge=1, le=200)):
+    """Son maçlar (FotMob). rating NULL ise o ligde detaylı veri yoktur."""
+
+    _oyuncu_var_mi(player_id)
+
+    return {
+        "ok": True,
+        "matches": _sorgula(
+            "SELECT m.match_id, m.date, m.league_ref, c.name AS league, m.is_home, m.minutes, "
+            "m.goals, m.assists, m.yellow_cards, m.red_cards, m.rating, m.on_bench "
+            "FROM core.player_matches m LEFT JOIN core.competitions c ON c.key = m.league_ref "
+            "WHERE m.player_id = %s ORDER BY m.date DESC NULLS LAST LIMIT %s;",
+            (player_id, limit),
+        ),
+    }
+
+
+@router.get("/{player_id}/shots")
+def get_player_shots(player_id: int):
+    """Güncel sezon şut haritası. x: 0-105 (kaleye doğru), y: 0-68."""
+
+    _oyuncu_var_mi(player_id)
+
+    return {
+        "ok": True,
+        "shots": _sorgula(
+            "SELECT shot_id, season, minute, x, y, xg, xgot, result, shot_type, situation "
+            "FROM core.player_shots WHERE player_id = %s ORDER BY minute;",
+            (player_id,),
+        ),
     }

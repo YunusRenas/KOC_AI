@@ -115,16 +115,21 @@ def egit(df):
 
 
 def shap_etkenleri(model, X, adet=4):
-    """LightGBM'in kendi SHAP değerleri (pred_contrib) → oyuncu başına en etkili özellikler."""
+    """LightGBM'in kendi SHAP değerleri (pred_contrib) → oyuncu başına en etkili özellikler.
+
+    Özellik adları X'in sütunlarından okunur; kategorik sütunların değeri metin olarak yazılır.
+    """
 
     katki = model.booster_.predict(X, pred_contrib=True)[:, :-1]   # son sütun: taban değer
+    adlar = list(X.columns)
+    kategorik = {ad for ad in adlar if isinstance(X[ad].dtype, pd.CategoricalDtype)}
     sonuc = []
 
     for i in range(len(X)):
         sira = np.argsort(-np.abs(katki[i]))[:adet]
         sonuc.append([
-            {"feature": OZELLIKLER[j], "effect_log10": round(float(katki[i, j]), 3),
-             "value": None if pd.isna(X.iloc[i, j]) else (str(X.iloc[i, j]) if OZELLIKLER[j] in KATEGORIK
+            {"feature": adlar[j], "effect_log10": round(float(katki[i, j]), 3),
+             "value": None if pd.isna(X.iloc[i, j]) else (str(X.iloc[i, j]) if adlar[j] in kategorik
                                                          else round(float(X.iloc[i, j]), 2))}
             for j in sira
         ])

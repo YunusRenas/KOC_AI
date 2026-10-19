@@ -1,0 +1,51 @@
+{
+  "model": "potential",
+  "trained_at": "2026-10-19T18:13:22.514205+00:00",
+  "metrics": {
+    "egitim": 12188,
+    "test": 3911,
+    "model": {
+      "spearman": 0.3275,
+      "mae_log10": 0.3421,
+      "ilk10_isabeti": 0.5408
+    },
+    "baz_yas": {
+      "spearman": 0.2131,
+      "mae_log10": 0.3475,
+      "ilk10_isabeti": 0.4041
+    }
+  },
+  "features": [
+    "position",
+    "foot",
+    "age",
+    "height_cm",
+    "minutes_365",
+    "minutes_prev_365",
+    "apps_365",
+    "ga_p90",
+    "ga_p90_prev",
+    "league_elo",
+    "club_elo",
+    "log_value",
+    "value_log_change_1y",
+    "value_log_slope_2y",
+    "value_to_max",
+    "transfers_3y"
+  ],
+  "categories": {
+    "position": [
+      "Attack",
+      "Defender",
+      "Goalkeeper",
+      "Midfield",
+      "Missing"
+    ],
+    "foot": [
+      "both",
+      "left",
+      "right",
+      "unknown"
+    ]
+  }
+}

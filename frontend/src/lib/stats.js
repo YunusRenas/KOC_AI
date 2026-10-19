@@ -1,55 +1,7 @@
-// FotMob istatistik anahtarları → Türkçe ad. per90 = 90 dakika başına, pct90 = aynı
-// pozisyondaki oyunculara göre yüzdelik dilim (0-100, yüksek = iyi; FotMob ters
-// istatistiklerde, ör. yenilen gol, dilimi zaten ters çevirir).
-export const ISTATISTIK = {
-  goals: "Gol",
-  assists: "Asist",
-  expected_goals: "Beklenen gol (xG)",
-  non_penalty_xg: "Penaltısız xG",
-  expected_goals_on_target: "İsabetli şut xG'si (xGOT)",
-  expected_assists: "Beklenen asist (xA)",
-  shots: "Şut",
-  ShotsOnTarget: "İsabetli şut",
-  headed_shots: "Kafa şutu",
-  chances_created: "Gol şansı yaratma",
-  big_chance_created_team_title: "Büyük şans yaratma",
-  touches_opp_box: "Rakip ceza sahasında topla buluşma",
-  dribbles_succeeded: "Başarılı çalım",
-  successful_passes: "İsabetli pas",
-  successful_passes_accuracy: "Pas isabeti",
-  long_balls_accurate: "İsabetli uzun top",
-  line_breaking_passes: "Hat kıran pas",
-  crosses_succeeeded: "İsabetli orta",
-  touches: "Topla buluşma",
-  fouls_won: "Kazanılan faul",
-  dispossessed: "Top kaybı",
-  recoveries: "Top kazanma",
-  poss_won_att_3rd_team_title: "Hücum bölgesinde top kazanma",
-  defensive_actions: "Savunma aksiyonu",
-  "matchstats.headers.tackles": "Top çalma (tackle)",
-  interceptions: "Pas arası",
-  clearances: "Uzaklaştırma",
-  blocked_shots: "Engellenen şut",
-  duel_won: "Kazanılan ikili mücadele",
-  duel_won_percent: "İkili mücadele başarısı",
-  aerials_won: "Kazanılan hava topu",
-  aerials_won_percent: "Hava topu başarısı",
-  dribbled_past: "Çalımla geçilme",
-  fouls: "Yapılan faul",
-  saves: "Kurtarış",
-  save_percentage: "Kurtarış yüzdesi",
-  goals_prevented: "Önlenen gol",
-  goals_conceded: "Yenilen gol",
-  clean_sheet_team_title: "Gol yemeden biten maç",
-  keeper_sweeper: "Libero kaleci çıkışı",
-  keeper_high_claim: "Yüksek top hakimiyeti",
-  physical_metrics_distance_covered: "Koşu mesafesi",
-  physical_metrics_number_of_sprints: "Sprint sayısı",
-  physical_metrics_topspeed: "En yüksek hız",
-  rating: "FotMob reytingi",
-};
-
-// Pozisyona göre profilde gösterilecek istatistikler (sırasıyla)
+// Profilde pozisyona göre gösterilecek FotMob istatistikleri (sırasıyla).
+// Adları dil sözlüğünde: i18n/{tr,en}.js → domain.stat
+// per90 = 90 dakika başına, pct90 = aynı pozisyondaki oyunculara göre yüzdelik dilim (0-100,
+// yüksek = iyi; FotMob ters istatistiklerde, ör. yenilen gol, dilimi zaten ters çevirir).
 export const POZISYON_ISTATISTIKLERI = {
   Attack: ["goals", "expected_goals", "non_penalty_xg", "shots", "assists", "expected_assists",
            "chances_created", "dribbles_succeeded", "touches_opp_box", "poss_won_att_3rd_team_title"],

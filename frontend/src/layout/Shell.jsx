@@ -1,11 +1,14 @@
 import clsx from "clsx";
 import { Activity, History, Moon, Search, Sun } from "lucide-react";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { NavLink, Outlet } from "react-router";
 
+import { dilDegistir } from "../i18n";
+
 const MENU = [
-  { to: "/oyuncular", label: "Oyuncu ara", icon: Search },
-  { to: "/veri", label: "Veri sağlığı", icon: Activity },
+  { to: "/oyuncular", label: "nav.search", icon: Search },
+  { to: "/veri", label: "nav.dataHealth", icon: Activity },
 ];
 
 function useTema() {
@@ -38,24 +41,33 @@ function Mark({ className }) {
   );
 }
 
-function TemaDugmesi({ tema, degistir, className }) {
+const ikonDugme = "grid size-9 place-items-center rounded-sm text-muted hover:bg-panel-2 hover:text-text";
+
+function Ayarlar({ tema, degistir }) {
+  const { t, i18n } = useTranslation();
   const Ikon = tema === "dark" ? Sun : Moon;
-  const etiket = tema === "dark" ? "Açık temaya geç" : "Koyu temaya geç";
+  const temaEtiket = tema === "dark" ? t("nav.toLight") : t("nav.toDark");
 
   return (
-    <button
-      type="button"
-      onClick={degistir}
-      aria-label={etiket}
-      title={etiket}
-      className={clsx("grid size-9 place-items-center rounded-sm text-muted hover:bg-panel-2 hover:text-text", className)}
-    >
-      <Ikon className="size-4" aria-hidden />
-    </button>
+    <div className="flex items-center gap-1">
+      <button
+        type="button"
+        onClick={() => dilDegistir(i18n.language === "tr" ? "en" : "tr")}
+        aria-label={t("nav.language")}
+        title={t("nav.language")}
+        className={clsx(ikonDugme, "font-display text-sm font-semibold")}
+      >
+        {t("nav.languageShort")}
+      </button>
+      <button type="button" onClick={degistir} aria-label={temaEtiket} title={temaEtiket} className={ikonDugme}>
+        <Ikon className="size-4" aria-hidden />
+      </button>
+    </div>
   );
 }
 
 export default function Shell() {
+  const { t } = useTranslation();
   const [tema, degistir] = useTema();
 
   return (
@@ -67,7 +79,7 @@ export default function Shell() {
           <span className="font-display text-xl font-bold tracking-wide">KOÇ AI</span>
         </div>
 
-        <nav aria-label="Ana menü" className="flex flex-col gap-1">
+        <nav aria-label={t("nav.mainMenu")} className="flex flex-col gap-1">
           {MENU.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
@@ -82,16 +94,16 @@ export default function Shell() {
               }
             >
               <Icon className="size-4" aria-hidden />
-              {label}
+              {t(label)}
             </NavLink>
           ))}
         </nav>
 
         <div className="mt-auto flex items-center justify-between border-t border-line px-1 pt-3">
           <a href="/eski" className="flex items-center gap-2 text-sm text-muted hover:text-text">
-            <History className="size-4" aria-hidden /> Eski ekranlar
+            <History className="size-4" aria-hidden /> {t("nav.legacy")}
           </a>
-          <TemaDugmesi tema={tema} degistir={degistir} />
+          <Ayarlar tema={tema} degistir={degistir} />
         </div>
       </aside>
 
@@ -101,7 +113,7 @@ export default function Shell() {
           <Mark className="size-6 text-text" />
           <span className="font-display text-lg font-bold tracking-wide">KOÇ AI</span>
         </div>
-        <TemaDugmesi tema={tema} degistir={degistir} />
+        <Ayarlar tema={tema} degistir={degistir} />
       </header>
 
       <main className="min-w-0 px-4 pb-24 pt-5 sm:px-6 lg:px-10 lg:pb-12 lg:pt-8">
@@ -110,7 +122,7 @@ export default function Shell() {
 
       {/* Tablet / telefon: alt sekme çubuğu */}
       <nav
-        aria-label="Ana menü"
+        aria-label={t("nav.mainMenu")}
         className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-3 border-t border-line bg-panel pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
         {MENU.map(({ to, label, icon: Icon }) => (
@@ -118,19 +130,16 @@ export default function Shell() {
             key={to}
             to={to}
             className={({ isActive }) =>
-              clsx(
-                "flex flex-col items-center gap-0.5 py-2 text-xs",
-                isActive ? "text-accent" : "text-muted",
-              )
+              clsx("flex flex-col items-center gap-0.5 py-2 text-xs", isActive ? "text-accent" : "text-muted")
             }
           >
             <Icon className="size-5" aria-hidden />
-            {label}
+            {t(label)}
           </NavLink>
         ))}
         <a href="/eski" className="flex flex-col items-center gap-0.5 py-2 text-xs text-muted">
           <History className="size-5" aria-hidden />
-          Eski ekranlar
+          {t("nav.legacy")}
         </a>
       </nav>
     </div>

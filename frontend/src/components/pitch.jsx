@@ -1,17 +1,8 @@
+import { useTranslation } from "react-i18next";
+
+import { useDomain } from "../i18n";
+
 // Saha çizimleri. Ölçüler metre: 68 × 105. Dikey saha, hücum yönü yukarı.
-
-// FotMob pozisyon anahtarları → kısa Türkçe ad
-const POZISYON_KISA = {
-  keeper: "Kaleci", goalkeeper: "Kaleci",
-  centerback: "Stoper", leftback: "Sol bek", rightback: "Sağ bek",
-  leftwingback: "Sol kanat bek", rightwingback: "Sağ kanat bek",
-  defensivemidfielder: "Ön libero", centralmidfielder: "Merkez", centerattackingmidfielder: "On numara",
-  leftmidfielder: "Sol orta", rightmidfielder: "Sağ orta",
-  leftwinger: "Sol kanat", rightwinger: "Sağ kanat",
-  striker: "Santrfor", centerforward: "Santrfor", secondstriker: "İkinci forvet",
-};
-
-const kisaAd = (p) => POZISYON_KISA[p.position] ?? p.label;
 
 const CIZGI = { fill: "none", stroke: "var(--chalk)", strokeWidth: 0.35 };
 
@@ -45,11 +36,15 @@ function SahaCizgileri({ yari = false }) {
 
 // Oyuncunun oynadığı pozisyonlar. FotMob pitch_x: soldan sağa 0-1, pitch_y: rakip kaleden 0-1.
 export function PositionPitch({ positions, className }) {
+  const { t } = useTranslation();
+  const d = useDomain();
+  const kisaAd = (p) => d.pitchPosition[p.position] ?? p.label;
   const enCok = Math.max(1, ...positions.map((p) => p.matches || 0));
+  const liste = positions.map((p) => t("charts.positionMatches", { name: kisaAd(p), count: p.matches ?? "?" })).join(", ");
 
   return (
     <svg viewBox="-2 -2 72 109" className={className} role="img"
-         aria-label={`Oynadığı pozisyonlar: ${positions.map((p) => `${kisaAd(p)} (${p.matches ?? "?"} maç)`).join(", ")}`}>
+         aria-label={t("charts.positionsAria", { list: liste })}>
       <rect x="-2" y="-2" width="72" height="109" fill="var(--turf)" rx="1" />
       <SahaCizgileri />
       {positions.filter((p) => p.pitch_x != null && p.pitch_y != null).map((p) => {
@@ -73,16 +68,16 @@ export function PositionPitch({ positions, className }) {
   );
 }
 
-const SONUC_ADI = { Goal: "Gol", Miss: "Dışarı", AttemptSaved: "Kurtarıldı", Post: "Direk", Blocked: "Engellendi" };
-
 // Şut haritası: yarım saha. FotMob şut x: 0-105 (rakip kale 105'te), y: 0-68.
 export function ShotMap({ shots, className }) {
+  const { t } = useTranslation();
+  const d = useDomain();
   const goller = shots.filter((s) => s.result === "Goal").length;
   const toplamXg = shots.reduce((t, s) => t + (s.xg || 0), 0);
 
   return (
     <svg viewBox="-2 -2 72 56.5" className={className} role="img"
-         aria-label={`${shots.length} şut, ${goller} gol, toplam xG ${toplamXg.toFixed(2)}`}>
+         aria-label={t("charts.shotsAria", { shots: shots.length, goals: goller, xg: toplamXg.toFixed(2) })}>
       <rect x="-2" y="-2" width="72" height="56.5" fill="var(--turf)" rx="1" />
       <SahaCizgileri yari />
       {shots.filter((s) => s.x != null && s.y != null && s.x >= 52.5).map((s) => {
@@ -93,7 +88,7 @@ export function ShotMap({ shots, className }) {
           <circle key={s.shot_id} cx={68 - s.y} cy={105 - s.x} r={r}
                   fill={gol ? "var(--accent)" : "transparent"}
                   stroke={gol ? "var(--accent)" : "var(--text)"} strokeWidth="0.45" opacity={gol ? 0.95 : 0.6}>
-            <title>{`${s.minute}' ${SONUC_ADI[s.result] ?? s.result}, xG ${(s.xg ?? 0).toFixed(2)}`}</title>
+            <title>{`${s.minute}' ${d.shotResult[s.result] ?? s.result}, xG ${(s.xg ?? 0).toFixed(2)}`}</title>
           </circle>
         );
       })}

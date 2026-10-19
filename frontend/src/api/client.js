@@ -28,7 +28,8 @@ export async function apiGet(yol, params, { signal } = {}) {
     cevap = await fetch(adres(yol, params), { signal });
   } catch (hata) {
     if (hata.name === "AbortError") throw hata;
-    throw new ApiError("Sunucuya ulaşılamıyor. Backend çalışıyor mu? (uvicorn api:app)", 0);
+    // Mesaj arayüzde seçili dile göre gösterilir (status 0 = ağ hatası)
+    throw new ApiError("network", 0);
   }
 
   if (!cevap.ok) {

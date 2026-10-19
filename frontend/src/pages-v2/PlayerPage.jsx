@@ -1,13 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, HeartPulse } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router";
 
 import { api } from "../api/client";
 import { PercentileBar, RatingStrip, ValueChart } from "../components/charts";
 import { PositionPitch, ShotMap } from "../components/pitch";
 import { DataLevel, Empty, ErrorBox, Loading, Panel } from "../components/ui";
-import { AYAK, euro, ondalik, pozisyonAdi, tarih, VERI_SEVIYESI } from "../lib/format";
-import { FIZIKSEL, ISTATISTIK, POZISYON_ISTATISTIKLERI, yuzde } from "../lib/stats";
+import { useDomain, useFormat } from "../i18n";
+import { FIZIKSEL, POZISYON_ISTATISTIKLERI, yuzde } from "../lib/stats";
 
 function Bilgi({ etiket, children }) {
   return (
@@ -19,45 +20,49 @@ function Bilgi({ etiket, children }) {
 }
 
 function Baslik({ p }) {
+  const { t } = useTranslation();
+  const f = useFormat();
+  const d = useDomain();
+
   return (
     <header className="grid gap-6 md:grid-cols-[minmax(0,1fr)_9.5rem]">
       <div className="min-w-0">
         <h1 className="font-display text-4xl font-bold leading-none tracking-wide sm:text-6xl">{p.name}</h1>
         <p className="mt-3 flex flex-wrap items-center gap-2 text-muted">
           <DataLevel level={p.data_level} />
-          <span className="text-text">{p.club ?? "Kulüpsüz"}</span>
-          {p.competition && <span>{p.competition}, {p.country}</span>}
+          <span className="text-text">{p.club ?? t("player.clubless")}</span>
+          {p.competition && <span>{p.competition}, {f.ulke(p.country)}</span>}
         </p>
 
         {p.current_injury && (
           <p className="mt-4 flex items-center gap-2 rounded-sm bg-warn-soft px-3 py-2 text-sm text-warn">
             <HeartPulse className="size-4 shrink-0" aria-hidden />
-            Sakat: {p.current_injury.injury_raw}
-            {p.current_injury.date_until ? `, dönüş tahmini ${tarih(p.current_injury.date_until)}` : ", dönüş tarihi belli değil"}
+            {t("player.injured", { injury: p.current_injury.injury_raw })}
+            {p.current_injury.date_until
+              ? t("player.returnDate", { date: f.tarih(p.current_injury.date_until) })
+              : t("player.returnUnknown")}
           </p>
         )}
 
         {!p.is_active && (
-          <p className="mt-4 rounded-sm bg-panel-2 px-3 py-2 text-sm text-muted">
-            Son 45 günde hiçbir güncel kadroda görünmedi; emekli ya da kulüpsüz olabilir.
-          </p>
+          <p className="mt-4 rounded-sm bg-panel-2 px-3 py-2 text-sm text-muted">{t("player.inactive")}</p>
         )}
 
         <dl className="mt-6 grid grid-cols-3 gap-x-6 gap-y-4 sm:grid-cols-4 xl:grid-cols-7">
-          <Bilgi etiket="Yaş">{p.age}</Bilgi>
-          <Bilgi etiket="Pozisyon"><span className="font-sans text-base">{pozisyonAdi(p)}</span></Bilgi>
-          <Bilgi etiket="Ayak"><span className="font-sans text-base">{AYAK[p.foot] ?? "—"}</span></Bilgi>
-          <Bilgi etiket="Boy">{p.height_cm ? `${p.height_cm} cm` : "—"}</Bilgi>
-          <Bilgi etiket="Uyruk"><span className="font-sans text-base">{p.nationality ?? "—"}</span></Bilgi>
-          <Bilgi etiket="Sözleşme">{p.contract_until ? new Date(p.contract_until).getFullYear() : "—"}</Bilgi>
-          <Bilgi etiket="Piyasa değeri"><span className="text-accent">{euro(p.market_value_eur)}</span></Bilgi>
+          <Bilgi etiket={t("player.age")}>{p.age}</Bilgi>
+          <Bilgi etiket={t("player.position")}><span className="font-sans text-base">{d.positionName(p)}</span></Bilgi>
+          <Bilgi etiket={t("player.foot")}><span className="font-sans text-base">{d.footName(p.foot)}</span></Bilgi>
+          <Bilgi etiket={t("player.height")}>{p.height_cm ? t("player.heightValue", { cm: p.height_cm }) : "—"}</Bilgi>
+          <Bilgi etiket={t("player.nationality")}><span className="font-sans text-base">{f.ulke(p.nationality)}</span></Bilgi>
+          <Bilgi etiket={t("player.contract")}>{p.contract_until ? new Date(p.contract_until).getFullYear() : "—"}</Bilgi>
+          <Bilgi etiket={t("player.marketValue")}><span className="text-accent">{f.euro(p.market_value_eur)}</span></Bilgi>
         </dl>
       </div>
 
       {p.positions.length > 0 ? (
         <figure className="mx-auto w-40 md:w-full">
           <PositionPitch positions={p.positions} className="w-full" />
-          <figcaption className="mt-1 text-center text-xs text-muted">Oynadığı pozisyonlar</figcaption>
+          <figcaption className="mt-1 text-center text-xs text-muted">{t("player.positionsCaption")}</figcaption>
         </figure>
       ) : (
         <div className="hidden md:block" />
@@ -67,51 +72,53 @@ function Baslik({ p }) {
 }
 
 function BuSezon({ p }) {
+  const { t } = useTranslation();
+  const f = useFormat();
+  const d = useDomain();
   const s = p.current_season;
 
-  if (!s) {
-    return <Empty>Bu sezon için istatistik henüz toplanmadı.</Empty>;
-  }
+  if (!s) return <Empty>{t("player.noSeason")}</Empty>;
 
   const stats = s.stats || {};
   const secilen = (POZISYON_ISTATISTIKLERI[p.position] ?? POZISYON_ISTATISTIKLERI.Attack)
     .filter((k) => stats[k]?.pct90 != null || stats[k]?.pct != null);
   const fiziksel = FIZIKSEL.filter((k) => stats[k]?.value != null);
+
   // FotMob mesafeyi metre verir → km; hız km/saat
   const fizikselDeger = {
-    physical_metrics_distance_covered: (s) => `${ondalik((s.per90 ?? s.value) / 1000, 1)} km`,
-    physical_metrics_number_of_sprints: (s) => ondalik(s.per90 ?? s.value, 1),
-    physical_metrics_topspeed: (s) => `${ondalik(s.value, 1)} km/sa`,
+    physical_metrics_distance_covered: (x) => `${f.ondalik((x.per90 ?? x.value) / 1000, 1)} km`,
+    physical_metrics_number_of_sprints: (x) => f.ondalik(x.per90 ?? x.value, 1),
+    physical_metrics_topspeed: (x) => `${f.ondalik(x.value, 1)} ${t("player.kmh")}`,
   };
 
   return (
     <div>
       <dl className="mb-5 grid grid-cols-4 gap-4">
-        <Bilgi etiket="Dakika">{s.minutes?.toLocaleString("tr-TR")}</Bilgi>
-        <Bilgi etiket="Gol">{stats.goals?.value ?? 0}</Bilgi>
-        <Bilgi etiket="Asist">{stats.assists?.value ?? 0}</Bilgi>
-        <Bilgi etiket="Reyting">{stats.rating?.value ? ondalik(stats.rating.value, 2) : "—"}</Bilgi>
+        <Bilgi etiket={t("player.minutes")}>{f.sayi(s.minutes)}</Bilgi>
+        <Bilgi etiket={t("player.goals")}>{stats.goals?.value ?? 0}</Bilgi>
+        <Bilgi etiket={t("player.assists")}>{stats.assists?.value ?? 0}</Bilgi>
+        <Bilgi etiket={t("player.rating")}>{stats.rating?.value ? f.ondalik(stats.rating.value, 2) : "—"}</Bilgi>
       </dl>
 
       {secilen.length > 0 ? (
         <>
-          <p className="mb-1 text-xs text-muted">Çubuk: aynı pozisyondaki oyunculara göre yüzdelik dilim (90 dakika başına)</p>
+          <p className="mb-1 text-xs text-muted">{t("player.percentileNote")}</p>
           <div className="grid gap-x-8 sm:grid-cols-2">
             {secilen.map((k) => (
-              <PercentileBar key={k} label={ISTATISTIK[k] ?? k} value={stats[k].value}
+              <PercentileBar key={k} label={d.statName(k)} value={stats[k].value}
                              per90={yuzde(k) ? null : stats[k].per90} pct={stats[k].pct90 ?? stats[k].pct}
                              birim={yuzde(k) ? "%" : ""} />
             ))}
           </div>
         </>
       ) : (
-        <Empty>{VERI_SEVIYESI[p.data_level] ?? "Bu ligde ayrıntılı istatistik yok"}. Değerlendirme gol, asist ve dakikaya dayanıyor.</Empty>
+        <Empty>{t("player.limited", { level: d.dataLevel[p.data_level] ?? t("player.limitedNoLevel") })}</Empty>
       )}
 
       {fiziksel.length > 0 && (
         <dl className="mt-5 grid grid-cols-3 gap-4 border-t border-line pt-4">
           {fiziksel.map((k) => (
-            <Bilgi key={k} etiket={k === "physical_metrics_topspeed" ? ISTATISTIK[k] : `${ISTATISTIK[k]} (90 dk)`}>
+            <Bilgi key={k} etiket={k === "physical_metrics_topspeed" ? d.statName(k) : `${d.statName(k)} ${t("player.per90Suffix")}`}>
               {fizikselDeger[k](stats[k])}
             </Bilgi>
           ))}
@@ -122,11 +129,14 @@ function BuSezon({ p }) {
 }
 
 function Sakatliklar({ injuries, level }) {
+  const { t } = useTranslation();
+  const f = useFormat();
+
   if (!injuries.length) {
     return (
       <Empty>
-        Kayıtlı sakatlık yok.
-        {level === "C" || level === "B" ? " Bu ligde sakatlıklar eksik kaydedilebiliyor; kayıt olmaması sakatlanmadığı anlamına gelmeyebilir." : ""}
+        {t("player.noInjuries")}
+        {level === "C" || level === "B" ? t("player.injuriesMayBeMissing") : ""}
       </Empty>
     );
   }
@@ -134,47 +144,51 @@ function Sakatliklar({ injuries, level }) {
   const ucYil = new Date();
   ucYil.setFullYear(ucYil.getFullYear() - 3);
   const son = injuries.filter((i) => i.date_from && new Date(i.date_from) >= ucYil);
-  const gun = son.reduce((t, i) => t + (i.days_out || 0), 0);
-  const mac = son.reduce((t, i) => t + (i.games_missed || 0), 0);
 
   return (
     <div>
-      <p className="mb-3 text-sm text-muted">
-        Son 3 yılda <span className="num text-base text-text">{son.length}</span> sakatlık,{" "}
-        <span className="num text-base text-text">{gun}</span> gün,{" "}
-        <span className="num text-base text-text">{mac}</span> maç kaçırdı
-      </p>
-      <ol className="space-y-0">
+      <dl className="mb-3 grid grid-cols-3 gap-4">
+        <Bilgi etiket={t("player.injuries3y")}>{son.length}</Bilgi>
+        <Bilgi etiket={t("player.daysOut3y")}>{f.sayi(son.reduce((top, i) => top + (i.days_out || 0), 0))}</Bilgi>
+        <Bilgi etiket={t("player.gamesMissed3y")}>{son.reduce((top, i) => top + (i.games_missed || 0), 0)}</Bilgi>
+      </dl>
+      <ol>
         {injuries.slice(0, 12).map((i, n) => (
           <li key={n} className="grid grid-cols-[5.5rem_minmax(0,1fr)_auto] gap-3 border-b border-line py-2 text-sm">
-            <span className="text-muted">{tarih(i.date_from)}</span>
+            <span className="text-muted">{f.tarih(i.date_from)}</span>
             <span className="truncate">{i.injury_raw}</span>
             <span className="num text-right">
-              {i.days_out ?? "?"} gün
-              {i.games_missed ? <span className="text-muted">, {i.games_missed} maç</span> : null}
+              {i.days_out != null ? t("player.days", { count: i.days_out }) : "?"}
+              {i.games_missed ? <span className="text-muted">, {t("player.games", { count: i.games_missed })}</span> : null}
             </span>
           </li>
         ))}
       </ol>
-      {injuries.length > 12 && <p className="mt-2 text-xs text-muted">+{injuries.length - 12} eski kayıt</p>}
+      {injuries.length > 12 && (
+        <p className="mt-2 text-xs text-muted">{t("player.olderRecords", { count: injuries.length - 12 })}</p>
+      )}
     </div>
   );
 }
 
 function Sezonlar({ seasons }) {
-  if (!seasons.length) return <Empty>Sezon geçmişi yok.</Empty>;
+  const { t } = useTranslation();
+  const f = useFormat();
+  const d = useDomain();
+
+  if (!seasons.length) return <Empty>{t("player.noSeasons")}</Empty>;
 
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
         <thead>
           <tr className="border-b border-line-strong text-xs text-muted">
-            <th scope="col" className="py-2 pr-3 font-medium">Sezon</th>
-            <th scope="col" className="py-2 pr-3 font-medium">Turnuva</th>
-            <th scope="col" className="py-2 pr-3 text-right font-medium">Dakika</th>
-            <th scope="col" className="py-2 pr-3 text-right font-medium">Gol</th>
-            <th scope="col" className="py-2 pr-3 text-right font-medium">Asist</th>
-            <th scope="col" className="py-2 text-right font-medium">G+A /90</th>
+            <th scope="col" className="py-2 pr-3 font-medium">{t("player.colSeason")}</th>
+            <th scope="col" className="py-2 pr-3 font-medium">{t("player.colCompetition")}</th>
+            <th scope="col" className="py-2 pr-3 text-right font-medium">{t("player.colMinutes")}</th>
+            <th scope="col" className="py-2 pr-3 text-right font-medium">{t("player.colGoals")}</th>
+            <th scope="col" className="py-2 pr-3 text-right font-medium">{t("player.colAssists")}</th>
+            <th scope="col" className="py-2 text-right font-medium">{t("player.colGa90")}</th>
           </tr>
         </thead>
         <tbody>
@@ -187,13 +201,13 @@ function Sezonlar({ seasons }) {
               <tr key={n} className="border-b border-line">
                 <td className="num py-2 pr-3">{s.season}</td>
                 <td className="py-2 pr-3">
-                  {s.league ?? s.league_ref.replace(/^(tm|fotmob):/, "")}
-                  {s.source === "fotmob" && <span className="ml-2 text-xs text-accent">güncel</span>}
+                  {d.competitionName(s.league_ref, s.league)}
+                  {s.source === "fotmob" && <span className="ml-2 text-xs text-accent">{t("player.current")}</span>}
                 </td>
-                <td className="num py-2 pr-3 text-right">{s.minutes?.toLocaleString("tr-TR") ?? "—"}</td>
+                <td className="num py-2 pr-3 text-right">{f.sayi(s.minutes)}</td>
                 <td className="num py-2 pr-3 text-right">{g}</td>
                 <td className="num py-2 pr-3 text-right">{a}</td>
-                <td className="num py-2 text-right">{ga90 != null ? ondalik(ga90, 2) : "—"}</td>
+                <td className="num py-2 text-right">{ga90 != null ? f.ondalik(ga90, 2) : "—"}</td>
               </tr>
             );
           })}
@@ -204,16 +218,19 @@ function Sezonlar({ seasons }) {
 }
 
 function Transferler({ transfers }) {
-  if (!transfers.length) return <Empty>Transfer kaydı yok.</Empty>;
+  const { t } = useTranslation();
+  const f = useFormat();
+
+  if (!transfers.length) return <Empty>{t("player.noTransfers")}</Empty>;
 
   return (
     <ol>
-      {transfers.slice(0, 8).map((t, n) => (
+      {transfers.slice(0, 8).map((tr, n) => (
         <li key={n} className="grid grid-cols-[5.5rem_minmax(0,1fr)_auto] gap-3 border-b border-line py-2 text-sm">
-          <span className="text-muted">{tarih(t.date)}</span>
-          <span className="truncate">{t.from_club_name} → {t.to_club_name}</span>
+          <span className="text-muted">{f.tarih(tr.date)}</span>
+          <span className="truncate">{tr.from_club_name} → {tr.to_club_name}</span>
           <span className="num text-right">
-            {t.fee_eur ? euro(t.fee_eur) : t.fee_eur === 0 ? <span className="text-muted">bedelsiz</span> : <span className="text-muted">—</span>}
+            {tr.fee_eur ? f.euro(tr.fee_eur) : <span className="text-muted">{tr.fee_eur === 0 ? t("player.free") : "—"}</span>}
           </span>
         </li>
       ))}
@@ -222,6 +239,8 @@ function Transferler({ transfers }) {
 }
 
 export default function PlayerPage() {
+  const { t } = useTranslation();
+  const f = useFormat();
   const { id } = useParams();
   const navigate = useNavigate();
 
@@ -233,7 +252,7 @@ export default function PlayerPage() {
   const geri = (
     <button type="button" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate("/oyuncular"))}
             className="mb-5 inline-flex items-center gap-1.5 text-sm text-muted hover:text-text">
-      <ArrowLeft className="size-4" aria-hidden /> Aramaya dön
+      <ArrowLeft className="size-4" aria-hidden /> {t("player.back")}
     </button>
   );
 
@@ -244,7 +263,10 @@ export default function PlayerPage() {
       <div className="mx-auto max-w-6xl">
         {geri}
         {oyuncu.error.status === 404 ? (
-          <Empty>Bu oyuncu bulunamadı. <Link to="/oyuncular" className="text-accent underline">Yeniden ara</Link></Empty>
+          <Empty>
+            {t("player.notFound")}{" "}
+            <Link to="/oyuncular" className="text-accent underline">{t("player.searchAgain")}</Link>
+          </Empty>
         ) : (
           <ErrorBox error={oyuncu.error} onRetry={() => oyuncu.refetch()} />
         )}
@@ -254,7 +276,7 @@ export default function PlayerPage() {
 
   const p = oyuncu.data.player;
   const sutListesi = sutlar.data?.shots ?? [];
-  const xg = sutListesi.reduce((t, s) => t + (s.xg || 0), 0);
+  const xg = sutListesi.reduce((top, s) => top + (s.xg || 0), 0);
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -263,36 +285,40 @@ export default function PlayerPage() {
 
       <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <div className="space-y-10">
-          <Panel title={p.current_season ? `Bu sezon (${p.current_season.season})` : "Bu sezon"}>
+          <Panel title={p.current_season ? t("player.thisSeasonYear", { season: p.current_season.season }) : t("player.thisSeason")}>
             <BuSezon p={p} />
           </Panel>
 
-          <Panel title="Son maçlar">
+          <Panel title={t("player.recentMatches")}>
             {maclar.isPending && <Loading rows={2} />}
             {maclar.isError && <ErrorBox error={maclar.error} onRetry={() => maclar.refetch()} />}
             {maclar.data && (maclar.data.matches.length
               ? <RatingStrip matches={maclar.data.matches} />
-              : <Empty>Maç kaydı henüz toplanmadı.</Empty>)}
+              : <Empty>{t("player.noMatches")}</Empty>)}
           </Panel>
 
-          <Panel title="Piyasa değeri">
+          <Panel title={t("player.marketValueTitle")}>
             {gecmis.isPending && <Loading rows={3} />}
             {gecmis.isError && <ErrorBox error={gecmis.error} onRetry={() => gecmis.refetch()} />}
             {gecmis.data && (gecmis.data.market_values.length > 1
               ? <ValueChart values={gecmis.data.market_values} />
-              : <Empty>Değer geçmişi yok. Bu oyuncu Kaggle veri setinin kapsamadığı bir ligden geliyor olabilir.</Empty>)}
+              : <Empty>{t("player.noValueHistory")}</Empty>)}
           </Panel>
 
-          <Panel title="Sezonlar">
+          <Panel title={t("player.seasons")}>
             {gecmis.data && <Sezonlar seasons={gecmis.data.seasons} />}
           </Panel>
         </div>
 
         <div className="space-y-10">
-          <Panel title="Şut haritası"
+          <Panel title={t("player.shotMap")}
                  action={sutListesi.length > 0 && (
                    <span className="num text-sm text-muted">
-                     {sutListesi.length} şut, {sutListesi.filter((s) => s.result === "Goal").length} gol, xG {ondalik(xg, 2)}
+                     {t("player.shotsSummary", {
+                       shots: sutListesi.length,
+                       goals: sutListesi.filter((s) => s.result === "Goal").length,
+                       xg: f.ondalik(xg, 2),
+                     })}
                    </span>
                  )}>
             {sutlar.isPending && <Loading rows={3} />}
@@ -300,18 +326,18 @@ export default function PlayerPage() {
               ? (
                 <figure>
                   <ShotMap shots={sutListesi} className="w-full" />
-                  <figcaption className="mt-2 text-xs text-muted">Daire büyüklüğü şutun gol olma ihtimali (xG); dolu daire gol.</figcaption>
+                  <figcaption className="mt-2 text-xs text-muted">{t("player.shotCaption")}</figcaption>
                 </figure>
               )
-              : <Empty>{p.data_level === "A" ? "Bu sezon şut kaydı yok." : "Bu ligde şut konumu verisi yok."}</Empty>)}
+              : <Empty>{p.data_level === "A" ? t("player.noShots") : t("player.noShotData")}</Empty>)}
           </Panel>
 
-          <Panel title="Sakatlık geçmişi">
+          <Panel title={t("player.injuries")}>
             {gecmis.isPending && <Loading rows={3} />}
             {gecmis.data && <Sakatliklar injuries={gecmis.data.injuries} level={p.data_level} />}
           </Panel>
 
-          <Panel title="Transferler">
+          <Panel title={t("player.transfers")}>
             {gecmis.data && <Transferler transfers={gecmis.data.transfers} />}
           </Panel>
         </div>

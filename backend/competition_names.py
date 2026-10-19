@@ -8,42 +8,19 @@ from ingest.leagues import BY_KEY
 from ingest.paths import PARQUET_DIR
 
 
-# Sık görülen kupalar: Türkçe adlar (Transfermarkt kodları)
+# Sık görülen kupaların İngilizce adları (Transfermarkt kodları). Arayüz bu kodları
+# kendi dil sözlüğünden çevirir (frontend/src/i18n → domain.competition); buradaki ad,
+# sözlükte olmayan durumlar için yedektir.
 TM_ADLARI = {
-    "CL": "Şampiyonlar Ligi",
-    "CLQ": "Şampiyonlar Ligi elemeleri",
-    "EL": "Avrupa Ligi",
-    "ELQ": "Avrupa Ligi elemeleri",
-    "UCOL": "Konferans Ligi",
-    "ECLQ": "Konferans Ligi elemeleri",
-    "USC": "UEFA Süper Kupa",
-    "KLUB": "Kulüpler Dünya Kupası",
-    "FIWC": "Dünya Kupası",
-    "EURO": "Avrupa Şampiyonası",
-    "COPA": "Copa América",
-    "AFCN": "Afrika Uluslar Kupası",
-    "AFAC": "Asya Kupası",
-    "UNL": "UEFA Uluslar Ligi",
-    "FAC": "FA Cup",
-    "CGB": "İngiltere Lig Kupası",
-    "GBCS": "Community Shield",
-    "CDR": "Kral Kupası",
-    "SUC": "İspanya Süper Kupası",
-    "CIT": "İtalya Kupası",
-    "SCI": "İtalya Süper Kupası",
-    "DFB": "DFB Kupası",
-    "DFL": "Almanya Süper Kupası",
-    "FRCH": "Fransa Süper Kupası",
-    "POCP": "Portekiz Lig Kupası",
-    "POSU": "Portekiz Süper Kupası",
-    "TRP": "Türkiye Kupası",
-    "TRS": "Türkiye Süper Kupası",
-    "NLP": "Hollanda Kupası",
-    "RUP": "Rusya Kupası",
-    "GRP": "Yunanistan Kupası",
-    "SFA": "İskoçya Kupası",
-    "DKP": "Danimarka Kupası",
-    "UKRP": "Ukrayna Kupası",
+    "CL": "Champions League", "CLQ": "Champions League qualifying", "EL": "Europa League",
+    "ELQ": "Europa League qualifying", "UCOL": "Conference League", "ECLQ": "Conference League qualifying",
+    "USC": "UEFA Super Cup", "KLUB": "Club World Cup", "FIWC": "World Cup", "EURO": "European Championship",
+    "COPA": "Copa América", "AFCN": "Africa Cup of Nations", "AFAC": "Asian Cup", "UNL": "UEFA Nations League",
+    "FAC": "FA Cup", "CGB": "EFL Cup", "GBCS": "Community Shield", "CDR": "Copa del Rey",
+    "SUC": "Supercopa de España", "CIT": "Coppa Italia", "SCI": "Supercoppa Italiana", "DFB": "DFB-Pokal",
+    "DFL": "DFL-Supercup", "FRCH": "Trophée des Champions", "POCP": "Taça da Liga", "POSU": "Supertaça",
+    "TRP": "Turkish Cup", "TRS": "Turkish Super Cup", "NLP": "KNVB Cup", "RUP": "Russian Cup",
+    "GRP": "Greek Cup", "SFA": "Scottish Cup", "DKP": "Danish Cup", "UKRP": "Ukrainian Cup",
 }
 
 
@@ -71,4 +48,4 @@ def competition_name(ref, yedek=None):
         kod = ref[3:]
         return TM_ADLARI.get(kod) or _kaggle_adlari().get(kod) or yedek or kod
 
-    return yedek or "Diğer turnuva"
+    return yedek or "Other competition"

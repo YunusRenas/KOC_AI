@@ -1,0 +1,116 @@
+from datetime import date
+
+import pytest
+
+from ingest.matching import (
+    match_clubs,
+    match_players,
+    match_players_same_club,
+    name_score,
+    normalize_name,
+)
+
+
+@pytest.mark.parametrize(
+    "ham, beklenen",
+    [("Đorđe Jovanović", "djordje jovanovic"), ("Arda Güler", "arda guler"),
+     ("İlkay Gündoğan", "ilkay gundogan"), ("Martin Ødegaard", "martin odegaard"),
+     ("N'Golo Kanté", "n golo kante"), (None, "")],
+)
+def test_isim_sadelestirme(ham, beklenen):
+    assert normalize_name(ham) == beklenen
+
+
+def test_isim_skoru_sira_ve_aksan_farkini_tolere_eder():
+    assert name_score("Đorđe Jovanović", "Djordje Jovanovic") == 100
+    assert name_score("Santos Hevertton", "Hevertton Santos") == 100
+    assert name_score("Hevertton", "Hevertton Santos") == 100  # token_set: tek ad
+    assert name_score("Ivan Petrov", "Georgi Ivanov") < 70
+
+
+def oyuncu(i, ad, dogum=None, kulup=None):
+    return {"id": i, "name": ad, "date_of_birth": dogum, "club": kulup}
+
+
+def test_dogum_tarihi_ve_isimle_eslestirme():
+    fotmob = [
+        oyuncu(1, "Hevertton Santos", date(2001, 2, 1)),
+        oyuncu(2, "Ivan Petrov", date(1999, 5, 5)),
+        oyuncu(3, "Bilinmeyen Kisi", date(2000, 1, 1)),
+    ]
+    tm = [
+        oyuncu(10, "Hevertton", date(2001, 2, 1)),
+        oyuncu(20, "Ivan Petrov", date(1999, 5, 5)),
+        oyuncu(30, "Ivan Petrov", date(1990, 1, 1)),  # aynı isim, farklı doğum
+    ]
+
+    sonuc = match_players(fotmob, tm)
+
+    assert sonuc[1][0] == 10
+    assert sonuc[2][0] == 20
+    assert 3 not in sonuc
+
+
+def test_dogum_tarihi_tutup_isim_cok_farkliysa_eslesmez():
+    sonuc = match_players(
+        [oyuncu(1, "Georgi Ivanov", date(1999, 5, 5))],
+        [oyuncu(10, "Pedro Silva", date(1999, 5, 5))],
+    )
+
+    assert sonuc == {}
+
+
+def test_dogumsuz_eslestirme_ayni_kulup_ve_cok_yakin_isim_ister():
+    kaynak = [oyuncu(1, "Marko Marković", None, "Levski Sofia"),
+              oyuncu(2, "Marko Markovic", None, "CSKA Sofia")]
+    hedef = [oyuncu(10, "Marko Markovic", date(1998, 1, 1), "Levski Sofia")]
+
+    sonuc = match_players(kaynak, hedef)
+
+    assert sonuc == {1: (10, 100)}
+
+
+def test_dogumsuz_tek_ad_tam_isme_eslesmez():
+    sonuc = match_players(
+        [oyuncu(1, "Marko", None, "Levski Sofia")],
+        [oyuncu(10, "Marko Markovic", date(1998, 1, 1), "Levski Sofia")],
+    )
+
+    assert sonuc == {}
+
+
+def test_hedef_oyuncu_iki_kez_kullanilmaz():
+    kaynak = [oyuncu(1, "Ali Yilmaz", date(2000, 1, 1)), oyuncu(2, "Ali Yılmaz", date(2000, 1, 1))]
+    hedef = [oyuncu(10, "Ali Yilmaz", date(2000, 1, 1))]
+
+    sonuc = match_players(kaynak, hedef)
+
+    assert len(sonuc) == 1
+
+
+def test_kulup_eslestirme_cogunluk_oyu():
+    eslesme = {1: (10, 100), 2: (20, 100), 3: (30, 100), 4: (40, 100)}
+    fm_kulup = {1: "A", 2: "A", 3: "A", 4: "A"}
+    tm_kulup = {10: 156, 20: 156, 30: 156, 40: 999}  # biri transfer olmuş
+
+    assert match_clubs(eslesme, fm_kulup, tm_kulup) == {"A": 156}
+    assert match_clubs(eslesme, fm_kulup, tm_kulup, min_oy=4) == {}
+
+
+def test_ikinci_tur_ayni_kulupte_dogum_tarihi_kaymasini_tolere_eder():
+    kaynak = [
+        oyuncu(1, "Veliyan Vidolov", date(2006, 5, 12), 156),    # 1 gün kayma
+        oyuncu(2, "Roberto Raychev", date(2005, 5, 7), 156),     # gün/ay karışık
+        oyuncu(3, "Petar Marinov", date(2006, 5, 20), 156),      # adaşı başka kulüpte
+        oyuncu(4, "Georgi Lazarov", date(2001, 10, 5), 156),     # 4 yıl fark → farklı kişi
+    ]
+    hedef = [
+        oyuncu(10, "Veliyan Vidolov", date(2006, 5, 11), 156),
+        oyuncu(20, "Roberto Raychev", date(2005, 12, 7), 156),
+        oyuncu(30, "Petar Marinov", date(2006, 5, 20), 999),
+        oyuncu(40, "Georgi Lazarov", date(2005, 10, 5), 156),
+    ]
+
+    sonuc = match_players_same_club(kaynak, hedef)
+
+    assert sonuc == {1: (10, 100), 2: (20, 100)}

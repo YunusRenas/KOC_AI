@@ -1,0 +1,163 @@
+from typing import Literal
+
+import pandas as pd
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
+from psycopg2.extras import RealDictCursor
+
+from db import get_connection
+from recommend import bilesenler, nedenler, puanla
+
+
+router = APIRouter(prefix="/api/v2", tags=["Öneri (v2)"])
+
+Pozisyon = Literal["Goalkeeper", "Defender", "Midfield", "Attack"]
+
+
+class Agirliklar(BaseModel):
+    performance: float = Field(0.45, ge=0, le=1)
+    value: float = Field(0.25, ge=0, le=1)
+    potential: float = Field(0.15, ge=0, le=1)
+    risk: float = Field(0.15, ge=0, le=1)
+
+
+class OneriIstegi(BaseModel):
+    position: Pozisyon | None = None
+    sub_positions: list[str] | None = Field(None, description="Transfermarkt alt pozisyonları, ör. ['Left-Back']")
+    age_min: int | None = Field(None, ge=14, le=45)
+    age_max: int | None = Field(None, ge=14, le=45)
+    max_value: int | None = Field(None, ge=0, description="En yüksek piyasa değeri (€)")
+    competitions: list[str] | None = None
+    regions: list[str] | None = None
+    foot: Literal["right", "left", "both"] | None = None
+    min_minutes: int = Field(450, ge=0, description="Son 365 günde en az dakika (güvenilir değerlendirme için)")
+    exclude_injured: bool = True
+    similar_to: int | None = Field(None, description="Bu oyuncuya benzeyenler (core oyuncu kimliği)")
+    weights: Agirliklar = Agirliklar()
+    limit: int = Field(20, ge=1, le=100)
+
+
+def _havuz(istek):
+    kosul, p = ["p.is_active"], {}
+
+    if istek.position:
+        kosul.append("p.position = %(position)s"); p["position"] = istek.position
+    if istek.sub_positions:
+        kosul.append("p.sub_position = ANY(%(subs)s)"); p["subs"] = istek.sub_positions
+    if istek.age_min is not None:
+        kosul.append("p.date_of_birth <= current_date - make_interval(years => %(amin)s)"); p["amin"] = istek.age_min
+    if istek.age_max is not None:
+        kosul.append("p.date_of_birth > current_date - make_interval(years => %(amax)s + 1)"); p["amax"] = istek.age_max
+    if istek.max_value is not None:
+        kosul.append("p.market_value_eur <= %(maxv)s"); p["maxv"] = istek.max_value
+    if istek.competitions:
+        kosul.append("c.key = ANY(%(comps)s)"); p["comps"] = istek.competitions
+    if istek.regions:
+        kosul.append("c.region = ANY(%(regs)s)"); p["regs"] = istek.regions
+    if istek.foot:
+        kosul.append("lower(p.foot) = %(foot)s"); p["foot"] = istek.foot
+    if istek.exclude_injured:
+        kosul.append("""NOT EXISTS (SELECT 1 FROM core.player_injuries i WHERE i.player_id = p.id
+                        AND i.date_from <= current_date AND (i.date_until IS NULL OR i.date_until >= current_date)
+                        AND i.category <> 'illness')""")
+    if istek.similar_to is not None:
+        kosul.append("p.id <> %(hedef)s"); p["hedef"] = istek.similar_to
+
+    sorgu = f"""
+        SELECT p.id AS player_id, p.name, date_part('year', age(p.date_of_birth))::int AS age,
+               p.position, p.sub_position, p.foot, p.nationality, p.market_value_eur, p.contract_until,
+               cl.name AS club, c.key AS competition_key, c.name AS competition, c.country, c.data_level,
+               ls.mean_elo AS league_elo,
+               v.fair_value_eur, v.ratio, v.confidence,
+               r.p_injury_365, pt.percentile AS potential_pct, pt.value_2y_eur,
+               ro.role, s.stats, s.minutes AS fm_minutes
+        FROM core.players p
+        LEFT JOIN core.clubs cl ON cl.id = p.current_club_id
+        LEFT JOIN core.competitions c ON c.key = cl.competition_key
+        LEFT JOIN LATERAL (SELECT mean_elo FROM core.league_strength
+                           WHERE league_ref = c.key ORDER BY season DESC LIMIT 1) ls ON true
+        LEFT JOIN core.player_valuation v ON v.player_id = p.id
+        LEFT JOIN core.player_injury_risk r ON r.player_id = p.id
+        LEFT JOIN core.player_potential pt ON pt.player_id = p.id
+        LEFT JOIN core.player_roles ro ON ro.player_id = p.id
+        LEFT JOIN LATERAL (SELECT stats, minutes FROM core.player_season_stats
+                           WHERE player_id = p.id AND source = 'fotmob'
+                           ORDER BY season DESC, updated_at DESC LIMIT 1) s ON true
+        WHERE {" AND ".join(kosul)}
+    """
+    return sorgu, p
+
+
+def _sorgu_df(sorgu, params):
+    conn = get_connection()
+    try:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute(sorgu, params)
+            return pd.DataFrame(cur.fetchall())
+    finally:
+        conn.close()
+
+
+def _dakikalar():
+    """Son 365 gün dakika ve 90 dk gol+asist (özellik deposunun bugünkü görüntüsü)."""
+
+    from ingest.paths import PARQUET_DIR
+
+    yol = PARQUET_DIR / "features" / "player_features_current.parquet"
+    if not yol.exists():
+        return pd.DataFrame(columns=["player_id", "minutes_365", "ga_p90"])
+
+    df = pd.read_parquet(yol, columns=["core_player_id", "minutes_365", "ga_p90"])
+    return df.dropna(subset=["core_player_id"]).rename(columns={"core_player_id": "player_id"}).astype({"player_id": "int64"})
+
+
+@router.post("/recommend")
+def recommend(istek: OneriIstegi):
+    benzerlik = None
+
+    if istek.similar_to is not None:
+        komsu = _sorgu_df("SELECT similar_id, score FROM core.player_similar WHERE player_id = %(id)s;",
+                          {"id": istek.similar_to})
+        if komsu.empty:
+            raise HTTPException(status_code=404, detail="Bu oyuncu için benzerlik profili yok (yetersiz veri).")
+        benzerlik = dict(zip(komsu.similar_id, komsu.score))
+
+    sorgu, params = _havuz(istek)
+    havuz = _sorgu_df(sorgu, params)
+
+    if havuz.empty:
+        return {"ok": True, "total": 0, "players": []}
+
+    havuz = havuz.merge(_dakikalar(), on="player_id", how="left")
+    havuz["minutes_365"] = havuz.minutes_365.fillna(havuz.fm_minutes).fillna(0)
+    havuz = havuz[havuz.minutes_365 >= istek.min_minutes]
+
+    if benzerlik is not None:
+        havuz = havuz[havuz.player_id.isin(benzerlik)]
+
+    if havuz.empty:
+        return {"ok": True, "total": 0, "players": []}
+
+    for sutun in ["league_elo", "ratio", "p_injury_365", "potential_pct", "ga_p90"]:
+        havuz[sutun] = pd.to_numeric(havuz[sutun], errors="coerce").astype(float)
+
+    puanli = puanla(bilesenler(havuz), istek.weights.model_dump(), benzerlik).sort_values("score", ascending=False)
+    ust = puanli.head(istek.limit)
+
+    oyuncular = []
+    for r in ust.to_dict("records"):
+        oyuncular.append({
+            **{k: (None if pd.isna(r[k]) else r[k]) for k in [
+                "player_id", "name", "age", "position", "sub_position", "foot", "nationality", "club",
+                "competition_key", "competition", "country", "data_level", "market_value_eur",
+                "fair_value_eur", "ratio", "confidence", "p_injury_365", "potential_pct", "value_2y_eur"]},
+            "contract_until": r["contract_until"].isoformat() if r["contract_until"] is not None else None,
+            "minutes_365": int(r["minutes_365"]),
+            "role": r["role"],
+            "score": float(r["score"]),
+            "components": {k: (None if pd.isna(r.get(f"c_{k}")) else round(float(r[f"c_{k}"]), 3))
+                           for k in ["performance", "value", "potential", "risk", "similarity"] if f"c_{k}" in r},
+            "reasons": nedenler(r),
+        })
+
+    return {"ok": True, "total": int(len(puanli)), "players": oyuncular}

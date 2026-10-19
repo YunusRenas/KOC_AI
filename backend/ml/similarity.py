@@ -6,7 +6,7 @@ Profil (pozisyon grubu başına):
   - FotMob güncel sezon istatistiklerinin yüzdelik dilimleri (aynı pozisyondakilere göre, 90 dk başına)
   - Ana pozisyonun saha koordinatı (sol/sağ, ileri/geri) — rolü ayırt eder
 Yöntem: eksik dilimler 50 (nötr) ile doldurulur → standartlaştırma → PCA → kosinüs benzerliği.
-Sadece aynı pozisyon grubu içinde aranır. Her oyuncu için en benzer 20 → core.player_similar.
+Sadece aynı pozisyon grubu içinde aranır. Her oyuncu için en benzer 50 → core.player_similar.
 
 Doğrulama: en benzer 5 oyuncunun alt pozisyonu (Transfermarkt) oyuncuyla aynı olma oranı,
 aynı gruptan rastgele 5 oyuncuya karşı.
@@ -26,7 +26,7 @@ from ml.common import KART_DIR, meta_yaz, sql_df
 
 MIN_DAKIKA = 300
 MIN_ISTATISTIK = 8
-KOMSU = 20
+KOMSU = 50          # öneri motorunun "buna benzer" modu filtrelerden sonra yeterli aday bulsun
 PCA_VARYANS = 0.90
 
 PROFIL = {
@@ -169,7 +169,7 @@ def main():
 
 ## Ne yapar
 Oyuncunun oyun profiline (FotMob güncel sezon istatistiklerinin pozisyona göre yüzdelik dilimleri
-+ sahadaki ana konumu) en yakın 20 oyuncuyu bulur. Sadece aynı pozisyon grubunda arar.
++ sahadaki ana konumu) en yakın 50 oyuncuyu bulur. Sadece aynı pozisyon grubunda arar.
 
 ## Yöntem
 Eksik dilim = 50 (nötr) → standartlaştırma → konuma ×{KONUM_AGIRLIGI} ağırlık → PCA (%{int(PCA_VARYANS * 100)} varyans) → kosinüs.

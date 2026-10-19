@@ -4,7 +4,7 @@
 
 ## Ne yapar
 Oyuncunun oyun profiline (FotMob güncel sezon istatistiklerinin pozisyona göre yüzdelik dilimleri
-+ sahadaki ana konumu) en yakın 20 oyuncuyu bulur. Sadece aynı pozisyon grubunda arar.
++ sahadaki ana konumu) en yakın 50 oyuncuyu bulur. Sadece aynı pozisyon grubunda arar.
 
 ## Yöntem
 Eksik dilim = 50 (nötr) → standartlaştırma → konuma ×2.0 ağırlık → PCA (%90 varyans) → kosinüs.

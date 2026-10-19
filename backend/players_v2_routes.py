@@ -192,6 +192,16 @@ def get_player(player_id: int):
     )
     oyuncu["valuation"] = deger[0] if deger else None
 
+    potansiyel = _sorgula(
+        "SELECT value_now_eur, value_2y_eur, growth_factor, percentile, factors "
+        "FROM core.player_potential WHERE player_id = %s;",
+        (player_id,),
+    )
+    oyuncu["potential"] = potansiyel[0] if potansiyel else None
+
+    rol = _sorgula("SELECT position_group, probability, role FROM core.player_roles WHERE player_id = %s;", (player_id,))
+    oyuncu["role"] = rol[0] if rol else None
+
     return {"ok": True, "player": oyuncu}
 
 
@@ -262,5 +272,31 @@ def get_player_shots(player_id: int):
             "SELECT shot_id, season, minute, x, y, xg, xgot, result, shot_type, situation "
             "FROM core.player_shots WHERE player_id = %s ORDER BY minute;",
             (player_id,),
+        ),
+    }
+
+
+@router.get("/{player_id}/similar")
+def get_similar_players(player_id: int, limit: int = Query(default=10, ge=1, le=50)):
+    """Oyun profiline göre en benzer oyuncular (aynı pozisyon grubu)."""
+
+    _oyuncu_var_mi(player_id)
+
+    return {
+        "ok": True,
+        "players": _sorgula(
+            """
+            SELECT q.id, q.name, date_part('year', age(q.date_of_birth))::int AS age, q.position, q.sub_position,
+                   q.market_value_eur, cl.name AS club, c.name AS competition, c.data_level,
+                   s.score, s.rank, v.fair_value_eur, v.confidence
+            FROM core.player_similar s
+            JOIN core.players q ON q.id = s.similar_id
+            LEFT JOIN core.clubs cl ON cl.id = q.current_club_id
+            LEFT JOIN core.competitions c ON c.key = cl.competition_key
+            LEFT JOIN core.player_valuation v ON v.player_id = q.id
+            WHERE s.player_id = %s AND q.is_active
+            ORDER BY s.rank LIMIT %s;
+            """,
+            (player_id, limit),
         ),
     }

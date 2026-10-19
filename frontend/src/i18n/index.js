@@ -90,6 +90,19 @@ export function useDomain() {
     competitionName: (ref, yedek) => d.competition[ref] ?? yedek ?? ref?.replace(/^(tm|fotmob):/, "") ?? "—",
     statName: (anahtar) => d.stat[anahtar] ?? anahtar,
     footName: (ayak) => d.foot[ayak?.toLowerCase()] ?? "—",
+    // Sınıflandırılmış sakatlık → okunur ad; sınıflandırılamadıysa Transfermarkt metni
+    injuryName: (i) => {
+      if (i.category === "illness") return d.illness;
+      if (!i.body_part || (i.body_part === "general" && i.category === "unknown")) {
+        return i.injury_raw === "unknown injury" ? d.injuryUnknown : i.injury_raw;
+      }
+      const bolge = i.body_part === "general" ? null : d.bodyPart[i.body_part];
+      // "Aşil tendonu (tendon)" gibi tekrarlardan kaçın
+      const tekrar = i.body_part === "achilles" && i.category === "tendon";
+      const tur = i.category && i.category !== "unknown" && !tekrar ? d.injuryCategory[i.category] : null;
+      if (bolge && tur) return `${bolge} (${tur})`;
+      return bolge ?? (tur ? tur.charAt(0).toLocaleUpperCase() + tur.slice(1) : i.injury_raw);
+    },
   }), [d]);
 }
 

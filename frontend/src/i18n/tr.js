@@ -190,6 +190,18 @@ export default {
       C: "Temel veri: sadece gol, asist, dakika ve kart var",
     },
     dataLevelAria: "Veri seviyesi {{level}}: {{text}}",
+    bodyPart: {
+      achilles: "Aşil tendonu", hamstring: "Arka adale", groin: "Kasık", knee: "Diz", ankle: "Ayak bileği",
+      calf: "Baldır", thigh: "Uyluk", foot: "Ayak", hip: "Kalça", back: "Sırt", shoulder: "Omuz",
+      head: "Baş", arm: "Kol / el", abdomen: "Karın", chest: "Göğüs", leg: "Bacak", general: "Genel",
+    },
+    injuryCategory: {
+      muscle: "kas", ligament: "bağ / eklem", bone: "kemik", tendon: "tendon", impact: "darbe",
+      illness: "hastalık", surgery: "ameliyat", load: "yorgunluk / yük", unknown: "türü belirtilmemiş",
+    },
+    severity: { minimal: "Minimal (1–3 gün)", mild: "Hafif (4–7 gün)", moderate: "Orta (8–28 gün)", severe: "Ciddi (28+ gün)" },
+    injuryUnknown: "Belirtilmemiş sakatlık",
+    illness: "Hastalık",
     shotResult: { Goal: "Gol", Miss: "Dışarı", AttemptSaved: "Kurtarıldı", Post: "Direk", Blocked: "Engellendi" },
     competition: {
       "tm:CL": "Şampiyonlar Ligi", "tm:CLQ": "Şampiyonlar Ligi elemeleri", "tm:EL": "Avrupa Ligi",

@@ -128,9 +128,12 @@ function BuSezon({ p }) {
   );
 }
 
+const SIDDET_RENGI = { minimal: "bg-line-strong", mild: "bg-level-b", moderate: "bg-warn", severe: "bg-danger" };
+
 function Sakatliklar({ injuries, level }) {
   const { t } = useTranslation();
   const f = useFormat();
+  const d = useDomain();
 
   if (!injuries.length) {
     return (
@@ -156,7 +159,11 @@ function Sakatliklar({ injuries, level }) {
         {injuries.slice(0, 12).map((i, n) => (
           <li key={n} className="grid grid-cols-[5.5rem_minmax(0,1fr)_auto] gap-3 border-b border-line py-2 text-sm">
             <span className="text-muted">{f.tarih(i.date_from)}</span>
-            <span className="truncate">{i.injury_raw}</span>
+            <span className="flex min-w-0 items-center gap-2" title={i.injury_raw}>
+              <i className={`inline-block size-2 shrink-0 rounded-full ${SIDDET_RENGI[i.severity] ?? "bg-line"}`}
+                 aria-label={i.severity ? d.severity[i.severity] : undefined} role={i.severity ? "img" : undefined} />
+              <span className="truncate">{d.injuryName(i)}</span>
+            </span>
             <span className="num text-right">
               {i.days_out != null ? t("player.days", { count: i.days_out }) : "?"}
               {i.games_missed ? <span className="text-muted">, {t("player.games", { count: i.games_missed })}</span> : null}
@@ -167,6 +174,11 @@ function Sakatliklar({ injuries, level }) {
       {injuries.length > 12 && (
         <p className="mt-2 text-xs text-muted">{t("player.olderRecords", { count: injuries.length - 12 })}</p>
       )}
+      <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted" aria-hidden>
+        {Object.entries(SIDDET_RENGI).map(([k, renk]) => (
+          <li key={k} className="flex items-center gap-1.5"><i className={`inline-block size-2 rounded-full ${renk}`} />{d.severity[k]}</li>
+        ))}
+      </ul>
     </div>
   );
 }

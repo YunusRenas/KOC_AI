@@ -20,6 +20,7 @@ import pandas as pd
 from psycopg2.extras import execute_values
 
 from db import get_connection
+from features.injury_types import normalize_injury, severity
 from ingest.leagues import BY_KEY, LEAGUES, sync_competitions
 from ingest.matching import match_clubs, match_players, match_players_same_club
 from ingest.parquet_store import latest_snapshot
@@ -251,9 +252,10 @@ def load_injuries(cur, injuries):
             continue
 
         anahtar = (pid, r.injury_raw, _tarih(r.date_from))
+        bolge, tur = normalize_injury(r.injury_raw)
         satirlar[anahtar] = (
             pid, _deger(r.season), r.injury_raw, _tarih(r.date_from), _tarih(r.date_until),
-            _deger(r.days_out), _deger(r.games_missed),
+            _deger(r.days_out), _deger(r.games_missed), bolge, tur, severity(_deger(r.days_out)),
         )
 
     if satirlar:
@@ -261,7 +263,8 @@ def load_injuries(cur, injuries):
             cur,
             """
             INSERT INTO core.player_injuries
-                (player_id, season, injury_raw, date_from, date_until, days_out, games_missed)
+                (player_id, season, injury_raw, date_from, date_until, days_out, games_missed,
+                 body_part, category, severity)
             VALUES %s
             """,
             list(satirlar.values()),

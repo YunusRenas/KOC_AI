@@ -199,6 +199,18 @@ export default {
       C: "Basic data: only goals, assists, minutes and cards",
     },
     dataLevelAria: "Data level {{level}}: {{text}}",
+    bodyPart: {
+      achilles: "Achilles", hamstring: "Hamstring", groin: "Groin", knee: "Knee", ankle: "Ankle",
+      calf: "Calf", thigh: "Thigh", foot: "Foot", hip: "Hip", back: "Back", shoulder: "Shoulder",
+      head: "Head", arm: "Arm / hand", abdomen: "Abdomen", chest: "Chest", leg: "Leg", general: "General",
+    },
+    injuryCategory: {
+      muscle: "muscle", ligament: "ligament / joint", bone: "bone", tendon: "tendon", impact: "impact",
+      illness: "illness", surgery: "surgery", load: "fatigue / load", unknown: "type not specified",
+    },
+    severity: { minimal: "Minimal (1–3 days)", mild: "Mild (4–7 days)", moderate: "Moderate (8–28 days)", severe: "Severe (28+ days)" },
+    injuryUnknown: "Unspecified injury",
+    illness: "Illness",
     shotResult: { Goal: "Goal", Miss: "Off target", AttemptSaved: "Saved", Post: "Post", Blocked: "Blocked" },
     competition: {
       "tm:CL": "Champions League", "tm:CLQ": "Champions League qualifying", "tm:EL": "Europa League",

@@ -210,7 +210,7 @@ def get_player_history(player_id: int):
         ),
         "seasons": sezonlar,
         "injuries": _sorgula(
-            "SELECT season, injury_raw, body_part, category, date_from, date_until, days_out, games_missed "
+            "SELECT season, injury_raw, body_part, category, severity, date_from, date_until, days_out, games_missed "
             "FROM core.player_injuries WHERE player_id = %s ORDER BY date_from DESC NULLS LAST;",
             (player_id,),
         ),

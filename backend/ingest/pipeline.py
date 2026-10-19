@@ -22,7 +22,7 @@ import sys
 from datetime import datetime
 
 from db import get_connection
-from ingest import kaggle_tm, loader
+from ingest import kaggle_loader, kaggle_tm, loader
 from ingest.fotmob import collector as fotmob
 from ingest.http_client import PoliteHttpClient
 from ingest.leagues import BY_KEY, LEAGUES, sync_competitions
@@ -88,6 +88,9 @@ def haftalik(league_keys=None, kaynaklar=("tm", "fm")):
                 _guvenli(f"{key} tm kadro", transfermarkt.run_squads, [key], tm_istemci)
                 _guvenli(f"{key} yükleme", _yukle, key)
 
+        # Kadrodaki oyuncuların Kaggle geçmişi (değer, transfer, sezon özetleri) — ağ yok, hızlı
+        _guvenli("kaggle geçmişi", kaggle_loader.calistir)
+
         # Sonra sakatlık geçmişleri (en uzun adım)
         for key in ligler:
             if BY_KEY[key].tm_code:
@@ -118,22 +121,15 @@ def gunluk(league_keys=None):
 
 
 def _yukle(key):
-    """Bir ligi core tablolarına yükler.
-
-    İki süreç (TM ve FotMob) aynı ligi aynı anda yüklemesin diye lig başına
-    PostgreSQL advisory lock alınır.
-    """
+    """Bir ligi core tablolarına yükler (lig kilidi loader.load_league içinde alınır)."""
 
     conn = get_connection()
 
     try:
-        with conn.cursor() as cur:
-            cur.execute("SELECT pg_advisory_lock(hashtext(%s));", (f"loader:{key}",))
-
         sync_competitions(conn)
         loader.load_league(conn, key)
     finally:
-        conn.close()  # bağlantı kapanınca kilit de bırakılır
+        conn.close()
 
 
 def _log_ayarla(etiket):

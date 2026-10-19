@@ -18,6 +18,7 @@ def cagrilar(monkeypatch):
 
     monkeypatch.setattr(pipeline, "close_abandoned_runs", lambda kaynaklar: None)
     monkeypatch.setattr(pipeline.kaggle_tm, "calistir", lambda: kayit.append(("kaggle", None)))
+    monkeypatch.setattr(pipeline.kaggle_loader, "calistir", lambda: kayit.append(("kaggle_gecmis", None)))
     monkeypatch.setattr(pipeline.transfermarkt, "run_squads", kaydet("tm_kadro", patla_lig="BUL1"))
     monkeypatch.setattr(pipeline.transfermarkt, "run_injuries", kaydet("tm_sakatlik"))
     monkeypatch.setattr(pipeline.fotmob, "run_league", kaydet("fotmob"))

@@ -307,7 +307,140 @@ def load_season_stats(cur, stats):
     return len(satirlar)
 
 
-# ---------------- 5. Aktiflik ----------------
+# ---------------- 5. FotMob detayları: maçlar, şutlar, pozisyonlar ----------------
+
+def _fotmob_oyuncu_idleri(cur, fotmob_idleri):
+    cur.execute("SELECT fotmob_id, id FROM core.players WHERE fotmob_id = ANY(%s);",
+                ([int(x) for x in fotmob_idleri],))
+    return dict(cur.fetchall())
+
+
+def _lig_ref(fotmob_lig_id):
+    fotmob_lig_id = _deger(fotmob_lig_id)
+
+    if fotmob_lig_id is None:
+        return None
+
+    for lg in LEAGUES:
+        if lg.fotmob_id == int(fotmob_lig_id):
+            return lg.key
+
+    return f"fotmob:{int(fotmob_lig_id)}"
+
+
+def _fm_ref(takim_id):
+    takim_id = _deger(takim_id)
+    return f"fotmob:{int(takim_id)}" if takim_id is not None else None
+
+
+def load_fotmob_details(cur, matches, shots, positions, stats):
+    rapor = {}
+
+    if matches is not None and len(matches):
+        oyuncu = _fotmob_oyuncu_idleri(cur, matches.fotmob_id.unique())
+        satirlar = {}
+
+        for r in matches.itertuples():
+            pid, mac = oyuncu.get(int(r.fotmob_id)), _deger(r.match_id)
+
+            if pid is None or mac is None:
+                continue
+
+            satirlar[(pid, int(mac))] = (
+                pid, "fotmob", int(mac), _tarih(r.date), _lig_ref(r.league_fotmob_id),
+                _fm_ref(r.team_fotmob_id), _fm_ref(r.opponent_fotmob_id), _deger(r.is_home),
+                _deger(r.minutes), _deger(r.goals), _deger(r.assists),
+                _deger(r.yellow_cards), _deger(r.red_cards), _deger(r.rating), _deger(r.on_bench),
+            )
+
+        if satirlar:
+            execute_values(
+                cur,
+                """
+                INSERT INTO core.player_matches
+                    (player_id, source, match_id, date, league_ref, team_ref, opponent_ref, is_home,
+                     minutes, goals, assists, yellow_cards, red_cards, rating, on_bench)
+                VALUES %s
+                ON CONFLICT (player_id, source, match_id) DO UPDATE SET
+                    minutes = EXCLUDED.minutes, goals = EXCLUDED.goals, assists = EXCLUDED.assists,
+                    yellow_cards = EXCLUDED.yellow_cards, red_cards = EXCLUDED.red_cards,
+                    rating = EXCLUDED.rating, on_bench = EXCLUDED.on_bench
+                """,
+                list(satirlar.values()),
+            )
+
+        rapor["mac"] = len(satirlar)
+
+    if shots is not None and len(shots):
+        oyuncu = _fotmob_oyuncu_idleri(cur, shots.fotmob_id.unique())
+        sezon = {}
+
+        if stats is not None and len(stats):
+            sezon = {int(r.fotmob_id): _deger(r.season) for r in stats.itertuples()}
+
+        # Şut haritası güncel sezonun tamamıdır → oyuncu başına yenilenir
+        cur.execute("DELETE FROM core.player_shots WHERE source = 'fotmob' AND player_id = ANY(%s);",
+                    (list(oyuncu.values()),))
+        satirlar = {}
+
+        for r in shots.itertuples():
+            pid, sut = oyuncu.get(int(r.fotmob_id)), _deger(r.shot_id)
+
+            if pid is None or sut is None:
+                continue
+
+            satirlar[(pid, int(sut))] = (
+                pid, int(sut), sezon.get(int(r.fotmob_id)), _deger(r.minute), _deger(r.x), _deger(r.y),
+                _deger(r.xg), _deger(r.xgot), _deger(r.result), _deger(r.shot_type), _deger(r.situation),
+            )
+
+        if satirlar:
+            execute_values(
+                cur,
+                """
+                INSERT INTO core.player_shots
+                    (player_id, shot_id, season, minute, x, y, xg, xgot, result, shot_type, situation)
+                VALUES %s
+                """,
+                list(satirlar.values()),
+            )
+
+        rapor["sut"] = len(satirlar)
+
+    if positions is not None and len(positions):
+        oyuncu = _fotmob_oyuncu_idleri(cur, positions.fotmob_id.unique())
+        cur.execute("DELETE FROM core.player_positions WHERE source = 'fotmob' AND player_id = ANY(%s);",
+                    (list(oyuncu.values()),))
+        satirlar = {}
+
+        for r in positions.itertuples():
+            pid = oyuncu.get(int(r.fotmob_id))
+
+            if pid is None or not _deger(r.position):
+                continue
+
+            satirlar[(pid, r.position)] = (
+                pid, r.position, _deger(r.label), _deger(r.matches), _deger(r.is_main),
+                _deger(r.pitch_x), _deger(r.pitch_y),
+            )
+
+        if satirlar:
+            execute_values(
+                cur,
+                """
+                INSERT INTO core.player_positions
+                    (player_id, position, label, matches, is_main, pitch_x, pitch_y)
+                VALUES %s
+                """,
+                list(satirlar.values()),
+            )
+
+        rapor["pozisyon"] = len(satirlar)
+
+    return rapor
+
+
+# ---------------- 6. Aktiflik ----------------
 
 def refresh_active_flags(cur, bugun=None):
     sinir = (bugun or date.today()) - timedelta(days=AKTIFLIK_GUN)
@@ -324,10 +457,16 @@ def load_league(conn, key):
     fm, fm_gun = _oku("fotmob", "squads", key)
     injuries, _ = _oku("transfermarkt", "injuries", key)
     stats, _ = _oku("fotmob", "season_stats", key)
+    matches, _ = _oku("fotmob", "matches", key)
+    shots, _ = _oku("fotmob", "shots", key)
+    positions, _ = _oku("fotmob", "positions", key)
 
     rapor = {}
 
     with conn.cursor() as cur:
+        # Aynı lig iki süreçten (TM ve FotMob) aynı anda yüklenmesin; commit'te bırakılır
+        cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s));", (f"loader:{key}",))
+
         if tm is not None and len(tm):
             rapor["tm_oyuncu"] = load_tm_squad(cur, key, tm, tm_gun)
 
@@ -341,6 +480,7 @@ def load_league(conn, key):
         if stats is not None and len(stats):
             rapor["sezon_istatistik"] = load_season_stats(cur, stats)
 
+        rapor.update(load_fotmob_details(cur, matches, shots, positions, stats))
         refresh_active_flags(cur)
 
     conn.commit()

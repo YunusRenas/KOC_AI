@@ -12,7 +12,8 @@ FotMob sayfaları ───────┘                │
                                          ▼
                                loader.py (eşleştirme)
                                          ▼
-                     PostgreSQL core şeması (players, clubs, injuries, season_stats)
+   PostgreSQL core şeması (players, clubs, injuries, season_stats, matches, shots,
+                           positions, market_values, transfers)
                                          ▼
                     /api/v2/players/search   /api/v2/data/health
 ```
@@ -26,6 +27,7 @@ FotMob sayfaları ───────┘                │
 | `fotmob/` | Lig → takımlar → kadro → oyuncu sayfası (istatistik, maçlar, şutlar, pozisyon) |
 | `matching.py` | FotMob ↔ Transfermarkt oyuncu/kulüp eşleştirme |
 | `loader.py` | Parquet → `core` tabloları, `is_active` hesaplama |
+| `kaggle_loader.py` | Kadrodaki oyuncuların Kaggle geçmişi: değer, transfer, sezon özetleri |
 | `pipeline.py` | Tüm zinciri sırayla çalıştırır (haftalık / günlük) |
 | `scheduler.py` | Zamanlanmış çalıştırma (her gün 06:00, pazartesi 02:00) |
 | `dogrula.py` | Aşama 2 doğrulama raporu |
@@ -37,6 +39,7 @@ FotMob sayfaları ───────┘                │
 .\veri_topla.ps1 BUL1 SRB1                          # sadece seçilen ligler
 python -m ingest.pipeline haftalik --kaynak fm MKD1 # tek kaynak, tek lig
 python -m ingest.loader BUL1                        # sadece yükleme (indirme yok)
+python -m ingest.kaggle_loader                      # Kaggle geçmişini yükle (indirme yok)
 python -m ingest.dogrula                            # doğrulama raporu
 python migrate.py                                   # veritabanı şemasını güncelle
 ```
@@ -66,3 +69,11 @@ aktif oyuncular orada emekli gibi görünür (doğrulama raporunda örnekleri va
 FotMob her ligde aynı derinlikte veri vermez (A: xG dahil tam, B: xG yok, C: sadece
 gol/asist/kart). Lig seviyesi `core.competitions.data_level` alanındadır; modeller ve
 arayüz buna göre davranır. Kosova'yı FotMob kapsamaz (sadece Transfermarkt).
+
+## Ne nerede tutulur?
+
+- **PostgreSQL (`core`)**: uygulamanın oyuncu başına gösterdiği her şey — profil, sakatlıklar,
+  sezon özetleri (FotMob güncel sezon + Kaggle geçmiş sezonlar, `source` alanıyla ayrılır),
+  son maçlar, şut haritası, pozisyon dağılımı, değer ve transfer geçmişi.
+- **Parquet (`data_lake/parquet`)**: toplu geçmiş (1.9M maç kaydı, ilk 11'ler, maç olayları)
+  ve her kaynağın günlük ham anlık görüntüleri. Modeller (Aşama 4+) bunları DuckDB ile okur.

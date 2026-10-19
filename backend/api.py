@@ -39,6 +39,7 @@ from unified_player_compare_routes import router as unified_player_compare_route
 from unified_data_quality_routes import router as unified_data_quality_router
 from unified_data_expansion_routes import router as unified_data_expansion_router
 from unified_player_report_routes import router as unified_player_report_router
+from data_health_routes import router as data_health_router
 
 # ============================================================
 # KOÇ AI - FASTAPI ANA API DOSYASI
@@ -61,6 +62,7 @@ app.include_router(unified_player_compare_router)
 app.include_router(unified_data_quality_router)
 app.include_router(unified_data_expansion_router)
 app.include_router(unified_player_report_router)
+app.include_router(data_health_router)
 
 app.add_middleware(
     CORSMiddleware,

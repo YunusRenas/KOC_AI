@@ -44,3 +44,5 @@ backend/data_sources/github/*.csv
 backend/data_sources/manual/*.csv
 backend/data_sources/processed/*.csv
 backend/data_sources/**/*.zip
+# Veri golu (ham sayfalar, indirilen veri, parquet, duckdb)
+backend/data_lake/

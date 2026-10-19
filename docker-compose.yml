@@ -1,0 +1,36 @@
+# KOÇ AI - yerel geliştirme ortamı
+# Çalıştırma: docker compose --env-file backend/.env up -d
+# Değerler backend/.env dosyasından okunur (DB_NAME, DB_USER, DB_PASSWORD).
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-koc_ai_db}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD backend/.env icinde tanimli olmali}
+    ports:
+      - "5435:5432"
+    volumes:
+      - koc_ai_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-koc_ai_db}"]
+      interval: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    env_file: ./backend/.env
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  koc_ai_pgdata:

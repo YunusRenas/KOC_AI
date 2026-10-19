@@ -1,3 +1,4 @@
+from psycopg2 import sql as pgsql
 import time
 
 from db import get_connection
@@ -44,7 +45,7 @@ def show_core_counts():
         print_title("Unified tablo sayıları")
 
         for table_name in tables:
-            cursor.execute(f"SELECT COUNT(*) FROM {table_name};")
+            cursor.execute(pgsql.SQL("SELECT COUNT(*) FROM {};").format(pgsql.Identifier(table_name)))
             count = cursor.fetchone()[0]
             print(f"{table_name}: {count}")
 

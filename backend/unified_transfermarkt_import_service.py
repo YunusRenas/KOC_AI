@@ -1,3 +1,4 @@
+from psycopg2 import sql as pgsql
 import csv
 import json
 import os
@@ -123,10 +124,9 @@ class UnifiedTransfermarktImportService:
 
         for table_name, column_name in optional_columns:
             cursor.execute(
-                f"""
-                ALTER TABLE {table_name}
-                ADD COLUMN IF NOT EXISTS {column_name} TIMESTAMP DEFAULT CURRENT_TIMESTAMP;
-                """
+                pgsql.SQL(
+                    "ALTER TABLE {} ADD COLUMN IF NOT EXISTS {} TIMESTAMP DEFAULT CURRENT_TIMESTAMP;"
+                ).format(pgsql.Identifier(table_name), pgsql.Identifier(column_name))
             )
 
     def _get_or_create_source(self, cursor):

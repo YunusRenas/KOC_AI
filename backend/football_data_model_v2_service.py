@@ -1,3 +1,4 @@
+from psycopg2 import sql as pgsql
 from db import get_connection
 
 
@@ -67,7 +68,7 @@ def tablo_var_mi(cursor, tablo_adi):
 
 def tablo_satir_sayisi_getir(cursor, tablo_adi):
     try:
-        cursor.execute(f"SELECT COUNT(*) FROM {tablo_adi};")
+        cursor.execute(pgsql.SQL("SELECT COUNT(*) FROM {};").format(pgsql.Identifier(tablo_adi)))
         row = cursor.fetchone()
 
         if row is None:

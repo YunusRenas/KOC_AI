@@ -1,3 +1,4 @@
+from psycopg2 import sql as pgsql
 from db import get_connection
 from position_classification_service import oyuncu_pozisyon_siniflandir
 
@@ -124,11 +125,9 @@ def tablo_kayit_sayisi_getir(cursor, tablo_adi, player_id):
         return 0
 
     cursor.execute(
-        f"""
-        SELECT COUNT(*)
-        FROM {tablo_adi}
-        WHERE player_id = %s;
-        """,
+        pgsql.SQL("SELECT COUNT(*) FROM {} WHERE player_id = %s;").format(
+            pgsql.Identifier(tablo_adi)
+        ),
         (player_id,)
     )
 

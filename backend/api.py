@@ -1,3 +1,4 @@
+from psycopg2 import sql as pgsql
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Optional, Any
@@ -7,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from db import get_connection
+from app_config import AppConfig
 
 from scout_decision_engine import scout_karar_analizi_getir
 from final_player_report_engine import final_futbolcu_profili_getir
@@ -62,7 +64,7 @@ app.include_router(unified_player_report_router)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=AppConfig.CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -165,7 +167,7 @@ def tablo_kayit_sayisi(cursor, tablo_adi):
     if not tablo_var_mi(cursor, tablo_adi):
         return 0
 
-    cursor.execute(f"SELECT COUNT(*) FROM {tablo_adi};")
+    cursor.execute(pgsql.SQL("SELECT COUNT(*) FROM {};").format(pgsql.Identifier(tablo_adi)))
     row = cursor.fetchone()
 
     if row is None:

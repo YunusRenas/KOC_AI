@@ -1,3 +1,4 @@
+from psycopg2 import sql as pgsql
 import os
 import csv
 from db import get_connection
@@ -140,10 +141,7 @@ def tablo_satir_sayisi(cursor, tablo_adi):
         return None
 
     cursor.execute(
-        f"""
-        SELECT COUNT(*)
-        FROM {tablo_adi};
-        """
+        pgsql.SQL("SELECT COUNT(*) FROM {};").format(pgsql.Identifier(tablo_adi))
     )
 
     sonuc = cursor.fetchone()

@@ -1,11 +1,13 @@
 import psycopg2
 
+from app_config import AppConfig
+
 
 def get_connection():
     return psycopg2.connect(
-        host="127.0.0.1",
-        port=5434,
-        dbname="koc_ai_db",
-        user="postgres",
-        password="***REMOVED***"
+        host=AppConfig.DB_HOST,
+        port=AppConfig.DB_PORT,
+        dbname=AppConfig.DB_NAME,
+        user=AppConfig.DB_USER,
+        password=AppConfig.DB_PASSWORD
     )

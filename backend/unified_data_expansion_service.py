@@ -1,3 +1,4 @@
+from psycopg2 import sql as pgsql
 import time
 from datetime import date, datetime
 from decimal import Decimal
@@ -47,7 +48,7 @@ class UnifiedDataExpansionService:
         return results
 
     def _get_table_count(self, cursor, table_name):
-        cursor.execute(f"SELECT COUNT(*) AS count FROM {table_name};")
+        cursor.execute(pgsql.SQL("SELECT COUNT(*) AS count FROM {};").format(pgsql.Identifier(table_name)))
         return cursor.fetchone()[0]
 
     def _get_table_columns(self, cursor, table_name):

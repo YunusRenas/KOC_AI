@@ -1,3 +1,4 @@
+from psycopg2 import sql as pgsql
 import importlib
 from datetime import datetime
 
@@ -77,7 +78,7 @@ def tablo_kayit_sayisi(cursor, tablo_adi):
     if not tablo_var_mi(cursor, tablo_adi):
         return None
 
-    cursor.execute(f"SELECT COUNT(*) FROM {tablo_adi};")
+    cursor.execute(pgsql.SQL("SELECT COUNT(*) FROM {};").format(pgsql.Identifier(tablo_adi)))
     row = cursor.fetchone()
 
     if row is None:

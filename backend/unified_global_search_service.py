@@ -1,3 +1,4 @@
+from psycopg2 import sql as pgsql
 from db import get_connection
 
 
@@ -68,7 +69,7 @@ class UnifiedGlobalSearchService:
             summary = {}
 
             for table_name in tables:
-                cursor.execute(f"SELECT COUNT(*) FROM {table_name};")
+                cursor.execute(pgsql.SQL("SELECT COUNT(*) FROM {};").format(pgsql.Identifier(table_name)))
                 summary[table_name] = cursor.fetchone()[0]
 
             source_coverage = self._fetch_all(

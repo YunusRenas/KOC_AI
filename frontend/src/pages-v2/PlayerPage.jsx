@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, HeartPulse } from "lucide-react";
+import clsx from "clsx";
+import { ArrowLeft, HeartPulse, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router";
 
@@ -8,7 +9,7 @@ import { PercentileBar, RatingStrip, ValueChart } from "../components/charts";
 import { PositionPitch, ShotMap } from "../components/pitch";
 import { DataLevel, Empty, ErrorBox, Loading, Panel } from "../components/ui";
 import { useDomain, useFormat } from "../i18n";
-import { FIZIKSEL, POZISYON_ISTATISTIKLERI, yuzde } from "../lib/stats";
+import { BUTCELER, FIZIKSEL, POZISYON_ISTATISTIKLERI, yuzde } from "../lib/stats";
 
 function Bilgi({ etiket, children }) {
   return (
@@ -23,6 +24,10 @@ function Baslik({ p }) {
   const { t } = useTranslation();
   const f = useFormat();
   const d = useDomain();
+  const rolAdi = p.role && d.roleName(p.role.position_group, p.role.role);
+  const rol = rolAdi && (p.role.probability < 0.5
+    ? `${rolAdi}. ${t("player.roleMixed", { pct: Math.round(p.role.probability * 100) })}`
+    : rolAdi);
 
   return (
     <header className="grid gap-6 md:grid-cols-[minmax(0,1fr)_9.5rem]">
@@ -33,6 +38,8 @@ function Baslik({ p }) {
           <span className="text-text">{p.club ?? t("player.clubless")}</span>
           {p.competition && <span>{p.competition}, {f.ulke(p.country)}</span>}
         </p>
+
+        {rol && <p className="mt-1.5 text-sm text-muted">{rol}</p>}
 
         {p.current_injury && (
           <p className="mt-4 flex items-center gap-2 rounded-sm bg-warn-soft px-3 py-2 text-sm text-warn">
@@ -124,6 +131,146 @@ function BuSezon({ p }) {
           ))}
         </dl>
       )}
+    </div>
+  );
+}
+
+// Etki log10 ölçeğinde: 0,3 → değeri ×2 (+%100)
+function etkiYuzdesi(effectLog10) {
+  return Math.round((10 ** effectLog10 - 1) * 100);
+}
+
+const ONDALIKLI = new Set(["goals_p90", "assists_p90", "ga_p90", "ga_p90_prev", "cards_p90"]);
+
+function useEtkenEtiketi() {
+  const f = useFormat();
+  const d = useDomain();
+
+  return (x) => {
+    const sablon = d.valueFactor[x.feature] ?? x.feature;
+    const deger = ONDALIKLI.has(x.feature) ? f.ondalik(x.value, 2) : f.sayi(x.value);
+    return sablon.replace("{{value}}", deger);
+  };
+}
+
+function Etkenler({ factors }) {
+  const { t } = useTranslation();
+  const etiket = useEtkenEtiketi();
+
+  return (
+    <ul className="space-y-1 text-sm">
+      {factors.map((x) => {
+        const pct = etkiYuzdesi(x.effect_log10);
+        return (
+          <li key={x.feature} className="flex justify-between gap-3">
+            <span className="min-w-0 truncate">{etiket(x)}</span>
+            <span className={clsx("num shrink-0", pct >= 0 ? "text-accent" : "text-warn")}>
+              {t("player.effect", { sign: pct >= 0 ? "+" : "−", pct: Math.abs(pct) })}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function DegerKarti({ p }) {
+  const { t } = useTranslation();
+  const f = useFormat();
+  const v = p.valuation;
+  const pt = p.potential;
+
+  if (!v) return <Empty>{t("player.noValuation")}</Empty>;
+
+  const guvenli = v.confidence !== "low" && v.ratio != null;
+  const karar = v.ratio >= 1.5 ? "under" : v.ratio <= 0.67 ? "over" : "fair";
+
+  return (
+    <div>
+      <dl className="grid grid-cols-2 gap-4">
+        <Bilgi etiket={t("player.marketValueShort")}>{f.euro(v.market_value_eur)}</Bilgi>
+        <Bilgi etiket={t("player.fairValue")}>
+          <span className={clsx("text-2xl", guvenli ? "text-accent" : "text-muted")}>{f.euro(v.fair_value_eur)}</span>
+        </Bilgi>
+      </dl>
+
+      <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+        {guvenli && (
+          <span className={clsx("rounded-sm px-2 py-0.5", karar === "over" ? "bg-warn-soft text-warn" : "bg-accent-soft text-text")}>
+            {t(`player.valueVerdict.${karar}`)}
+          </span>
+        )}
+        <span className="text-muted">{t(`player.confidence.${v.confidence}`)}</span>
+      </p>
+
+      {v.factors?.length > 0 && (
+        <div className="mt-4">
+          <p className="mb-1 text-xs text-muted">{t("player.valueDrivers")}</p>
+          <Etkenler factors={v.factors} />
+        </div>
+      )}
+
+      {pt && (
+        <div className="mt-5 border-t border-line pt-4">
+          <h3 className="mb-2 font-display text-base font-semibold tracking-wide">{t("player.potentialTitle")}</h3>
+          <dl className="grid grid-cols-2 gap-4">
+            <Bilgi etiket={t("player.in2years")}>{f.euro(pt.value_2y_eur)}</Bilgi>
+            <Bilgi etiket={t("player.growth2y")}>
+              {t("player.effect", { sign: pt.growth_factor >= 1 ? "+" : "−", pct: Math.abs(Math.round((pt.growth_factor - 1) * 100)) })}
+            </Bilgi>
+          </dl>
+          <p className="mt-2 text-sm">{t("player.potentialPct", { pct: Math.round(pt.percentile) })}</p>
+          <p className="mt-2 text-xs text-muted">{t("player.potentialNote")}</p>
+        </div>
+      )}
+
+      <p className="mt-4 text-xs text-muted">{t("player.valueNote")}</p>
+    </div>
+  );
+}
+
+// "Daha ucuz bul": oyuncunun değerinin altındaki en yüksek bütçe basamağı
+function ucuzBagla(p) {
+  const butce = [...BUTCELER].reverse().find((b) => b < (p.market_value_eur ?? 0));
+  const q = new URLSearchParams({ similar_to: p.id, position: p.position ?? "" });
+  if (butce) q.set("max_value", butce);
+  if (!p.position) q.delete("position");
+  return `/kesif?${q}`;
+}
+
+function Benzerler({ p }) {
+  const { t } = useTranslation();
+  const f = useFormat();
+  const d = useDomain();
+  const benzer = useQuery({
+    queryKey: ["player", String(p.id), "similar"],
+    queryFn: ({ signal }) => api.playerSimilar(p.id, { signal }),
+  });
+
+  if (benzer.isPending) return <Loading rows={3} />;
+  if (benzer.isError) return <ErrorBox error={benzer.error} onRetry={() => benzer.refetch()} />;
+  if (!benzer.data.players.length) return <Empty>{t("player.noSimilar")}</Empty>;
+
+  return (
+    <div>
+      <ol>
+        {benzer.data.players.map((o) => (
+          <li key={o.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 border-b border-line py-2 text-sm">
+            <div className="min-w-0">
+              <Link to={`/oyuncular/${o.id}`} className="font-medium hover:text-accent">{o.name}</Link>
+              <p className="truncate text-xs text-muted">{o.age}, {d.positionName(o)}, {o.club ?? "—"}</p>
+            </div>
+            <div className="text-right">
+              <div className="num">{f.euro(o.market_value_eur)}</div>
+              <div className="text-xs text-muted">{t("player.similarScore", { pct: Math.round(o.score * 100) })}</div>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <Link to={ucuzBagla(p)}
+            className="mt-3 inline-flex items-center gap-1.5 rounded-sm border border-line px-3 py-1.5 text-sm hover:border-accent hover:text-accent">
+        <Search className="size-4" aria-hidden /> {t("player.findCheaper")}
+      </Link>
     </div>
   );
 }
@@ -371,6 +518,14 @@ export default function PlayerPage() {
         </div>
 
         <div className="space-y-10">
+          <Panel title={t("player.valueTitle")}>
+            <DegerKarti p={p} />
+          </Panel>
+
+          <Panel title={t("player.similarTitle")}>
+            <Benzerler p={p} />
+          </Panel>
+
           <Panel title={t("player.shotMap")}
                  action={sutListesi.length > 0 && (
                    <span className="num text-sm text-muted">

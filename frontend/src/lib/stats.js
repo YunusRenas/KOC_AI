@@ -14,6 +14,9 @@ export const POZISYON_ISTATISTIKLERI = {
                "keeper_high_claim", "long_balls_accurate", "successful_passes_accuracy"],
 };
 
+// Keşif ve profil (“daha ucuz bul”) aynı bütçe basamaklarını kullanır
+export const BUTCELER = [500_000, 1_000_000, 2_000_000, 5_000_000, 10_000_000, 25_000_000, 50_000_000];
+
 export const FIZIKSEL = ["physical_metrics_distance_covered", "physical_metrics_number_of_sprints",
                          "physical_metrics_topspeed"];
 

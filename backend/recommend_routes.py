@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 from psycopg2.extras import RealDictCursor
 
 from db import get_connection
+from players_v2_routes import POTANSIYEL_GUNCEL
 from recommend import bilesenler, nedenler, puanla
 
 
@@ -68,8 +69,10 @@ def _havuz(istek):
                p.position, p.sub_position, p.foot, p.nationality, p.market_value_eur, p.contract_until,
                cl.name AS club, c.key AS competition_key, c.name AS competition, c.country, c.data_level,
                ls.mean_elo AS league_elo,
-               v.fair_value_eur, v.ratio, v.confidence,
-               r.p_injury_365, pt.percentile AS potential_pct, pt.value_2y_eur,
+               v.fair_value_eur, v.fair_value_eur::float8 / NULLIF(p.market_value_eur, 0) AS ratio, v.confidence,
+               r.p_injury_365,
+               CASE WHEN {POTANSIYEL_GUNCEL} THEN pt.percentile END AS potential_pct,
+               CASE WHEN {POTANSIYEL_GUNCEL} THEN round(p.market_value_eur * pt.growth_factor) END AS value_2y_eur,
                ro.role, s.stats, s.minutes AS fm_minutes
         FROM core.players p
         LEFT JOIN core.clubs cl ON cl.id = p.current_club_id
@@ -138,7 +141,7 @@ def recommend(istek: OneriIstegi):
     if havuz.empty:
         return {"ok": True, "total": 0, "players": []}
 
-    for sutun in ["league_elo", "ratio", "p_injury_365", "potential_pct", "ga_p90"]:
+    for sutun in ["league_elo", "ratio", "p_injury_365", "potential_pct", "value_2y_eur", "ga_p90"]:
         havuz[sutun] = pd.to_numeric(havuz[sutun], errors="coerce").astype(float)
 
     puanli = puanla(bilesenler(havuz), istek.weights.model_dump(), benzerlik).sort_values("score", ascending=False)

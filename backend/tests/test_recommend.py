@@ -58,6 +58,16 @@ def test_nedenler():
     assert "high_potential" in anahtar and "limited_data" in anahtar
 
 
+def test_asiri_oran_kesin_sayiyla_gosterilmez():
+    def neden(ratio):
+        r = puanla(bilesenler(pd.DataFrame([aday(ratio=ratio)]))).iloc[0].to_dict()
+        return next(n for n in nedenler(r) if "valued" in n["key"])
+
+    assert neden(6.6) == {"key": "undervalued_strong", "ratio": 3.0}
+    assert neden(0.2) == {"key": "overvalued_strong", "ratio": 3.0}
+    assert neden(2.0)["key"] == "undervalued"
+
+
 @pytest.mark.db
 def test_oneri_ucu(client):
     cevap = client.post("/api/v2/recommend", json={"position": "Attack", "age_max": 30, "limit": 5})

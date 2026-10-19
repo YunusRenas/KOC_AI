@@ -78,6 +78,11 @@ export function useFormat() {
   return useMemo(() => bicimleyici(aktif.language), [aktif.language]);
 }
 
+// "Beklenen asist (xA)" → "beklenen asist (xA)": kısaltmalar bozulmasın diye sadece ilk harf
+function ilkHarfKucuk(metin) {
+  return metin.charAt(0).toLocaleLowerCase() + metin.slice(1);
+}
+
 // Futbol terimleri (pozisyon, istatistik, turnuva...): anahtarlarında '.' ve ':' geçtiği
 // için i18next yerine doğrudan sözlük nesnesinden okunur.
 export function useDomain() {
@@ -90,6 +95,14 @@ export function useDomain() {
     competitionName: (ref, yedek) => d.competition[ref] ?? yedek ?? ref?.replace(/^(tm|fotmob):/, "") ?? "—",
     statName: (anahtar) => d.stat[anahtar] ?? anahtar,
     footName: (ayak) => d.foot[ayak?.toLowerCase()] ?? "—",
+    // Rol adı otomatik rol tanımından: taban ad + öne çıkan iki istatistik
+    roleName: (grup, rol) => {
+      if (!rol) return null;
+      if (grup === "Goalkeeper" || rol.goalkeeper) return d.roleBase.Goalkeeper;
+      const taban = d.roleBase[`${grup}|${rol.side}`] ?? grup;
+      const ozellik = (rol.traits ?? []).map((k) => ilkHarfKucuk(d.stat[k] ?? k)).join(", ");
+      return ozellik ? `${taban} (${ozellik})` : taban;
+    },
     // Sınıflandırılmış sakatlık → okunur ad; sınıflandırılamadıysa Transfermarkt metni
     injuryName: (i) => {
       if (i.category === "illness") return d.illness;

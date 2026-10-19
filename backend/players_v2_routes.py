@@ -8,6 +8,11 @@ from competition_names import competition_name
 from db import get_connection
 
 
+# Potansiyel modeli bugünkü değeri girdi olarak kullanır; değer o günden beri 1,5 kattan fazla
+# değiştiyse tahmin geçersizdir (yeniden eğitime kadar gösterilmez)
+POTANSIYEL_GUNCEL = "p.market_value_eur BETWEEN pt.value_now_eur / 1.5 AND pt.value_now_eur * 1.5"
+
+
 router = APIRouter(
     prefix="/api/v2/players",
     tags=["Oyuncular (v2)"]
@@ -186,15 +191,19 @@ def get_player(player_id: int):
     oyuncu["injury_risk"] = risk[0] if risk else None
 
     deger = _sorgula(
-        "SELECT fair_value_eur, market_value_eur, ratio, confidence, factors, computed_at "
-        "FROM core.player_valuation WHERE player_id = %s;",
+        # Oran güncel piyasa değerine göre: adil değer modeli piyasa değerini girdi olarak kullanmaz
+        "SELECT v.fair_value_eur, p.market_value_eur, "
+        "       v.fair_value_eur::float8 / NULLIF(p.market_value_eur, 0) AS ratio, v.confidence, v.factors, v.computed_at "
+        "FROM core.player_valuation v JOIN core.players p ON p.id = v.player_id WHERE v.player_id = %s;",
         (player_id,),
     )
     oyuncu["valuation"] = deger[0] if deger else None
 
     potansiyel = _sorgula(
-        "SELECT value_now_eur, value_2y_eur, growth_factor, percentile, factors "
-        "FROM core.player_potential WHERE player_id = %s;",
+        f"SELECT p.market_value_eur AS value_now_eur, round(p.market_value_eur * pt.growth_factor) AS value_2y_eur, "
+        f"       pt.growth_factor, pt.percentile, pt.factors "
+        f"FROM core.player_potential pt JOIN core.players p ON p.id = pt.player_id "
+        f"WHERE pt.player_id = %s AND {POTANSIYEL_GUNCEL};",
         (player_id,),
     )
     oyuncu["potential"] = potansiyel[0] if potansiyel else None

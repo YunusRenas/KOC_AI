@@ -36,6 +36,9 @@ VARSAYILAN_AGIRLIK = {"performance": 0.45, "value": 0.25, "potential": 0.15, "ri
 BENZERLIK_AGIRLIGI = 0.35
 URETIM_CARPANI_100_ELO = 0.777
 POTANSIYEL_YAS = 23
+# Adil değer modelinin tipik hatası ×1,9 (docs/models/market_value.md): 3 katın ötesindeki oranı
+# kesin sayıyla göstermek yanıltıcı bir hassasiyet olur; "3 katından fazla" denir
+BELIRGIN_ORAN = 3.0
 
 
 def lig_carpani(lig_elo, referans_elo):
@@ -105,8 +108,12 @@ def nedenler(r):
         liste.append({"key": "strong_performance", "pct": int(round(r["c_performance"] * 100))})
 
     if r["confidence"] in ("high", "medium") and pd.notna(r["ratio"]):
-        if r["ratio"] >= 1.5:
+        if r["ratio"] >= BELIRGIN_ORAN:
+            liste.append({"key": "undervalued_strong", "ratio": BELIRGIN_ORAN})
+        elif r["ratio"] >= 1.5:
             liste.append({"key": "undervalued", "ratio": round(float(r["ratio"]), 1)})
+        elif r["ratio"] <= 1 / BELIRGIN_ORAN:
+            liste.append({"key": "overvalued_strong", "ratio": BELIRGIN_ORAN})
         elif r["ratio"] <= 0.67:
             liste.append({"key": "overvalued", "ratio": round(float(r["ratio"]), 1)})
     elif pd.notna(r["market_value_eur"]):

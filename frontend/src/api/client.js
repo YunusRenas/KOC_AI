@@ -48,6 +48,39 @@ export async function apiGet(yol, params, { signal } = {}) {
   return cevap.json();
 }
 
+async function hataKontrol(cevap) {
+  if (cevap.ok) return cevap.json();
+
+  let detay = `HTTP ${cevap.status}`;
+
+  try {
+    const govde = await cevap.json();
+    if (typeof govde.detail === "string") detay = govde.detail;
+  } catch {
+    /* gövde JSON değil */
+  }
+
+  throw new ApiError(detay, cevap.status);
+}
+
+export async function apiPost(yol, govde, { signal } = {}) {
+  let cevap;
+
+  try {
+    cevap = await fetch(adres(yol), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(govde),
+      signal,
+    });
+  } catch (hata) {
+    if (hata.name === "AbortError") throw hata;
+    throw new ApiError("network", 0);
+  }
+
+  return hataKontrol(cevap);
+}
+
 export const api = {
   searchPlayers: (filtre, opts) => apiGet("/api/v2/players/search", filtre, opts),
   player: (id, opts) => apiGet(`/api/v2/players/${id}`, null, opts),
@@ -56,4 +89,6 @@ export const api = {
   playerShots: (id, opts) => apiGet(`/api/v2/players/${id}/shots`, null, opts),
   competitions: (opts) => apiGet("/api/v2/competitions", null, opts),
   dataHealth: (opts) => apiGet("/api/v2/data/health", null, opts),
+  playerSimilar: (id, opts) => apiGet(`/api/v2/players/${id}/similar`, { limit: 8 }, opts),
+  recommend: (istek, opts) => apiPost("/api/v2/recommend", istek, opts),
 };

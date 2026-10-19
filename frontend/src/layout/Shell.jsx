@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { Activity, History, Moon, Search, Sun } from "lucide-react";
+import { Activity, Compass, History, Moon, Search, Sun } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink, Outlet } from "react-router";
@@ -8,6 +8,7 @@ import { dilDegistir } from "../i18n";
 
 const MENU = [
   { to: "/oyuncular", label: "nav.search", icon: Search },
+  { to: "/kesif", label: "nav.discover", icon: Compass },
   { to: "/veri", label: "nav.dataHealth", icon: Activity },
 ];
 
@@ -123,7 +124,7 @@ export default function Shell() {
       {/* Tablet / telefon: alt sekme çubuğu */}
       <nav
         aria-label={t("nav.mainMenu")}
-        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-3 border-t border-line bg-panel pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-line bg-panel pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
         {MENU.map(({ to, label, icon: Icon }) => (
           <NavLink

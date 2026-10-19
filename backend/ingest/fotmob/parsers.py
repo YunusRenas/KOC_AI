@@ -198,6 +198,7 @@ def parse_player(html):
             "match_id": mac.get("id"),
             "date": _utc_tarih(mac.get("matchDate")),
             "league_fotmob_id": mac.get("leagueId"),
+            "league_name": mac.get("leagueName"),
             "team_fotmob_id": mac.get("teamId"),
             "opponent_fotmob_id": mac.get("opponentTeamId"),
             "is_home": mac.get("isHomeTeam"),

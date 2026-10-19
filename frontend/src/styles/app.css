@@ -1,0 +1,119 @@
+@import "tailwindcss";
+
+@import "@fontsource/barlow/400.css";
+@import "@fontsource/barlow/500.css";
+@import "@fontsource/barlow/600.css";
+@import "@fontsource/barlow-condensed/500.css";
+@import "@fontsource/barlow-condensed/600.css";
+@import "@fontsource/barlow-condensed/700.css";
+
+/* ------------------------------------------------------------
+   KOÇ AI tasarım token'ları
+   Koyu tema varsayılan ("gece sahası"); açık tema data-theme="light".
+   ------------------------------------------------------------ */
+
+:root,
+[data-theme="dark"] {
+  --bg: #0e1726;          /* gece sahası */
+  --panel: #15223a;       /* tribün */
+  --panel-2: #1c2c49;
+  --line: #2a3d5e;        /* kireç çizgi */
+  --line-strong: #3a5079;
+  --text: #e6edf7;        /* forma beyazı */
+  --muted: #8fa3bf;
+  --accent: #2ec4b6;      /* turkuaz — tek vurgu */
+  --accent-ink: #052a26;
+  --accent-soft: rgb(46 196 182 / 0.14);
+  --warn: #f2a541;        /* kehribar — risk, sınırlı veri */
+  --warn-soft: rgb(242 165 65 / 0.14);
+  --danger: #ef5b60;
+  --level-b: #7d9cc9;
+  --chalk: rgb(230 237 247 / 0.16);  /* saha çizgileri */
+  --turf: #12203a;
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --bg: #f4f6f9;
+  --panel: #ffffff;
+  --panel-2: #edf1f6;
+  --line: #d3dce8;
+  --line-strong: #b4c2d6;
+  --text: #0e1726;
+  --muted: #4f607a;
+  --accent: #0b7a70;
+  --accent-ink: #ffffff;
+  --accent-soft: rgb(11 122 112 / 0.1);
+  --warn: #a35f00;
+  --warn-soft: rgb(163 95 0 / 0.1);
+  --danger: #c62a2f;
+  --level-b: #3f6aa8;
+  --chalk: rgb(14 23 38 / 0.18);
+  --turf: #e7eef0;
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-panel-2: var(--panel-2);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-danger: var(--danger);
+  --color-level-b: var(--level-b);
+  --color-chalk: var(--chalk);
+  --color-turf: var(--turf);
+
+  --font-sans: "Barlow", system-ui, sans-serif;
+  --font-display: "Barlow Condensed", "Barlow", system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    min-height: 100dvh;
+    background: var(--bg);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+
+  ::selection {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+}
+
+@layer utilities {
+  /* Sayılar hizalı dursun (tablolar, skorlar) */
+  .num {
+    font-family: var(--font-display);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.01em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

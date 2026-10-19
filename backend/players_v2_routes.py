@@ -4,6 +4,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Query
 from psycopg2.extras import RealDictCursor
 
+from competition_names import competition_name
 from db import get_connection
 
 
@@ -186,6 +187,15 @@ def get_player_history(player_id: int):
 
     _oyuncu_var_mi(player_id)
 
+    sezonlar = _sorgula(
+        "SELECT source, league_ref, season, minutes, stats FROM core.player_season_stats "
+        "WHERE player_id = %s ORDER BY season DESC, minutes DESC NULLS LAST;",
+        (player_id,),
+    )
+
+    for s in sezonlar:
+        s["league"] = competition_name(s["league_ref"])
+
     return {
         "ok": True,
         "market_values": _sorgula(
@@ -198,12 +208,7 @@ def get_player_history(player_id: int):
             "FROM core.player_transfers WHERE player_id = %s ORDER BY date DESC NULLS LAST;",
             (player_id,),
         ),
-        "seasons": _sorgula(
-            "SELECT s.source, s.league_ref, c.name AS league, s.season, s.minutes, s.stats "
-            "FROM core.player_season_stats s LEFT JOIN core.competitions c ON c.key = s.league_ref "
-            "WHERE s.player_id = %s ORDER BY s.season DESC, s.minutes DESC NULLS LAST;",
-            (player_id,),
-        ),
+        "seasons": sezonlar,
         "injuries": _sorgula(
             "SELECT season, injury_raw, body_part, category, date_from, date_until, days_out, games_missed "
             "FROM core.player_injuries WHERE player_id = %s ORDER BY date_from DESC NULLS LAST;",
@@ -218,16 +223,17 @@ def get_player_matches(player_id: int, limit: int = Query(default=60, ge=1, le=2
 
     _oyuncu_var_mi(player_id)
 
-    return {
-        "ok": True,
-        "matches": _sorgula(
-            "SELECT m.match_id, m.date, m.league_ref, c.name AS league, m.is_home, m.minutes, "
-            "m.goals, m.assists, m.yellow_cards, m.red_cards, m.rating, m.on_bench "
-            "FROM core.player_matches m LEFT JOIN core.competitions c ON c.key = m.league_ref "
-            "WHERE m.player_id = %s ORDER BY m.date DESC NULLS LAST LIMIT %s;",
-            (player_id, limit),
-        ),
-    }
+    maclar = _sorgula(
+        "SELECT match_id, date, league_ref, league_name, is_home, minutes, "
+        "goals, assists, yellow_cards, red_cards, rating, on_bench "
+        "FROM core.player_matches WHERE player_id = %s ORDER BY date DESC NULLS LAST LIMIT %s;",
+        (player_id, limit),
+    )
+
+    for m in maclar:
+        m["league"] = competition_name(m["league_ref"], yedek=m.pop("league_name"))
+
+    return {"ok": True, "matches": maclar}
 
 
 @router.get("/{player_id}/shots")

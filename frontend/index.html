@@ -1,10 +1,18 @@
 <!doctype html>
-<html lang="en">
+<html lang="tr" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>frontend</title>
+    <meta name="color-scheme" content="dark light" />
+    <title>KOÇ AI</title>
+    <script>
+      // Kayıtlı tema, sayfa çizilmeden uygulanır (beyaz parlama olmasın)
+      try {
+        var t = localStorage.getItem("koc-tema");
+        if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

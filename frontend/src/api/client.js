@@ -1,0 +1,58 @@
+// Tek API istemcisi. Geliştirmede /api, Vite tarafından FastAPI'ye yönlendirilir;
+// başka bir sunucuya bağlanmak için derlemede VITE_API_URL verilebilir.
+const BASE = import.meta.env.VITE_API_URL ?? "";
+
+export class ApiError extends Error {
+  constructor(message, status) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function adres(yol, params) {
+  const url = new URL(BASE + yol, window.location.origin);
+
+  for (const [anahtar, deger] of Object.entries(params ?? {})) {
+    if (deger !== undefined && deger !== null && deger !== "") {
+      url.searchParams.set(anahtar, deger);
+    }
+  }
+
+  return url;
+}
+
+export async function apiGet(yol, params, { signal } = {}) {
+  let cevap;
+
+  try {
+    cevap = await fetch(adres(yol, params), { signal });
+  } catch (hata) {
+    if (hata.name === "AbortError") throw hata;
+    throw new ApiError("Sunucuya ulaşılamıyor. Backend çalışıyor mu? (uvicorn api:app)", 0);
+  }
+
+  if (!cevap.ok) {
+    let detay = `HTTP ${cevap.status}`;
+
+    try {
+      const govde = await cevap.json();
+      if (typeof govde.detail === "string") detay = govde.detail;
+    } catch {
+      /* gövde JSON değil */
+    }
+
+    throw new ApiError(detay, cevap.status);
+  }
+
+  return cevap.json();
+}
+
+export const api = {
+  searchPlayers: (filtre, opts) => apiGet("/api/v2/players/search", filtre, opts),
+  player: (id, opts) => apiGet(`/api/v2/players/${id}`, null, opts),
+  playerHistory: (id, opts) => apiGet(`/api/v2/players/${id}/history`, null, opts),
+  playerMatches: (id, opts) => apiGet(`/api/v2/players/${id}/matches`, null, opts),
+  playerShots: (id, opts) => apiGet(`/api/v2/players/${id}/shots`, null, opts),
+  competitions: (opts) => apiGet("/api/v2/competitions", null, opts),
+  dataHealth: (opts) => apiGet("/api/v2/data/health", null, opts),
+};

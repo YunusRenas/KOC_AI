@@ -348,6 +348,7 @@ def load_fotmob_details(cur, matches, shots, positions, stats):
 
             satirlar[(pid, int(mac))] = (
                 pid, "fotmob", int(mac), _tarih(r.date), _lig_ref(r.league_fotmob_id),
+                _deger(getattr(r, "league_name", None)),
                 _fm_ref(r.team_fotmob_id), _fm_ref(r.opponent_fotmob_id), _deger(r.is_home),
                 _deger(r.minutes), _deger(r.goals), _deger(r.assists),
                 _deger(r.yellow_cards), _deger(r.red_cards), _deger(r.rating), _deger(r.on_bench),
@@ -358,10 +359,11 @@ def load_fotmob_details(cur, matches, shots, positions, stats):
                 cur,
                 """
                 INSERT INTO core.player_matches
-                    (player_id, source, match_id, date, league_ref, team_ref, opponent_ref, is_home,
+                    (player_id, source, match_id, date, league_ref, league_name, team_ref, opponent_ref, is_home,
                      minutes, goals, assists, yellow_cards, red_cards, rating, on_bench)
                 VALUES %s
                 ON CONFLICT (player_id, source, match_id) DO UPDATE SET
+                    league_name = COALESCE(EXCLUDED.league_name, core.player_matches.league_name),
                     minutes = EXCLUDED.minutes, goals = EXCLUDED.goals, assists = EXCLUDED.assists,
                     yellow_cards = EXCLUDED.yellow_cards, red_cards = EXCLUDED.red_cards,
                     rating = EXCLUDED.rating, on_bench = EXCLUDED.on_bench

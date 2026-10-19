@@ -1,4 +1,4 @@
-# KOÇ AI - veri toplamayı başlatır (Transfermarkt ve FotMob iki ayrı pencerede, paralel)
+﻿# KOÇ AI - veri toplamayı başlatır (Transfermarkt ve FotMob iki ayrı pencerede, paralel)
 #
 # Kullanım (PowerShell'de, backend klasöründen):
 #     .\veri_topla.ps1                 tüm ligler

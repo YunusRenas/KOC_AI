@@ -26,10 +26,10 @@ Lig istatistik sayfasındaki oyuncu istatistik listesi sayısına göre:
 
 | Seviye | Ne var | Ligler |
 |---|---|---|
-| **A — Tam** (≈37-38 istatistik) | xG, xA, xGOT, şut, pas, ikili, top kazanma, reyting, şut haritası | Süper Lig, Top 5, Championship, 2. Bundesliga, Serie B, LaLiga2, Ligue 2, Brezilya A, Arjantin, Kolombiya |
+| **A — Tam** (≈37-38 istatistik) | xG, xA, xGOT, şut, pas, ikili, top kazanma, reyting, şut haritası | Süper Lig, Top 5, Championship, 2. Bundesliga, Serie B, LaLiga2, Ligue 2, Yunanistan, Brezilya A, Arjantin, Kolombiya |
 | **B — Orta** (≈29-31 istatistik) | Reyting, şut, pas, ikili vb. — **xG yok** | TFF 1. Lig, Sırbistan, Hırvatistan, Romanya, Şili, Ekvador, Paraguay |
-| **C — Temel** (2-5 istatistik) | Sadece gol, asist, kart | Bulgaristan, Bosna, Slovenya, Karadağ, Uruguay |
-| Henüz denenmedi | — | Yunanistan, K. Makedonya, Arnavutluk, Kosova |
+| **C — Temel** (2-5 istatistik) | Sadece gol, asist, kart | Bulgaristan, Bosna, Slovenya, K. Makedonya, Arnavutluk, Karadağ, Uruguay |
+| **Yok** | FotMob kapsamıyor | Kosova (sadece Transfermarkt: kadro, değer, sakatlık) |
 
 Örnek: Championship'te bir kanat oyuncusu için 39 istatistik ve 15 şutluk şut haritası geldi. Bulgaristan'da lig maçlarında reyting 0, sadece Avrupa kupası maçlarında detaylı veri var.
 
@@ -56,7 +56,7 @@ Avrupa 2. ligleri (GB2, L2, IT2, ES2, FR2, TR2), Bulgaristan (BU1), Bosna, Slove
 
 ## Kalan açık noktalar
 
-1. Kaggle API anahtarı (`kaggle.json`) kullanıcı tarafından alınmalı — haftalık otomatik indirme için.
-2. Yunanistan, K. Makedonya, Arnavutluk, Kosova'nın FotMob seviyesi Aşama 2 başında kontrol edilecek.
-3. ClubElo tekrar denenecek; çalışmazsa sadece kendi Elo'muz.
+1. ~~Kaggle API anahtarı~~ → alındı (`KAGGLE_API_TOKEN`, backend/.env). Not: veri seti en son 2026-09-05'te güncellenmiş, son maç 2026-07-06 → 2026/27 sezonu tamamen kendi toplayıcılarımızdan geliyor.
+2. ~~Yunanistan, K. Makedonya, Arnavutluk, Kosova'nın FotMob seviyesi~~ → ölçüldü (yukarıdaki tablo). Ekvador'un güncel TM kodu: **EC1N**.
+3. ClubElo 2026-10-19 akşamı da 502 verdi → Aşama 4'te kendi Elo'muz kullanılacak.
 4. FotMob ve Transfermarkt oyuncularını eşleştirme (isim + doğum tarihi + kulüp) Aşama 2'de.

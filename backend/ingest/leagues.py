@@ -1,7 +1,7 @@
 """Takip edilen liglerin tek kaynağı.
 
 tm_code     : Transfermarkt yarışma kodu (2026-10-19'da doğrulandı)
-fotmob_id   : FotMob lig kimliği (2026-10-19'da doğrulandı; None = henüz bulunamadı)
+fotmob_id   : FotMob lig kimliği (2026-10-19'da doğrulandı; None = FotMob kapsamıyor)
 data_level  : FotMob veri seviyesi — A: xG dahil tam, B: xG yok, C: sadece gol/asist/kart,
               None: henüz ölçülmedi (bkz. docs/veri_kaynaklari.md)
 in_kaggle   : Kaggle Transfermarkt veri setinde var mı (yoksa kendi toplayıcımızla çekilir)
@@ -44,13 +44,14 @@ LEAGUES = [
     League("SRB1", "Super Liga", "Serbia", 1, "balkans", "SER1", 182, "B", True),
     League("CRO1", "HNL", "Croatia", 1, "balkans", "KR1", 252, "B", True),
     League("ROU1", "SuperLiga", "Romania", 1, "balkans", "RO1", 189, "B", True),
-    League("GRE1", "Super League 1", "Greece", 1, "balkans", "GR1", 135, None, True),
+    League("GRE1", "Super League 1", "Greece", 1, "balkans", "GR1", 135, "A", True),
     League("BUL1", "efbet Liga", "Bulgaria", 1, "balkans", "BU1", 270, "C", False),
     League("BIH1", "Premijer Liga", "Bosnia and Herzegovina", 1, "balkans", "BOS1", 267, "C", False),
     League("SVN1", "Prva Liga", "Slovenia", 1, "balkans", "SL1", 173, "C", False),
-    League("MKD1", "Prva Liga", "North Macedonia", 1, "balkans", "MAZ1", None, None, False),
-    League("ALB1", "Kategoria Superiore", "Albania", 1, "balkans", "ALB1", 260, None, False),
+    League("MKD1", "Prva Liga", "North Macedonia", 1, "balkans", "MAZ1", 249, "C", False),
+    League("ALB1", "Kategoria Superiore", "Albania", 1, "balkans", "ALB1", 260, "C", False),
     League("MNE1", "1. CFL", "Montenegro", 1, "balkans", "MNE1", 232, "C", False),
+    # FotMob Kosova ligini kapsamıyor (site haritasında yok) → sadece Transfermarkt
     League("KOS1", "Superliga", "Kosovo", 1, "balkans", "KO1", None, None, False),
 
     # Güney Amerika
@@ -58,7 +59,7 @@ LEAGUES = [
     League("ARG1", "Liga Profesional", "Argentina", 1, "south_america", "ARG1", 112, "A", True),
     League("COL1", "Primera A", "Colombia", 1, "south_america", "COL1", 274, "A", False),
     League("CHI1", "Liga de Primera", "Chile", 1, "south_america", "CLPD", 273, "B", False),
-    League("ECU1", "LigaPro Serie A", "Ecuador", 1, "south_america", None, 246, "B", False),
+    League("ECU1", "LigaPro Serie A", "Ecuador", 1, "south_america", "EC1N", 246, "B", False),
     League("PAR1", "División Profesional", "Paraguay", 1, "south_america", "PR1A", 199, "B", False),
     League("URU1", "Liga AUF", "Uruguay", 1, "south_america", "URU1", 161, "C", False),
 ]

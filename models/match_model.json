@@ -1,0 +1,304 @@
+{
+  "model": "match_model",
+  "trained_at": "2026-10-21T14:53:06.838229+00:00",
+  "settings": {
+    "xi": 0.002,
+    "ceza": 0.005,
+    "a": 0.5
+  },
+  "test_season": 2025,
+  "validation_season": 2024,
+  "metrics": {
+    "baseline": {
+      "logloss": 1.0748,
+      "rps": 0.2276,
+      "accuracy": 0.4374,
+      "matches": 3317
+    },
+    "elo_logistic": {
+      "logloss": 0.9988,
+      "rps": 0.2018,
+      "accuracy": 0.5131,
+      "matches": 3317
+    },
+    "elo_poisson": {
+      "logloss": 1.0005,
+      "rps": 0.2019,
+      "accuracy": 0.5113,
+      "matches": 3317
+    },
+    "dixon_coles": {
+      "logloss": 1.0023,
+      "rps": 0.2025,
+      "accuracy": 0.5116,
+      "matches": 3317
+    },
+    "blend": {
+      "logloss": 0.997,
+      "rps": 0.2012,
+      "accuracy": 0.5173,
+      "matches": 3317
+    }
+  },
+  "per_league": {
+    "ARG1": {
+      "blend": {
+        "logloss": 1.0536,
+        "rps": 0.2094,
+        "accuracy": 0.4333,
+        "matches": 240
+      },
+      "elo_logistic": {
+        "logloss": 1.0471,
+        "rps": 0.2062,
+        "accuracy": 0.4333,
+        "matches": 240
+      }
+    },
+    "BRA1": {
+      "blend": {
+        "logloss": 1.0251,
+        "rps": 0.2087,
+        "accuracy": 0.5311,
+        "matches": 177
+      },
+      "elo_logistic": {
+        "logloss": 1.0222,
+        "rps": 0.2095,
+        "accuracy": 0.5311,
+        "matches": 177
+      }
+    },
+    "CRO1": {
+      "blend": {
+        "logloss": 1.0007,
+        "rps": 0.2019,
+        "accuracy": 0.5278,
+        "matches": 180
+      },
+      "elo_logistic": {
+        "logloss": 1.0004,
+        "rps": 0.2021,
+        "accuracy": 0.5333,
+        "matches": 180
+      }
+    },
+    "ENG1": {
+      "blend": {
+        "logloss": 1.0252,
+        "rps": 0.2083,
+        "accuracy": 0.4868,
+        "matches": 380
+      },
+      "elo_logistic": {
+        "logloss": 1.0296,
+        "rps": 0.2103,
+        "accuracy": 0.4816,
+        "matches": 380
+      }
+    },
+    "ESP1": {
+      "blend": {
+        "logloss": 0.9792,
+        "rps": 0.2006,
+        "accuracy": 0.5342,
+        "matches": 380
+      },
+      "elo_logistic": {
+        "logloss": 0.9843,
+        "rps": 0.2013,
+        "accuracy": 0.5368,
+        "matches": 380
+      }
+    },
+    "FRA1": {
+      "blend": {
+        "logloss": 0.9942,
+        "rps": 0.2052,
+        "accuracy": 0.5098,
+        "matches": 306
+      },
+      "elo_logistic": {
+        "logloss": 0.9942,
+        "rps": 0.205,
+        "accuracy": 0.5131,
+        "matches": 306
+      }
+    },
+    "GER1": {
+      "blend": {
+        "logloss": 0.9693,
+        "rps": 0.1949,
+        "accuracy": 0.5523,
+        "matches": 306
+      },
+      "elo_logistic": {
+        "logloss": 0.964,
+        "rps": 0.1941,
+        "accuracy": 0.5523,
+        "matches": 306
+      }
+    },
+    "GRE1": {
+      "blend": {
+        "logloss": 0.9371,
+        "rps": 0.183,
+        "accuracy": 0.533,
+        "matches": 182
+      },
+      "elo_logistic": {
+        "logloss": 0.9401,
+        "rps": 0.1841,
+        "accuracy": 0.522,
+        "matches": 182
+      }
+    },
+    "ITA1": {
+      "blend": {
+        "logloss": 0.9992,
+        "rps": 0.2025,
+        "accuracy": 0.5316,
+        "matches": 380
+      },
+      "elo_logistic": {
+        "logloss": 1.0067,
+        "rps": 0.205,
+        "accuracy": 0.5211,
+        "matches": 380
+      }
+    },
+    "ROU1": {
+      "blend": {
+        "logloss": 1.0061,
+        "rps": 0.2063,
+        "accuracy": 0.5,
+        "matches": 240
+      },
+      "elo_logistic": {
+        "logloss": 1.0137,
+        "rps": 0.2082,
+        "accuracy": 0.4917,
+        "matches": 240
+      }
+    },
+    "SRB1": {
+      "blend": {
+        "logloss": 0.9765,
+        "rps": 0.1948,
+        "accuracy": 0.5458,
+        "matches": 240
+      },
+      "elo_logistic": {
+        "logloss": 0.9786,
+        "rps": 0.1952,
+        "accuracy": 0.5375,
+        "matches": 240
+      }
+    },
+    "TUR1": {
+      "blend": {
+        "logloss": 0.994,
+        "rps": 0.194,
+        "accuracy": 0.5229,
+        "matches": 306
+      },
+      "elo_logistic": {
+        "logloss": 0.9944,
+        "rps": 0.1949,
+        "accuracy": 0.5065,
+        "matches": 306
+      }
+    }
+  },
+  "elo": {
+    "home_goals": [
+      0.2568677880689183,
+      0.7598343812696641
+    ],
+    "away_goals": [
+      0.2576231667291436,
+      -0.7627166466148537
+    ],
+    "home_advantage": 65.0
+  },
+  "leagues": {
+    "ARG1": {
+      "mu": -0.20937404833751547,
+      "home": 0.29265915933424935,
+      "rho": -0.2,
+      "teams": 32
+    },
+    "BRA1": {
+      "mu": 0.016025616078261636,
+      "home": 0.38334932509891906,
+      "rho": 0.02,
+      "teams": 24
+    },
+    "COL1": {
+      "mu": -0.007170396981210116,
+      "home": 0.31419219818611666,
+      "rho": -0.06,
+      "teams": 20
+    },
+    "CRO1": {
+      "mu": 0.07469897828263533,
+      "home": 0.21597318917397657,
+      "rho": -0.11,
+      "teams": 11
+    },
+    "ENG1": {
+      "mu": 0.21506836381805297,
+      "home": 0.16892580543964075,
+      "rho": -0.1,
+      "teams": 23
+    },
+    "ESP1": {
+      "mu": 0.09878815291755139,
+      "home": 0.29199823998011176,
+      "rho": 0.04,
+      "teams": 23
+    },
+    "FRA1": {
+      "mu": 0.19973347450156495,
+      "home": 0.19495545984310012,
+      "rho": -0.03,
+      "teams": 21
+    },
+    "GER1": {
+      "mu": 0.3292612952284538,
+      "home": 0.16957867811533137,
+      "rho": -0.05,
+      "teams": 20
+    },
+    "GRE1": {
+      "mu": 0.006117320052273451,
+      "home": 0.22617558622243922,
+      "rho": -0.05,
+      "teams": 16
+    },
+    "ITA1": {
+      "mu": 0.1056070924192026,
+      "home": 0.09056618664902014,
+      "rho": 0.0,
+      "teams": 23
+    },
+    "ROU1": {
+      "mu": 0.05204337624160633,
+      "home": 0.21105056253234133,
+      "rho": 0.02,
+      "teams": 19
+    },
+    "SRB1": {
+      "mu": 0.11004059110908695,
+      "home": 0.19581451707419337,
+      "rho": -0.14,
+      "teams": 18
+    },
+    "TUR1": {
+      "mu": 0.144394303874501,
+      "home": 0.2417474262461879,
+      "rho": -0.16,
+      "teams": 22
+    }
+  }
+}

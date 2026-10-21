@@ -1,16 +1,21 @@
 import clsx from "clsx";
-import { Activity, Compass, History, Moon, Search, Sun } from "lucide-react";
+import { Activity, Columns3, Compass, History, Moon, Search, Star, Sun } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink, Outlet } from "react-router";
 
 import { dilDegistir } from "../i18n";
 
+// alt: telefonda alt sekme çubuğunda görünür; diğerleri telefonda üst şeritte simge olur
 const MENU = [
-  { to: "/oyuncular", label: "nav.search", icon: Search },
-  { to: "/kesif", label: "nav.discover", icon: Compass },
-  { to: "/veri", label: "nav.dataHealth", icon: Activity },
+  { to: "/oyuncular", label: "nav.search", icon: Search, alt: true },
+  { to: "/kesif", label: "nav.discover", icon: Compass, alt: true },
+  { to: "/karsilastir", label: "nav.compare", icon: Columns3, alt: true },
+  { to: "/izleme", label: "nav.watchlist", icon: Star, alt: true },
+  { to: "/veri", label: "nav.dataHealth", icon: Activity, alt: false },
 ];
+const ALT_MENU = MENU.filter((m) => m.alt);
+const UST_MENU = MENU.filter((m) => !m.alt);
 
 function useTema() {
   const [tema, setTema] = useState(() => document.documentElement.dataset.theme || "dark");
@@ -114,7 +119,18 @@ export default function Shell() {
           <Mark className="size-6 text-text" />
           <span className="font-display text-lg font-bold tracking-wide">KOÇ AI</span>
         </div>
-        <Ayarlar tema={tema} degistir={degistir} />
+        <div className="flex items-center gap-1">
+          {UST_MENU.map(({ to, label, icon: Icon }) => (
+            <NavLink key={to} to={to} aria-label={t(label)} title={t(label)}
+                     className={({ isActive }) => clsx(ikonDugme, isActive && "text-accent")}>
+              <Icon className="size-4" aria-hidden />
+            </NavLink>
+          ))}
+          <a href="/eski" aria-label={t("nav.legacy")} title={t("nav.legacy")} className={ikonDugme}>
+            <History className="size-4" aria-hidden />
+          </a>
+          <Ayarlar tema={tema} degistir={degistir} />
+        </div>
       </header>
 
       <main className="min-w-0 px-4 pb-24 pt-5 sm:px-6 lg:px-10 lg:pb-12 lg:pt-8">
@@ -124,24 +140,21 @@ export default function Shell() {
       {/* Tablet / telefon: alt sekme çubuğu */}
       <nav
         aria-label={t("nav.mainMenu")}
-        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-line bg-panel pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-panel pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
-        {MENU.map(({ to, label, icon: Icon }) => (
+        {ALT_MENU.map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
             to={to}
             className={({ isActive }) =>
-              clsx("flex flex-col items-center gap-0.5 py-2 text-xs", isActive ? "text-accent" : "text-muted")
+              clsx("flex min-w-0 flex-1 flex-col items-center gap-0.5 px-1 py-2 text-center text-xs leading-tight",
+                   isActive ? "text-accent" : "text-muted")
             }
           >
             <Icon className="size-5" aria-hidden />
             {t(label)}
           </NavLink>
         ))}
-        <a href="/eski" className="flex flex-col items-center gap-0.5 py-2 text-xs text-muted">
-          <History className="size-5" aria-hidden />
-          {t("nav.legacy")}
-        </a>
       </nav>
     </div>
   );

@@ -5,6 +5,8 @@ import { Loading } from "./components/ui.jsx";
 // Grafik kütüphanesi (Recharts) sadece bu sayfalarda; ilk açılışta yüklenmesin
 const Player = lazy(() => import("./pages-v2/PlayerPage.jsx"));
 const Discover = lazy(() => import("./pages-v2/DiscoverPage.jsx"));
+const Compare = lazy(() => import("./pages-v2/ComparePage.jsx"));
+const Watchlist = lazy(() => import("./pages-v2/WatchlistPage.jsx"));
 const DataHealth = lazy(() => import("./pages-v2/DataHealthPage.jsx"));
 const Legacy = lazy(() => import("./legacy/LegacyPage.jsx"));
 
@@ -22,6 +24,14 @@ export function LazyPlayerPage() {
 
 export function LazyDiscoverPage() {
   return <Bekle><Discover /></Bekle>;
+}
+
+export function LazyComparePage() {
+  return <Bekle><Compare /></Bekle>;
+}
+
+export function LazyWatchlistPage() {
+  return <Bekle><Watchlist /></Bekle>;
 }
 
 export function LazyDataHealthPage() {

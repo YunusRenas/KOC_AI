@@ -67,6 +67,8 @@ function bicimleyici(dil) {
     tarih: (iso) => (iso ? uzunTarih.format(new Date(iso)) : "—"),
     gunAy: (iso) => (iso ? kisaTarih.format(new Date(iso)) : "—"),
     ondalik: (deger, basamak = 2) => (deger === null || deger === undefined ? "—" : nf(basamak).format(deger)),
+    // Türkçede yüzde işareti önde (%46), İngilizcede sonda (46%)
+    yuzde: (deger) => (deger === null || deger === undefined ? "—" : dil === "en" ? `${nf(0).format(deger)}%` : `%${nf(0).format(deger)}`),
     sayi: (deger) => (deger === null || deger === undefined ? "—" : nf(0).format(deger)),
     ulke: (ad) => countryName(ad, dil) ?? "—",
   };

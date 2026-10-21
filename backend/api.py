@@ -43,6 +43,7 @@ from data_health_routes import router as data_health_router
 from players_v2_routes import router as players_v2_router
 from competitions_v2_routes import router as competitions_v2_router
 from recommend_routes import router as recommend_router
+from watchlist_routes import router as watchlist_router
 
 # ============================================================
 # KOÇ AI - FASTAPI ANA API DOSYASI
@@ -69,6 +70,7 @@ app.include_router(data_health_router)
 app.include_router(players_v2_router)
 app.include_router(competitions_v2_router)
 app.include_router(recommend_router)
+app.include_router(watchlist_router)
 
 app.add_middleware(
     CORSMiddleware,

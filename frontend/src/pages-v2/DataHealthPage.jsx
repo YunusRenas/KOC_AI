@@ -81,7 +81,7 @@ export default function DataHealthPage() {
                         </td>
                         <td className="num py-2 pr-3 text-right text-base">{l.active_players ? f.sayi(l.active_players) : "—"}</td>
                         <td className="num hidden py-2 pr-3 text-right sm:table-cell">
-                          {l.matched_players ? `%${Math.round((100 * l.matched_players) / l.players)}` : "—"}
+                          {l.matched_players ? f.yuzde((100 * l.matched_players) / l.players) : "—"}
                         </td>
                         <td className="num hidden py-2 pr-3 text-right sm:table-cell">{l.injuries ? f.sayi(l.injuries) : "—"}</td>
                         <td className="py-2 text-right text-muted">{l.last_seen ? f.tarih(l.last_seen) : t("data.waiting")}</td>

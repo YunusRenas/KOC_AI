@@ -1,15 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
-import { Search, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
 
 import { api } from "../api/client";
+import { PlayerPicker } from "../components/picker";
 import { DataLevel, Empty, ErrorBox, Loading } from "../components/ui";
+import { WatchButton } from "../components/watch";
 import { useDomain, useFormat } from "../i18n";
 import { BUTCELER } from "../lib/stats";
-import { useDebounced } from "../lib/useDebounced";
 
 const BOLGELER = ["turkey", "top5", "europe2", "balkans", "south_america"];
 const ALT_POZISYON = {
@@ -67,13 +68,6 @@ function Cip({ secili, onClick, children }) {
 
 function BenzerSecici({ secili, onSec }) {
   const { t } = useTranslation();
-  const [metin, setMetin] = useState("");
-  const aranan = useDebounced(metin.trim(), 300);
-  const oneriler = useQuery({
-    queryKey: ["players", "search", { q: aranan, limit: 6 }],
-    queryFn: ({ signal }) => api.searchPlayers({ q: aranan, limit: 6 }, { signal }),
-    enabled: aranan.length >= 2,
-  });
   const hedef = useQuery({
     queryKey: ["player", String(secili)],
     queryFn: ({ signal }) => api.player(secili, { signal }),
@@ -91,32 +85,7 @@ function BenzerSecici({ secili, onSec }) {
     );
   }
 
-  return (
-    <div className="relative">
-      <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
-      <input
-        type="search"
-        value={metin}
-        onChange={(e) => setMetin(e.target.value)}
-        placeholder={t("discover.similarPlaceholder")}
-        aria-label={t("discover.similarTo")}
-        className="h-9 w-full rounded-sm border border-line bg-panel pl-8 pr-3 text-sm focus:border-accent focus:outline-none"
-      />
-      {oneriler.data?.players.length > 0 && (
-        <ul className="absolute z-10 mt-1 w-full overflow-hidden rounded-sm border border-line bg-panel shadow-lg">
-          {oneriler.data.players.map((o) => (
-            <li key={o.id}>
-              <button type="button" onClick={() => { onSec(o.id); setMetin(""); }}
-                      className="flex w-full justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-panel-2">
-                <span className="truncate">{o.name}</span>
-                <span className="shrink-0 text-xs text-muted">{o.club}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
+  return <PlayerPicker onSelect={onSec} placeholder={t("discover.similarPlaceholder")} label={t("discover.similarTo")} />;
 }
 
 function Neden({ n }) {
@@ -172,6 +141,7 @@ function Sonuc({ o, sira }) {
           </div>
           <span className="num">{Math.round(o.score * 100)}</span>
         </div>
+        <WatchButton id={o.player_id} compact className="mt-2" />
       </div>
     </li>
   );

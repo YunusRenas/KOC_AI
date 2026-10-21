@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
-import { ArrowLeft, HeartPulse, Search } from "lucide-react";
+import { ArrowLeft, Columns3, HeartPulse, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router";
 
@@ -8,6 +8,7 @@ import { api } from "../api/client";
 import { PercentileBar, RatingStrip, ValueChart } from "../components/charts";
 import { PositionPitch, ShotMap } from "../components/pitch";
 import { DataLevel, Empty, ErrorBox, Loading, Panel } from "../components/ui";
+import { WatchButton } from "../components/watch";
 import { useDomain, useFormat } from "../i18n";
 import { BUTCELER, FIZIKSEL, POZISYON_ISTATISTIKLERI, yuzde } from "../lib/stats";
 
@@ -40,6 +41,14 @@ function Baslik({ p }) {
         </p>
 
         {rol && <p className="mt-1.5 text-sm text-muted">{rol}</p>}
+
+        <div className="mt-4 flex flex-wrap gap-2">
+          <WatchButton id={p.id} />
+          <Link to={`/karsilastir?ids=${p.id}`}
+                className="inline-flex items-center gap-1.5 rounded-sm border border-line px-3 py-1.5 text-sm text-muted hover:border-line-strong hover:text-text">
+            <Columns3 className="size-4" aria-hidden /> {t("compare.action")}
+          </Link>
+        </div>
 
         {p.current_injury && (
           <p className="mt-4 flex items-center gap-2 rounded-sm bg-warn-soft px-3 py-2 text-sm text-warn">
@@ -281,7 +290,7 @@ function RiskKarti({ risk }) {
 
   if (!risk) return <Empty>{t("player.risk.none")}</Empty>;
 
-  const yuzde = (p) => `%${Math.round(p * 100)}`;
+  const yuzde = (p) => f.yuzde(p * 100);
   const pct = risk.percentile ?? 50;
   const dilim = pct >= 50
     ? t("player.risk.top", { value: Math.max(1, Math.round(100 - pct)) })

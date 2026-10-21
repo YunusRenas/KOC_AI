@@ -63,14 +63,14 @@ async function hataKontrol(cevap) {
   throw new ApiError(detay, cevap.status);
 }
 
-export async function apiPost(yol, govde, { signal } = {}) {
+async function gonder(method, yol, govde, { signal } = {}) {
   let cevap;
 
   try {
     cevap = await fetch(adres(yol), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(govde),
+      method,
+      headers: govde === undefined ? undefined : { "Content-Type": "application/json" },
+      body: govde === undefined ? undefined : JSON.stringify(govde),
       signal,
     });
   } catch (hata) {
@@ -80,6 +80,8 @@ export async function apiPost(yol, govde, { signal } = {}) {
 
   return hataKontrol(cevap);
 }
+
+export const apiPost = (yol, govde, opts) => gonder("POST", yol, govde, opts);
 
 export const api = {
   searchPlayers: (filtre, opts) => apiGet("/api/v2/players/search", filtre, opts),
@@ -91,4 +93,8 @@ export const api = {
   dataHealth: (opts) => apiGet("/api/v2/data/health", null, opts),
   playerSimilar: (id, opts) => apiGet(`/api/v2/players/${id}/similar`, { limit: 8 }, opts),
   recommend: (istek, opts) => apiPost("/api/v2/recommend", istek, opts),
+  watchlist: (opts) => apiGet("/api/v2/watchlist", null, opts),
+  watchlistIds: (opts) => apiGet("/api/v2/watchlist/ids", null, opts),
+  watchlistSave: (id, note) => gonder("PUT", `/api/v2/watchlist/${id}`, { note: note ?? null }),
+  watchlistRemove: (id) => gonder("DELETE", `/api/v2/watchlist/${id}`),
 };

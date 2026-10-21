@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Literal
 
 import pandas as pd
@@ -31,6 +32,8 @@ class OneriIstegi(BaseModel):
     competitions: list[str] | None = None
     regions: list[str] | None = None
     foot: Literal["right", "left", "both"] | None = None
+    contract_until_max: date | None = Field(None, description="Sözleşmesi bu tarihe kadar bitenler (bonservissiz transfer)")
+    min_height_cm: int | None = Field(None, ge=150, le=210)
     min_minutes: int = Field(450, ge=0, description="Son 365 günde en az dakika (güvenilir değerlendirme için)")
     exclude_injured: bool = True
     similar_to: int | None = Field(None, description="Bu oyuncuya benzeyenler (core oyuncu kimliği)")
@@ -57,6 +60,10 @@ def _havuz(istek):
         kosul.append("c.region = ANY(%(regs)s)"); p["regs"] = istek.regions
     if istek.foot:
         kosul.append("lower(p.foot) = %(foot)s"); p["foot"] = istek.foot
+    if istek.contract_until_max is not None:
+        kosul.append("p.contract_until <= %(cmax)s"); p["cmax"] = istek.contract_until_max
+    if istek.min_height_cm is not None:
+        kosul.append("p.height_cm >= %(hmin)s"); p["hmin"] = istek.min_height_cm
     if istek.exclude_injured:
         kosul.append("""NOT EXISTS (SELECT 1 FROM core.player_injuries i WHERE i.player_id = p.id
                         AND i.date_from <= current_date AND (i.date_until IS NULL OR i.date_until >= current_date)

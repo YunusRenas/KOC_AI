@@ -87,3 +87,22 @@ def test_benzerlik_profili_olmayan_oyuncu_404(client):
 @pytest.mark.db
 def test_benzer_oyuncular_ucu(client):
     assert client.get("/api/v2/players/987654321/similar").status_code == 404
+
+
+@pytest.mark.db
+def test_sozlesme_ve_boy_filtresi(client):
+    istek = {"position": "Defender", "contract_until_max": "2027-06-30", "min_height_cm": 188,
+             "min_minutes": 0, "limit": 20}
+    veri = client.post("/api/v2/recommend", json=istek).json()
+
+    assert veri["players"], "bu filtrelerle hiç oyuncu dönmedi"
+    assert all(p["contract_until"] <= "2027-06-30" for p in veri["players"])
+
+    from db import get_connection
+
+    conn = get_connection()
+    with conn.cursor() as cur:
+        cur.execute("SELECT min(height_cm) FROM core.players WHERE id = ANY(%s);",
+                    ([p["player_id"] for p in veri["players"]],))
+        assert cur.fetchone()[0] >= 188
+    conn.close()

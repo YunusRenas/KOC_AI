@@ -317,3 +317,30 @@ def analiz(maclar, oyuncular, olaylar, sutlar, eksik_refler=frozenset(), ayrilan
             "xg": bool(maclar.xg_for.notna().any()),
         },
     }
+
+
+# ---------------- fikstür ----------------
+
+def sonraki_mac(fikstur, fotmob_id, bugun):
+    """Takımın bugünden itibaren oynanmamış ilk maçı. fikstur: FotMob fikstür satırları (DataFrame).
+
+    Dönen: {date, opponent_fotmob_id, opponent_name, is_home, competition} ya da None.
+    """
+
+    if fikstur is None or fikstur.empty:
+        return None
+
+    f = fikstur[(~fikstur.finished.astype(bool)) & pd.to_datetime(fikstur.date).dt.date.ge(bugun)
+                & ((fikstur.home_fotmob_id == fotmob_id) | (fikstur.away_fotmob_id == fotmob_id))]
+    if f.empty:
+        return None
+
+    m = f.assign(_t=pd.to_datetime(f.date)).sort_values("_t").iloc[0]
+    ev = int(m.home_fotmob_id) == int(fotmob_id)
+    return {
+        "date": pd.to_datetime(m.date).date(),
+        "opponent_fotmob_id": int(m.away_fotmob_id if ev else m.home_fotmob_id),
+        "opponent_name": m.away_name if ev else m.home_name,
+        "is_home": ev,
+        "competition": m.competition_key,
+    }

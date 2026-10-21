@@ -180,3 +180,18 @@ def test_rakip_ve_tahmin_uclari(client):
 
     assert client.get("/api/v2/match/predict", params={"home": kid, "away": kid}).status_code == 400
     assert client.get("/api/v2/opponent/999999999").status_code == 404
+
+
+def test_sonraki_mac():
+    from opponent import sonraki_mac
+
+    f = pd.DataFrame([
+        {"date": "2026-10-19", "finished": True, "home_fotmob_id": 1, "away_fotmob_id": 2, "home_name": "A", "away_name": "B", "competition_key": "TUR1"},
+        {"date": "2026-11-01", "finished": False, "home_fotmob_id": 3, "away_fotmob_id": 1, "home_name": "C", "away_name": "A", "competition_key": "TUR1"},
+        {"date": "2026-10-25", "finished": False, "home_fotmob_id": 1, "away_fotmob_id": 4, "home_name": "A", "away_name": "D", "competition_key": "CUP_UEL"},
+    ])
+
+    s = sonraki_mac(f, 1, date(2026, 10, 21))
+    assert (s["opponent_name"], s["is_home"], s["competition"]) == ("D", True, "CUP_UEL")
+    assert sonraki_mac(f, 99, date(2026, 10, 21)) is None
+    assert sonraki_mac(pd.DataFrame(), 1, date(2026, 10, 21)) is None

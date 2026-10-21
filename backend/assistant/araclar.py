@@ -1,0 +1,424 @@
+"""Asistanın araçları: mevcut servislerin sade, dil bağımsız sarmalayıcıları.
+
+Her araç bir girdi modeli (pydantic) alır ve sözlük döndürür:
+  {"ok": True, ...veri, "assumed": [...]}                 başarılı
+  {"ok": False, "reason": "not_found" | "ambiguous" | "no_data", "query": ..., "candidates": [...]}
+
+Oyuncu/kulüp adla ya da veritabanı kimliğiyle verilebilir; adlar cozumle.py ile çözülür.
+Sayılar her zaman servislerden gelir; araçlar hesap yapmaz, sadece seçip sadeleştirir
+(istisna: gol dökümü ve artı/eksi, kendi saf modüllerinde test edilir).
+"""
+
+from dataclasses import dataclass
+from datetime import date, timedelta
+from typing import Callable, Literal
+
+import pandas as pd
+from fastapi import HTTPException
+from pydantic import BaseModel, Field
+
+from assistant.cozumle import kulup_bul, oyuncu_bul
+from db import get_connection
+
+
+Pozisyon = Literal["Goalkeeper", "Defender", "Midfield", "Attack"]
+
+
+@dataclass
+class Arac:
+    ad: str
+    aciklama: str
+    girdi: type
+    fonksiyon: Callable
+
+
+ARACLAR: dict[str, Arac] = {}
+
+
+def arac(ad, girdi):
+    def kaydet(fonksiyon):
+        ARACLAR[ad] = Arac(ad, (fonksiyon.__doc__ or "").strip(), girdi, fonksiyon)
+        return fonksiyon
+    return kaydet
+
+
+def calistir(ad, parametreler):
+    """Aracı adıyla çalıştırır; sonuç JSON'a uygun sözlüktür."""
+
+    from opponent_routes import _temiz
+
+    a = ARACLAR[ad]
+    girdi = a.girdi.model_validate(parametreler or {})
+
+    try:
+        sonuc = a.fonksiyon(girdi)
+    except HTTPException as hata:
+        sonuc = {"ok": False, "reason": "not_found" if hata.status_code == 404 else "error", "detail": hata.detail}
+
+    return _temiz({"tool": ad, **sonuc})
+
+
+# ---------------- çözümleme ----------------
+
+class _Cozulemedi(Exception):
+    def __init__(self, sonuc):
+        self.sonuc = sonuc
+
+
+def _hata(tur, sorgu, sonuc):
+    return {"ok": False, "reason": sonuc.status, "entity": tur, "query": sorgu,
+            "candidates": [{"id": a.id, "name": a.name, "club": a.club} for a in sonuc.candidates or []]}
+
+
+def kulup_coz(deger, varsayimlar):
+    if isinstance(deger, int):
+        return deger
+    s = kulup_bul(deger)
+    if s.status != "ok":
+        raise _Cozulemedi(_hata("club", deger, s))
+    if s.assumed:
+        varsayimlar.append({"entity": "club", "query": deger, "name": s.match.name})
+    return s.match.id
+
+
+def oyuncu_coz(deger, kulup, varsayimlar):
+    if isinstance(deger, int):
+        return deger
+    kulup_id = None
+    if kulup:
+        try:
+            kulup_id = kulup_coz(kulup, varsayimlar)
+        except _Cozulemedi:
+            kulup_id = None        # kulüp bulunamazsa sadece adla dene
+    s = oyuncu_bul(deger, kulup_id)
+    if s.status != "ok":
+        raise _Cozulemedi(_hata("player", deger, s))
+    if s.assumed:
+        varsayimlar.append({"entity": "player", "query": deger, "name": s.match.name, "club": s.match.club})
+    return s.match.id
+
+
+def _cozumlu(fonksiyon):
+    """Çözümleme hatasını aracın cevabına çevirir, varsayımları ekler."""
+
+    def sarmal(girdi):
+        varsayimlar = []
+        try:
+            sonuc = fonksiyon(girdi, varsayimlar)
+        except _Cozulemedi as c:
+            return c.sonuc
+        return {**sonuc, "assumed": varsayimlar}
+
+    sarmal.__doc__ = fonksiyon.__doc__
+    return sarmal
+
+
+# ---------------- oyuncu ----------------
+
+class OyuncuGirdi(BaseModel):
+    player: int | str = Field(..., description="Oyuncu adı ya da kimliği")
+    club: int | str | None = Field(None, description="Belirsizliği gidermek için kulüp (ör. 'fenerde oynayan')")
+
+
+def _profil(pid):
+    from players_v2_routes import get_player
+
+    return get_player(pid)["player"]
+
+
+def _kimlik(p):
+    return {k: p.get(k) for k in ("id", "name", "age", "club", "club_id", "competition", "competition_key",
+                                  "data_level", "position", "sub_position", "foot", "height_cm", "nationality",
+                                  "contract_until", "market_value_eur", "is_active")}
+
+
+@arac("player_profile", OyuncuGirdi)
+@_cozumlu
+def oyuncu_profili(g, v):
+    """Oyuncunun kimliği, kulübü, pozisyonları, rolü, değeri, adil değeri, potansiyeli, sakatlık riski."""
+
+    p = _profil(oyuncu_coz(g.player, g.club, v))
+    return {"ok": True, "player": _kimlik(p), "positions": p["positions"], "role": p["role"],
+            "current_injury": p["current_injury"], "valuation": p["valuation"], "potential": p["potential"],
+            "injury_risk": p["injury_risk"] and {k: p["injury_risk"][k] for k in ("p_injury_180", "p_injury_365", "percentile")}}
+
+
+@arac("player_stats", OyuncuGirdi)
+@_cozumlu
+def oyuncu_istatistik(g, v):
+    """Bu sezonun istatistikleri (90 dk başına ve yüzdelik dilim), son 1 yılın maç/dakika toplamı, sezon geçmişi."""
+
+    from players_v2_routes import get_player_history, get_player_matches
+
+    pid = oyuncu_coz(g.player, g.club, v)
+    p = _profil(pid)
+    maclar = get_player_matches(pid, limit=200)["matches"]
+    yil_once = (date.today() - timedelta(days=365)).isoformat()
+    son_yil = [m for m in maclar if m["date"] and m["date"] >= yil_once]
+    oynadi = [m for m in son_yil if (m["minutes"] or 0) > 0]
+
+    return {
+        "ok": True, "player": _kimlik(p), "current_season": p["current_season"],
+        "last_365": {"matches": len(oynadi), "minutes": sum(m["minutes"] or 0 for m in oynadi),
+                     "goals": sum(m["goals"] or 0 for m in oynadi), "assists": sum(m["assists"] or 0 for m in oynadi),
+                     "squad_without_playing": len(son_yil) - len(oynadi), "source": "fotmob"},
+        "seasons": get_player_history(pid)["seasons"][:8],
+    }
+
+
+@arac("player_injuries", OyuncuGirdi)
+@_cozumlu
+def oyuncu_sakatlik(g, v):
+    """Sakatlık geçmişi (tür, tarih, kaçırılan gün ve maç), şu anki sakatlık ve 6/12 aylık risk."""
+
+    from players_v2_routes import get_player_history
+
+    pid = oyuncu_coz(g.player, g.club, v)
+    p = _profil(pid)
+    return {"ok": True, "player": _kimlik(p), "current_injury": p["current_injury"], "injury_risk": p["injury_risk"],
+            "injuries": get_player_history(pid)["injuries"]}
+
+
+class GolGirdi(OyuncuGirdi):
+    days: int = Field(365, ge=30, le=1500, description="Son kaç gün")
+
+
+@arac("player_goals", GolGirdi)
+@_cozumlu
+def oyuncu_golleri(g, v):
+    """Gollerin dökümü: penaltılı/penaltısız, takımın kaçıncı golü, eşitleyen, öne geçiren, galibiyet golü."""
+
+    from opponent_routes import _df
+    from player_goals import gol_dokumu
+
+    pid = oyuncu_coz(g.player, g.club, v)
+    baslangic = date.today() - timedelta(days=g.days)
+    conn = get_connection()
+
+    try:
+        cur = conn.cursor()
+        maclar = _df(
+            cur,
+            """
+            SELECT DISTINCT tm.source, tm.match_id, tm.team_ref, tm.date, tm.opponent_name, tm.goals_for, tm.goals_against
+            FROM core.match_events e
+            JOIN core.team_matches tm ON tm.source = e.source AND tm.match_id = e.match_id AND tm.team_ref = e.team_ref
+            WHERE e.player_id = %(p)s AND e.type = 'goal' AND tm.date >= %(d)s
+            ORDER BY tm.date DESC;
+            """,
+            {"p": pid, "d": baslangic},
+        )
+        olaylar = _df(
+            cur,
+            "SELECT e.source, e.match_id, e.id, e.team_ref, e.type, e.minute, e.added, e.player_id, e.penalty "
+            "FROM core.match_events e JOIN unnest(%(s)s::text[], %(m)s::bigint[]) AS k(source, match_id) "
+            "USING (source, match_id) WHERE e.type IN ('goal', 'own_goal');",
+            {"s": list(maclar.source), "m": [int(x) for x in maclar.match_id]},
+        ) if not maclar.empty else pd.DataFrame()
+    finally:
+        conn.close()
+
+    return {"ok": True, "player": _kimlik(_profil(pid)), "since": baslangic, **gol_dokumu(olaylar, maclar, pid)}
+
+
+def _sezon_istatistigi(p):
+    return (p["current_season"] or {}).get("stats")
+
+
+class KarsilastirGirdi(BaseModel):
+    players: list[int | str] = Field(..., min_length=2, max_length=4)
+
+
+@arac("compare_players", KarsilastirGirdi)
+@_cozumlu
+def oyuncu_karsilastir(g, v):
+    """2-4 oyuncunun profili; ilk iki oyuncu için birbirine göre artılar ve eksiler."""
+
+    from player_compare import artilar_eksiler
+    from recommend import POZISYON_ISTATISTIKLERI
+
+    profiller = [_profil(oyuncu_coz(o, None, v)) for o in g.players]
+    a, b = profiller[0], profiller[1]
+    ayni = a["position"] == b["position"]
+    anahtarlar = list(dict.fromkeys(POZISYON_ISTATISTIKLERI.get(a["position"] or "Attack", [])
+                                    + POZISYON_ISTATISTIKLERI.get(b["position"] or "Attack", [])))
+    return {
+        "ok": True,
+        "players": [{**_kimlik(p), "valuation": p["valuation"], "injury_risk": p["injury_risk"],
+                     "role": p["role"], "season": p["current_season"]} for p in profiller],
+        "pros_cons": artilar_eksiler(_sezon_istatistigi(a), _sezon_istatistigi(b), anahtarlar, ayni_pozisyon=ayni),
+        "same_league": a["competition_key"] == b["competition_key"],
+    }
+
+
+class BulGirdi(BaseModel):
+    position: Pozisyon | None = None
+    sub_positions: list[str] | None = None
+    age_min: int | None = Field(None, ge=14, le=45)
+    age_max: int | None = Field(None, ge=14, le=45)
+    max_value: int | None = Field(None, ge=0)
+    competitions: list[str] | None = Field(None, description="Lig anahtarları, ör. ['FRA2']")
+    regions: list[str] | None = None
+    foot: Literal["right", "left", "both"] | None = None
+    contract_until_max: date | None = None
+    min_height_cm: int | None = Field(None, ge=150, le=210)
+    exclude_injured: bool = True
+    min_minutes: int = 450
+    limit: int = Field(10, ge=1, le=30)
+
+
+def _oneri(istek):
+    from recommend_routes import OneriIstegi, recommend
+
+    sonuc = recommend(OneriIstegi(**istek))
+    return {"ok": True, "total": sonuc["total"], "players": sonuc["players"]}
+
+
+@arac("find_players", BulGirdi)
+def oyuncu_bul_filtre(g):
+    """Profile uyan oyuncuları performans, fiyat/performans, potansiyel ve sakatlık riskine göre sıralar."""
+
+    return {**_oneri(g.model_dump()), "filters": g.model_dump(exclude_none=True)}
+
+
+class BenzerGirdi(OyuncuGirdi):
+    max_value: int | None = Field(None, ge=0, description="En yüksek piyasa değeri (bütçe)")
+    cheaper: bool = Field(False, description="Oyuncunun kendi değerinden ucuz olanlar")
+    limit: int = Field(10, ge=1, le=30)
+
+
+@arac("similar_players", BenzerGirdi)
+@_cozumlu
+def benzer_oyuncular(g, v):
+    """Oyun profiline göre en benzer oyuncular; bütçe verilirse ya da 'daha ucuz' istenirse filtrelenir."""
+
+    pid = oyuncu_coz(g.player, g.club, v)
+    p = _profil(pid)
+    butce = g.max_value
+    if g.cheaper and p["market_value_eur"]:
+        butce = min(butce or p["market_value_eur"], p["market_value_eur"])
+
+    try:
+        sonuc = _oneri({"similar_to": pid, "position": p["position"], "max_value": butce, "limit": g.limit,
+                        "min_minutes": 0})
+    except HTTPException:
+        return {"ok": False, "reason": "no_data", "detail": "similarity_profile_missing", "player": _kimlik(p)}
+
+    return {**sonuc, "player": _kimlik(p), "max_value": butce}
+
+
+# ---------------- takım ----------------
+
+class KulupGirdi(BaseModel):
+    club: int | str
+
+
+class TakimGirdi(KulupGirdi):
+    last: int = Field(10, ge=3, le=60)
+
+
+@arac("team_analysis", TakimGirdi)
+@_cozumlu
+def takim_analizi(g, v):
+    """Takımın son maçları: form, diziliş sıklığı, muhtemel 11, kilit oyuncular, gol dakikaları ve türleri, şutlar, eksikler."""
+
+    from opponent_routes import get_opponent
+
+    return get_opponent(kulup_coz(g.club, v), last=g.last)
+
+
+@arac("next_match", KulupGirdi)
+@_cozumlu
+def sonraki_mac(g, v):
+    """Takımın oynanmamış ilk maçı (FotMob fikstürü): tarih, rakip, iç saha/deplasman, turnuva."""
+
+    from ingest.fotmob.fixtures import hedefler
+    from ingest.parquet_store import latest_snapshot
+    from opponent import sonraki_mac as bul
+    from opponent_routes import kulup_bilgisi
+
+    kid = kulup_coz(g.club, v)
+    conn = get_connection()
+    try:
+        from psycopg2.extras import RealDictCursor
+
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            kulup = kulup_bilgisi(cur, kid)
+            cur.execute("SELECT id, fotmob_id FROM core.clubs WHERE fotmob_id IS NOT NULL;")
+            fm_kulup = {r["fotmob_id"]: r["id"] for r in cur.fetchall()}
+    finally:
+        conn.close()
+
+    if not kulup["fotmob_id"]:
+        return {"ok": False, "reason": "no_data", "detail": "club_not_on_fotmob", "club": kulup}
+
+    parcalar = [pd.read_parquet(y) for k in hedefler() if (y := latest_snapshot("fotmob", "fixtures", k))]
+    if not parcalar:
+        return {"ok": False, "reason": "no_data", "detail": "fixtures_not_collected", "club": kulup}
+
+    mac = bul(pd.concat(parcalar, ignore_index=True), kulup["fotmob_id"], date.today())
+    if mac is None:
+        return {"ok": False, "reason": "no_data", "detail": "no_upcoming_match", "club": kulup}
+
+    return {"ok": True, "club": kulup, "match": {**mac, "opponent_club_id": fm_kulup.get(mac["opponent_fotmob_id"])}}
+
+
+class TahminGirdi(BaseModel):
+    home: int | str
+    away: int | str
+
+
+@arac("predict_match", TahminGirdi)
+@_cozumlu
+def mac_tahmini(g, v):
+    """İki takım arasındaki maç için galibiyet/beraberlik/mağlubiyet olasılığı, gol beklentisi, olası skorlar."""
+
+    from opponent_routes import predict_match
+
+    ev, dep = kulup_coz(g.home, v), kulup_coz(g.away, v)
+    if ev == dep:
+        return {"ok": False, "reason": "same_team"}
+    return predict_match(home=ev, away=dep)
+
+
+# ---------------- izleme listesi ----------------
+
+class BosGirdi(BaseModel):
+    pass
+
+
+@arac("watchlist", BosGirdi)
+def izleme_listesi(g):
+    """İzleme listesindeki oyuncular ve uyarıları (sakatlık, sözleşme bitişi, değer değişimi)."""
+
+    from watchlist_routes import get_watchlist
+
+    return get_watchlist()
+
+
+class IzlemeGirdi(OyuncuGirdi):
+    note: str | None = Field(None, max_length=500)
+
+
+@arac("watchlist_add", IzlemeGirdi)
+@_cozumlu
+def izlemeye_ekle(g, v):
+    """Oyuncuyu izleme listesine ekler (zaten varsa notu günceller)."""
+
+    from watchlist_routes import Not, put_watchlist
+
+    pid = oyuncu_coz(g.player, g.club, v)
+    put_watchlist(pid, Not(note=g.note))
+    return {"ok": True, "player": _kimlik(_profil(pid))}
+
+
+@arac("watchlist_remove", OyuncuGirdi)
+@_cozumlu
+def izlemeden_cikar(g, v):
+    """Oyuncuyu izleme listesinden çıkarır."""
+
+    from watchlist_routes import delete_watchlist
+
+    pid = oyuncu_coz(g.player, g.club, v)
+    delete_watchlist(pid)
+    return {"ok": True, "player": _kimlik(_profil(pid))}

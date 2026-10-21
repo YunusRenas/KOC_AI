@@ -1,0 +1,42 @@
+# KOÇ AI asistanı - sınav soruları
+#
+# Bu sorular modelin EĞİTİMİNDE KULLANILMAZ; sadece başarısını ölçmek için saklanır.
+#
+# - Her satıra bir soru yaz (40-50 soru yeterli, fazlası daha iyi).
+# - Gerçekten soracağın gibi yaz: kısa/uzun, kısaltma, yazım hatası serbest.
+# - Farklı konular: oyuncu bulma, oyuncu bilgisi, karşılaştırma, rakip analizi,
+#   maç tahmini, izleme listesi, "acaba bunu da yapar mı?" dediklerin.
+# - 8-10 tanesi İngilizce olsun (koçlar İngilizce de kullanacaksa).
+# - Sistem yapabilir mi diye düşünme; yapamayacağı sorular da ölçüm için değerli.
+# - # ile başlayan satırlar dikkate alınmaz.
+
+1-fenerde oynayan irfancan kaç yaşında.
+2-barselonanın bundan sonraki hafta oynayacağı takımın genel dizlişi hocası ve dikkat çeken oyuncuları.
+3-23 yaş altı fiziksel olarak güçlü fizisel özellikerli yerinde samsunspor klasmanında oyuncuları balkanlardan sırala.
+4-bonservisi olmayan Avrupanın 1.liglerinde oynayan oyuncuları sırala 
+5-..... oyuncunun son yılında kaç maça çıktığı ve diğer bütün istatislikerlini ver.
+6-...… oyuncu hakkında bilgi ver.
+7-avrupada en çok koşan takım kim ve Avrupada en çok koşan takımların sıralaması ortalama olarak ver.
+8-.... takımının genel maç taktiği ne.
+9- sence … takımı nasıl bir taktikle karşımıza çıkacak.
+10-elimdeki kadro ile nasıl bir diziliş ile çıkmalıyım.
+11- …… takımını dizlişi bu bu dizlişe nasıl bir baskı şeması çizmeliyim.
+12-güncel avrupa liglerinde başarı sırasının ilk sıralarında atıyorum ilk 5 sırasında olan takımların dizlişleri oyun felsefeleri ve hangi oyuncularla nasıl oynadıklarını bana söyle.
+13-lige 2 de performansı ile dikkat çeken 25 yaş altı futbolcular.
+14-…. dizlişinde stoper ikilisi nasıl olmalı.
+15-rakip takıma nasıl bir duran top taktiği ile çıkmalıyız.
+16-rakip takım maçın 75.dakiası sonrası kaç gol atmış.attığı gollerin kaçı bu periyotta geldi.
+17-.... takımı bu sene çıktığı maçlarda attığı gollerin maç geneline yansıması.hangi periyotta daha çok gol atmış hangi periyotta daha çok gol yemiş.
+18-.... takımı fiziksel olarak maçların hangi dakikalrında yoruluyor.
+19-.... oyuncusunun … oyuncusuna göre artıları ve eksileri neler.
+20-.... yerine takıma hangi oyuncuyu alabiliriz bütçe olarak takımla orantılı öneriler ver.
+21-... oyuncusu bir önceki takımında neden başarısız oldu hocası mı oynatmadı yoksa dizliş mi tutmadı.
+22-.... oyuncusu hangi mevkte ve hangi dizlişlerde çevresinde hangi tarzda oyuncularla rahat oynar.
+23-..... oyuncusunun sakatlık riski ve sakatlık geçmişi hangi dönem ne kadar maç kaçırdı.
+24-... oyuncusunun attığı gollerin kaçı penaltısız ve kaçı takımının ilk golü ya da ikinci golü.
+25-.... oyuncusnun attığı gollerin kaçı skor değiştiren gol .
+26-.... oyuncusunun topu verimli dikine kullanma yüzdesi.
+27-..... oyuncusunun hatlar arsı delici pas verme miktarı.
+28-..... oyuncusunun pas analizini yap.
+29-..... oyuncusnun ısı haritasını çıkar .
+30-.... son oynadığı maçtan dizlişlerini alarak pozisyon ortalamsı çıkar ortalamasını çıkar. 

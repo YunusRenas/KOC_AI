@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { Activity, Columns3, Compass, History, Moon, Search, Star, Sun } from "lucide-react";
+import { Activity, Columns3, Compass, History, Moon, Search, Star, Sun, Swords } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink, Outlet } from "react-router";
@@ -12,6 +12,7 @@ const MENU = [
   { to: "/kesif", label: "nav.discover", icon: Compass, alt: true },
   { to: "/karsilastir", label: "nav.compare", icon: Columns3, alt: true },
   { to: "/izleme", label: "nav.watchlist", icon: Star, alt: true },
+  { to: "/rakip", label: "nav.opponent", icon: Swords, alt: true },
   { to: "/veri", label: "nav.dataHealth", icon: Activity, alt: false },
 ];
 const ALT_MENU = MENU.filter((m) => m.alt);

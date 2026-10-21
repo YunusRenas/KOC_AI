@@ -5,16 +5,16 @@ import { useState } from "react";
 import { api } from "../api/client";
 import { useDebounced } from "../lib/useDebounced";
 
-// İsimle oyuncu arayıp seçtiren kutu (Keşif: "buna benzeyen", Karşılaştırma: "oyuncu ekle")
-export function PlayerPicker({ onSelect, placeholder, label, exclude = [] }) {
+// İsimle arayıp seçtiren kutu. ara: (metin, {signal}) → [{id, name, detail}]
+function AramaKutusu({ anahtar, ara, onSelect, placeholder, label, exclude = [] }) {
   const [metin, setMetin] = useState("");
   const aranan = useDebounced(metin.trim(), 300);
   const oneriler = useQuery({
-    queryKey: ["players", "search", { q: aranan, limit: 6 }],
-    queryFn: ({ signal }) => api.searchPlayers({ q: aranan, limit: 6 }, { signal }),
+    queryKey: [...anahtar, aranan],
+    queryFn: ({ signal }) => ara(aranan, { signal }),
     enabled: aranan.length >= 2,
   });
-  const liste = (oneriler.data?.players ?? []).filter((o) => !exclude.includes(o.id));
+  const liste = (oneriler.data ?? []).filter((o) => !exclude.includes(o.id));
 
   return (
     <div className="relative">
@@ -31,10 +31,10 @@ export function PlayerPicker({ onSelect, placeholder, label, exclude = [] }) {
         <ul className="absolute z-10 mt-1 w-full overflow-hidden rounded-sm border border-line bg-panel shadow-lg">
           {liste.map((o) => (
             <li key={o.id}>
-              <button type="button" onClick={() => { onSelect(o.id); setMetin(""); }}
+              <button type="button" onClick={() => { onSelect(o.id, o); setMetin(""); }}
                       className="flex w-full justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-panel-2">
                 <span className="truncate">{o.name}</span>
-                <span className="shrink-0 text-xs text-muted">{o.club}</span>
+                <span className="shrink-0 text-xs text-muted">{o.detail}</span>
               </button>
             </li>
           ))}
@@ -42,4 +42,20 @@ export function PlayerPicker({ onSelect, placeholder, label, exclude = [] }) {
       )}
     </div>
   );
+}
+
+const oyuncuAra = async (q, opts) =>
+  (await api.searchPlayers({ q, limit: 6 }, opts)).players.map((o) => ({ id: o.id, name: o.name, detail: o.club }));
+
+const kulupAra = async (q, opts) =>
+  (await api.searchClubs(q, opts)).clubs.map((k) => ({ ...k, detail: k.competition }));
+
+// Keşif: "buna benzeyen", Karşılaştırma: "oyuncu ekle"
+export function PlayerPicker(props) {
+  return <AramaKutusu anahtar={["players", "picker"]} ara={oyuncuAra} {...props} />;
+}
+
+// Rakip analizi: rakip ve kendi takımın
+export function ClubPicker(props) {
+  return <AramaKutusu anahtar={["clubs", "search"]} ara={kulupAra} {...props} />;
 }

@@ -80,16 +80,52 @@ export function ShotMap({ shots, className }) {
          aria-label={t("charts.shotsAria", { shots: shots.length, goals: goller, xg: toplamXg.toFixed(2) })}>
       <rect x="-2" y="-2" width="72" height="56.5" fill="var(--turf)" rx="1" />
       <SahaCizgileri yari />
-      {shots.filter((s) => s.x != null && s.y != null && s.x >= 52.5).map((s) => {
+      {shots.filter((s) => s.x != null && s.y != null && s.x >= 52.5).map((s, i) => {
         const gol = s.result === "Goal";
         const r = 0.9 + 3.2 * Math.sqrt(s.xg || 0.01);
 
         return (
-          <circle key={s.shot_id} cx={68 - s.y} cy={105 - s.x} r={r}
+          <circle key={s.shot_id ?? i} cx={68 - s.y} cy={105 - s.x} r={r}
                   fill={gol ? "var(--accent)" : "transparent"}
                   stroke={gol ? "var(--accent)" : "var(--text)"} strokeWidth="0.45" opacity={gol ? 0.95 : 0.6}>
             <title>{`${s.minute}' ${d.shotResult[s.result] ?? s.result}, xG ${(s.xg ?? 0).toFixed(2)}`}</title>
           </circle>
+        );
+      })}
+    </svg>
+  );
+}
+
+function soyad(ad) {
+  const parcalar = (ad ?? "").trim().split(/\s+/);
+  return parcalar.length > 1 ? parcalar.slice(1).join(" ") : parcalar[0];
+}
+
+// Muhtemel ilk 11. FotMob yerleşimi: x 0 (kendi kalesi) → 1 (rakip kale), y 0 sol → 1 sağ.
+// Dikey sahada hücum yönü yukarı. Dolu daire: o konumda düzenli oynayan; boş daire: belirsiz.
+export function LineupPitch({ players, className }) {
+  const { t } = useTranslation();
+  const liste = players.map((p) => p.name).join(", ");
+
+  return (
+    <svg viewBox="-2 -2 72 109" className={className} role="img" aria-label={t("opponent.xiAria", { list: liste })}>
+      <rect x="-2" y="-2" width="72" height="109" fill="var(--turf)" rx="1" />
+      <SahaCizgileri />
+      {players.map((p) => {
+        const cx = 4 + p.y * 60;
+        const cy = 105 - p.x * 105;
+        const kesin = p.confidence >= 0.5;
+
+        return (
+          <g key={p.player_ref}>
+            <title>{`${p.name}: ${t("opponent.xiConfidence", { pct: Math.round(p.confidence * 100) })}`}</title>
+            <circle cx={cx} cy={cy} r="3.4" fill={kesin ? "var(--accent)" : "var(--turf)"}
+                    stroke="var(--accent)" strokeWidth="0.7" strokeDasharray={kesin ? undefined : "1.2 0.9"} />
+            <text x={cx} y={cy + 7.6} textAnchor="middle" fontSize="3.9" fill="var(--text)"
+                  style={{ fontFamily: "var(--font-display)" }}>
+              {soyad(p.name)}
+            </text>
+          </g>
         );
       })}
     </svg>

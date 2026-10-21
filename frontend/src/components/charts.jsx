@@ -132,3 +132,41 @@ export function PercentileBar({ label, value, per90, pct, birim }) {
     </div>
   );
 }
+
+// Gol zamanlaması: 15 dakikalık dilimler, atılan goller çizginin üstünde, yenenler altında.
+// timing: { bins: [[1,15],...], scored: [..], conceded: [..] }
+export function GoalTiming({ timing }) {
+  const { t } = useTranslation();
+  const enCok = Math.max(1, ...timing.scored, ...timing.conceded);
+  const dilimAdi = ([a, b]) => (b === 45 || b === 90 ? `${a}–${b}+` : `${a}–${b}`);
+  const ozet = timing.bins.map((b, i) => `${dilimAdi(b)}: ${timing.scored[i]}/${timing.conceded[i]}`).join(", ");
+  const yukseklik = (n) => `${n ? Math.max(6, (100 * n) / enCok) : 0}%`;
+
+  return (
+    <div>
+      <div className="grid grid-cols-6 gap-[2px]" role="img" aria-label={t("charts.goalTimingAria", { list: ozet })}>
+        {timing.bins.map((b, i) => (
+          <div key={b[0]} className="group relative flex flex-col items-center">
+            <span className="num h-4 text-xs">{timing.scored[i] || ""}</span>
+            <div className="flex h-16 w-full items-end justify-center">
+              <div className="w-3/5 rounded-t-[4px] bg-chart-for" style={{ height: yukseklik(timing.scored[i]) }} />
+            </div>
+            <div className="h-px w-full bg-line-strong" />
+            <div className="flex h-16 w-full items-start justify-center">
+              <div className="w-3/5 rounded-b-[4px] bg-chart-against" style={{ height: yukseklik(timing.conceded[i]) }} />
+            </div>
+            <span className="num h-4 text-xs">{timing.conceded[i] || ""}</span>
+            <span className="mt-1 text-[11px] text-muted">{dilimAdi(b)}</span>
+            <div className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 whitespace-nowrap rounded-sm border border-line bg-panel px-2 py-1 text-xs group-hover:block">
+              {t("charts.goalTimingTip", { range: dilimAdi(b), scored: timing.scored[i], conceded: timing.conceded[i] })}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+        <span className="flex items-center gap-1.5"><i className="inline-block size-2.5 rounded-[2px] bg-chart-for" /> {t("charts.scored")}</span>
+        <span className="flex items-center gap-1.5"><i className="inline-block size-2.5 rounded-[2px] bg-chart-against" /> {t("charts.conceded")}</span>
+      </div>
+    </div>
+  );
+}

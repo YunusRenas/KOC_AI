@@ -71,8 +71,21 @@ function bicimleyici(dil) {
     yuzde: (deger) => (deger === null || deger === undefined ? "—" : dil === "en" ? `${nf(0).format(deger)}%` : `%${nf(0).format(deger)}`),
     sayi: (deger) => (deger === null || deger === undefined ? "—" : nf(0).format(deger)),
     ulke: (ad) => countryName(ad, dil) ?? "—",
+    // FotMob dönüş tahmini İngilizce gelir: "Early November 2026" → "Kasım başı 2026"
+    donus(metin) {
+      const eslesme = /^(Early|Mid|Late)\s+([A-Za-z]+)\s+(\d{4})$/.exec(metin ?? "");
+      const ay = eslesme ? INGILIZCE_AYLAR.indexOf(eslesme[2].toLowerCase()) : -1;
+      if (dil === "en" || ay < 0) return DONUS_SABIT[dil]?.[metin] ?? metin;
+      const ayAdi = new Intl.DateTimeFormat(yerel, { month: "long" }).format(new Date(2000, ay, 1));
+      return `${ayAdi} ${DONEM[eslesme[1]]} ${eslesme[3]}`;
+    },
   };
 }
+
+const INGILIZCE_AYLAR = ["january", "february", "march", "april", "may", "june", "july", "august",
+                         "september", "october", "november", "december"];
+const DONEM = { Early: "başı", Mid: "ortası", Late: "sonu" };
+const DONUS_SABIT = { tr: { Doubtful: "Maça çıkması şüpheli", Unknown: "Belli değil" } };
 
 // Sayfalarda: const f = useFormat(); f.euro(1200000)
 export function useFormat() {

@@ -30,6 +30,9 @@
   --level-b: #7d9cc9;
   --chalk: rgb(230 237 247 / 0.16);  /* saha çizgileri */
   --turf: #12203a;
+  /* İki serili grafikler (lehte / aleyhte). Renk körlüğü dahil doğrulandı: dataviz validate_palette */
+  --chart-for: #20aa9d;
+  --chart-against: #c47d20;
   color-scheme: dark;
 }
 
@@ -50,6 +53,8 @@
   --level-b: #3f6aa8;
   --chalk: rgb(14 23 38 / 0.18);
   --turf: #e7eef0;
+  --chart-for: #00897b;
+  --chart-against: #a85f00;
   color-scheme: light;
 }
 
@@ -70,6 +75,8 @@
   --color-level-b: var(--level-b);
   --color-chalk: var(--chalk);
   --color-turf: var(--turf);
+  --color-chart-for: var(--chart-for);
+  --color-chart-against: var(--chart-against);
 
   --font-sans: "Barlow", system-ui, sans-serif;
   --font-display: "Barlow Condensed", "Barlow", system-ui, sans-serif;

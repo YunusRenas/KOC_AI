@@ -7,6 +7,7 @@ const Player = lazy(() => import("./pages-v2/PlayerPage.jsx"));
 const Discover = lazy(() => import("./pages-v2/DiscoverPage.jsx"));
 const Compare = lazy(() => import("./pages-v2/ComparePage.jsx"));
 const Watchlist = lazy(() => import("./pages-v2/WatchlistPage.jsx"));
+const Opponent = lazy(() => import("./pages-v2/OpponentPage.jsx"));
 const DataHealth = lazy(() => import("./pages-v2/DataHealthPage.jsx"));
 const Legacy = lazy(() => import("./legacy/LegacyPage.jsx"));
 
@@ -32,6 +33,10 @@ export function LazyComparePage() {
 
 export function LazyWatchlistPage() {
   return <Bekle><Watchlist /></Bekle>;
+}
+
+export function LazyOpponentPage() {
+  return <Bekle><Opponent /></Bekle>;
 }
 
 export function LazyDataHealthPage() {

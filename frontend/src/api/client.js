@@ -97,4 +97,7 @@ export const api = {
   watchlistIds: (opts) => apiGet("/api/v2/watchlist/ids", null, opts),
   watchlistSave: (id, note) => gonder("PUT", `/api/v2/watchlist/${id}`, { note: note ?? null }),
   watchlistRemove: (id) => gonder("DELETE", `/api/v2/watchlist/${id}`),
+  searchClubs: (q, opts) => apiGet("/api/v2/clubs/search", { q, limit: 8 }, opts),
+  opponent: (id, last, opts) => apiGet(`/api/v2/opponent/${id}`, { last }, opts),
+  predict: (home, away, opts) => apiGet("/api/v2/match/predict", { home, away }, opts),
 };

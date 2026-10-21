@@ -23,6 +23,8 @@ def cagrilar(monkeypatch):
     monkeypatch.setattr(pipeline.transfermarkt, "run_injuries", kaydet("tm_sakatlik"))
     monkeypatch.setattr(pipeline.fotmob, "run_league", kaydet("fotmob"))
     monkeypatch.setattr(pipeline.fotmob_fikstur, "main", lambda ligler: kayit.append(("fikstur", None)))
+    monkeypatch.setattr(pipeline.fotmob_maclar, "run_league", kaydet("fotmob_mac"))
+    monkeypatch.setattr(pipeline.match_loader, "calistir", lambda: kayit.append(("mac_yukle", None)))
     monkeypatch.setattr(pipeline, "_yukle", kaydet("yukle"))
 
     return kayit
@@ -54,3 +56,12 @@ def test_sadece_fotmob_kaynagi(cagrilar):
 
     assert ("fotmob", "SRB1") in cagrilar
     assert not any(c[0] in ("kaggle", "tm_kadro", "tm_sakatlik") for c in cagrilar)
+
+
+def test_mac_detaylari_fiksturden_sonra_yukleme_en_sonda(cagrilar):
+    pipeline.haftalik(["SRB1", "KOS1"], kaynaklar=("fm",))
+
+    adlar = [c[0] for c in cagrilar]
+    assert adlar.index("fikstur") < adlar.index("fotmob_mac") < adlar.index("mac_yukle")
+    assert ("fotmob_mac", "KOS1") not in cagrilar          # FotMob Kosova'yı kapsamıyor
+    assert adlar[-1] == "mac_yukle"

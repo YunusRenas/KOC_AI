@@ -308,3 +308,195 @@ def parse_league_fixtures(html):
 
 def available_seasons(html):
     return list(page_props(html).get("allAvailableSeasons") or [])
+
+
+# ---------------- maç detayı (rakip analizi) ----------------
+
+# Takım istatistiklerinden alınanlar: FotMob anahtarı → bizim sütun
+_TAKIM_ISTATISTIKLERI = {
+    "BallPossesion": "possession",
+    "expected_goals": "xg",
+    "total_shots": "shots",
+    "ShotsOnTarget": "shots_on_target",
+    "big_chance": "big_chances",
+    "corners": "corners",
+}
+
+
+def _takim_istatistikleri(content):
+    """[ev, deplasman] istatistik sözlükleri. Detaylı veri olmayan liglerde boş kalır."""
+
+    sonuc = [{}, {}]
+    gruplar = ((((content.get("stats") or {}).get("Periods") or {}).get("All") or {}).get("stats")) or []
+
+    for grup in gruplar:
+        for kalem in grup.get("stats") or []:
+            sutun = _TAKIM_ISTATISTIKLERI.get(kalem.get("key"))
+            degerler = kalem.get("stats") or []
+
+            if not sutun or len(degerler) != 2 or kalem.get("type") == "title":
+                continue
+
+            for i in (0, 1):
+                if sutun not in sonuc[i] and degerler[i] is not None:
+                    # "219 (76%)" gibi metinlerde ilk sayı
+                    sonuc[i][sutun] = _sayi(str(degerler[i]).split(" ")[0])
+
+    return sonuc
+
+
+def _degisiklik_dakikasi(performans, tur):
+    for olay in (performans or {}).get("substitutionEvents") or []:
+        if olay.get("type") == tur:
+            return olay.get("time")
+
+    return None
+
+
+def parse_match(html):
+    """Bitmiş maç sayfası → {"match", "teams", "lineups", "events", "shots", "unavailable"}.
+
+    Kapsam lige göre değişir: üst liglerde hepsi, orta seviyede şut haritası yok, en
+    alt seviyede çoğu zaman sadece goller ve kartlar vardır (kadro listeleri boş döner).
+    Saha konumu (x: 0 kale → 1 rakip kale, y: 0-1 genişlik) FotMob'un yatay dizilişinden.
+    Şut koordinatları oyuncu şut haritasıyla aynı: x 0-105 (rakip kaleye doğru), y 0-68.
+    """
+
+    props = page_props(html)
+    genel = props.get("general") or {}
+    takimlar = (props.get("header") or {}).get("teams") or []
+    content = props.get("content") or {}
+
+    if len(takimlar) != 2 or not genel.get("matchId"):
+        raise ParseError("maç başlığı bulunamadı")
+
+    mac_id = int(genel["matchId"])
+    ev_id, dep_id = int(takimlar[0]["id"]), int(takimlar[1]["id"])
+    mac = {
+        "match_id": mac_id,
+        "league_fotmob_id": genel.get("leagueId"),
+        "parent_league_fotmob_id": genel.get("parentLeagueId"),
+        "date": _utc_tarih(genel.get("matchTimeUTCDate")),
+        "round": str(genel.get("matchRound")) if genel.get("matchRound") is not None else None,
+        "coverage": genel.get("coverageLevel"),
+        "home_fotmob_id": ev_id,
+        "home_name": takimlar[0].get("name"),
+        "away_fotmob_id": dep_id,
+        "away_name": takimlar[1].get("name"),
+        "home_goals": takimlar[0].get("score"),
+        "away_goals": takimlar[1].get("score"),
+        "finished": bool(genel.get("finished")),
+    }
+
+    dizilis = content.get("lineup") or {}
+    # "lastStarting11" vb. maç öncesi tahmindir; sadece gerçek kadro alınır
+    gercek = dizilis.get("lineupType") == "standard"
+    istatistik = _takim_istatistikleri(content)
+    takim_satirlari, kadrolar, eksikler = [], [], []
+
+    for i, (anahtar, takim_id) in enumerate((("homeTeam", ev_id), ("awayTeam", dep_id))):
+        t = dizilis.get(anahtar) or {}
+
+        takim_satirlari.append({
+            "match_id": mac_id,
+            "team_fotmob_id": takim_id,
+            "is_home": i == 0,
+            "formation": t.get("formation") if gercek else None,
+            "coach": (t.get("coach") or {}).get("name"),
+            "team_rating": _sayi(t.get("rating")),
+            **{s: istatistik[i].get(s) for s in _TAKIM_ISTATISTIKLERI.values()},
+        })
+
+        for ilk11, liste in ((True, t.get("starters")), (False, t.get("subs"))):
+            for o in (liste or []) if gercek else []:
+                performans = o.get("performance") or {}
+                yerlesim = o.get("horizontalLayout") or {}
+                girdi = _degisiklik_dakikasi(performans, "subIn")
+
+                if not ilk11 and girdi is None:
+                    continue  # oyuna girmeyen yedek
+
+                kadrolar.append({
+                    "match_id": mac_id,
+                    "team_fotmob_id": takim_id,
+                    "player_fotmob_id": int(o["id"]),
+                    "name": o.get("name"),
+                    "starter": ilk11,
+                    "position_id": o.get("positionId"),
+                    "usual_position_id": o.get("usualPlayingPositionId"),
+                    "x": _sayi(yerlesim.get("x")) if ilk11 else None,
+                    "y": _sayi(yerlesim.get("y")) if ilk11 else None,
+                    "shirt": o.get("shirtNumber"),
+                    "rating": _sayi(performans.get("rating")),
+                    "minute_in": 0 if ilk11 else girdi,
+                    "minute_out": _degisiklik_dakikasi(performans, "subOut"),
+                })
+
+        for o in t.get("unavailable") or []:
+            durum = o.get("unavailability") or {}
+            eksikler.append({
+                "match_id": mac_id,
+                "team_fotmob_id": takim_id,
+                "player_fotmob_id": int(o["id"]),
+                "name": o.get("name"),
+                "type": durum.get("type"),                    # injury, suspension ...
+                "expected_return": durum.get("expectedReturn"),
+            })
+
+    sutlar = []
+
+    for s in (content.get("shotmap") or {}).get("shots") or []:
+        sutlar.append({
+            "match_id": mac_id,
+            "team_fotmob_id": s.get("teamId"),
+            "shot_id": s.get("id"),
+            "player_fotmob_id": s.get("playerId"),
+            "minute": s.get("min"),
+            "x": _sayi(s.get("x")),
+            "y": _sayi(s.get("y")),
+            "xg": _sayi(s.get("expectedGoals")),
+            "xgot": _sayi(s.get("expectedGoalsOnTarget")),
+            "result": s.get("eventType"),
+            "situation": s.get("situation"),
+            "shot_type": s.get("shotType"),
+            "own_goal": bool(s.get("isOwnGoal")),
+        })
+
+    olaylar = []
+
+    for e in (((content.get("matchFacts") or {}).get("events") or {}).get("events")) or []:
+        tur = e.get("type")
+
+        if e.get("isPenaltyShootoutEvent") or tur not in ("Goal", "Card"):
+            continue
+
+        if tur == "Goal":
+            durum = (e.get("shotmapEvent") or {}).get("situation")
+            penalti = durum == "Penalty" or "penalty" in str(e.get("goalDescriptionKey") or "").lower()
+            tur_adi = "own_goal" if e.get("ownGoal") else "goal"
+        else:
+            kart = str(e.get("card") or "").lower()
+            tur_adi = {"yellow": "yellow", "red": "red", "yellowred": "second_yellow"}.get(kart, kart or "card")
+            durum, penalti = None, False
+
+        olaylar.append({
+            "match_id": mac_id,
+            # Gollerde isHome golün yazıldığı taraf (kendi kalesine golde de skoru artan taraf)
+            "team_fotmob_id": ev_id if e.get("isHome") else dep_id,
+            "type": tur_adi,
+            "minute": e.get("time"),
+            "added": e.get("overloadTime") or 0,
+            "player_fotmob_id": e.get("playerId") or (e.get("player") or {}).get("id"),
+            "assist_fotmob_id": e.get("assistPlayerId"),
+            "situation": durum,
+            "penalty": penalti,
+        })
+
+    return {
+        "match": mac,
+        "teams": takim_satirlari,
+        "lineups": kadrolar,
+        "events": olaylar,
+        "shots": sutlar,
+        "unavailable": eksikler,
+    }

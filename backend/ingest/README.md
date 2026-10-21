@@ -25,8 +25,10 @@ FotMob sayfaları ───────┘                │
 | `kaggle_tm.py` | Kaggle veri seti → Parquet (sadece yeni sürüm varsa indirir) |
 | `transfermarkt/` | Lig → kulüpler → detaylı kadro; oyuncu sakatlık geçmişi |
 | `fotmob/` | Lig → takımlar → kadro → oyuncu sayfası (istatistik, maçlar, şutlar, pozisyon) |
+| `fotmob/matches.py` | Bu sezonun bitmiş maçları: diziliş, ilk 11 (saha konumlu), goller/kartlar, şut haritası, eksikler |
 | `matching.py` | FotMob ↔ Transfermarkt oyuncu/kulüp eşleştirme |
 | `loader.py` | Parquet → `core` tabloları, `is_active` hesaplama |
+| `match_loader.py` | Takım maç verisi (Kaggle son 3 sezon + FotMob bu sezon) → `core.team_matches`, `match_players`, `match_events`, `match_shots`, `team_unavailable` |
 | `kaggle_loader.py` | Kadrodaki oyuncuların Kaggle geçmişi: değer, transfer, sezon özetleri |
 | `pipeline.py` | Tüm zinciri sırayla çalıştırır (haftalık / günlük) |
 | `scheduler.py` | Zamanlanmış çalıştırma (her gün 06:00, pazartesi 02:00) |
@@ -40,6 +42,8 @@ FotMob sayfaları ───────┘                │
 python -m ingest.pipeline haftalik --kaynak fm MKD1 # tek kaynak, tek lig
 python -m ingest.loader BUL1                        # sadece yükleme (indirme yok)
 python -m ingest.kaggle_loader                      # Kaggle geçmişini yükle (indirme yok)
+python -m ingest.fotmob.matches TUR1                # bir ligin bu sezonki maç detayları
+python -m ingest.match_loader                       # rakip analizi tablolarını yeniden yaz
 python -m ingest.dogrula                            # doğrulama raporu
 python migrate.py                                   # veritabanı şemasını güncelle
 ```

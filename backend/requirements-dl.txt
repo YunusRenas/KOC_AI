@@ -1,0 +1,5 @@
+# Derin öğrenme (Aşama 8 niyet modeli, Aşama 9 autoencoder). Büyük olduğu için ayrı:
+# CI ve Docker imajı bunları kurmaz; model eğitecek makinede kurulur.
+#   pip install -r requirements-dl.txt --extra-index-url https://download.pytorch.org/whl/cu130
+torch==2.14.1
+transformers==5.18.0

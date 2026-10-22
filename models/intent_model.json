@@ -1,0 +1,109 @@
+{
+  "model": "intent_model",
+  "trained_at": "2026-10-22T14:38:59.587221+00:00",
+  "winner": "ensemble_ml_dl",
+  "labels": [
+    "player_profile",
+    "player_stats",
+    "player_injuries",
+    "player_goals",
+    "compare_players",
+    "find_players",
+    "similar_players",
+    "team_analysis",
+    "next_match",
+    "predict_match",
+    "watchlist_show",
+    "watchlist_add",
+    "watchlist_remove",
+    "tactical_advice",
+    "greeting_help",
+    "out_of_scope"
+  ],
+  "threshold": 0.0,
+  "metrics": {
+    "ml_tfidf_logreg": {
+      "test_accuracy": 0.7411,
+      "test_macro_f1": 0.7201,
+      "threshold": 0.9,
+      "coverage_at_threshold": 0.2656,
+      "precision_at_threshold": 0.9549,
+      "dev_accuracy": 1.0,
+      "dev_top2": 1.0,
+      "dev_errors": [],
+      "cpu_ms_per_query": 4.1
+    },
+    "dl_e5_small": {
+      "test_accuracy": 0.8245,
+      "test_macro_f1": 0.8175,
+      "threshold": 0.0,
+      "coverage_at_threshold": 1.0,
+      "precision_at_threshold": 0.8245,
+      "dev_accuracy": 0.9667,
+      "dev_top2": 0.9667,
+      "dev_errors": [
+        {
+          "no": 29,
+          "masked": "OYUNCUADI oyuncusnun isi haritasini cikar",
+          "expected": "out_of_scope",
+          "predicted": "watchlist_remove",
+          "p": 0.983
+        }
+      ],
+      "cpu_ms_per_query": 64.54
+    },
+    "dl_e5_embed_logreg": {
+      "test_accuracy": 0.8161,
+      "test_macro_f1": 0.8152,
+      "threshold": 0.85,
+      "coverage_at_threshold": 0.4594,
+      "precision_at_threshold": 0.9524,
+      "dev_accuracy": 0.9333,
+      "dev_top2": 0.9667,
+      "dev_errors": [
+        {
+          "no": 12,
+          "masked": "guncel avrupa liglerinde basari sirasinin ilk siralarinda atiyorum ilk 5 sirasinda olan takimlarin dizlisleri oyun felsefeleri ve hangi oyuncularla nasil oynadiklarini bana soyle",
+          "expected": "out_of_scope",
+          "predicted": "tactical_advice",
+          "p": 0.505
+        },
+        {
+          "no": 29,
+          "masked": "OYUNCUADI oyuncusnun isi haritasini cikar",
+          "expected": "out_of_scope",
+          "predicted": "player_profile",
+          "p": 0.273
+        }
+      ],
+      "cpu_ms_per_query": 19.31
+    },
+    "ensemble_ml_dl": {
+      "test_accuracy": 0.8302,
+      "test_macro_f1": 0.8236,
+      "threshold": 0.0,
+      "coverage_at_threshold": 1.0,
+      "precision_at_threshold": 0.8302,
+      "dev_accuracy": 0.9667,
+      "dev_top2": 1.0,
+      "dev_errors": [
+        {
+          "no": 29,
+          "masked": "OYUNCUADI oyuncusnun isi haritasini cikar",
+          "expected": "out_of_scope",
+          "predicted": "watchlist_remove",
+          "p": 0.607
+        }
+      ],
+      "cpu_ms_per_query": 69.4
+    }
+  },
+  "n_train": 6400,
+  "n_test": 1920,
+  "n_final": 8000,
+  "final_dev": {
+    "dev_accuracy": 1.0,
+    "dev_top2": 1.0,
+    "dev_errors": []
+  }
+}

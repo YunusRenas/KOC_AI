@@ -143,7 +143,7 @@ def _kelime(sk, ak):
 
     if sk == ak:
         return 1.0
-    if len(sk) >= 4 and ak.startswith(sk) and len(sk) / len(ak) >= 0.5:
+    if len(sk) >= 5 and ak.startswith(sk) and len(sk) / len(ak) >= 0.5:
         return 0.97
     return fuzz.ratio(sk, ak) / 100.0
 

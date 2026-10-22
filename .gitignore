@@ -50,3 +50,5 @@ backend/data_lake/
 # Eğitilmiş model dosyaları yeniden üretilebilir (python -m ml.*); ölçümler .json olarak git'te
 models/*.txt
 models/*.joblib
+models/intent_dl/
+models/intent_dl_embed/

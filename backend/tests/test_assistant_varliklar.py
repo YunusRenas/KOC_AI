@@ -1,0 +1,100 @@
+import time
+from datetime import date
+
+import pytest
+
+import assistant.cozumle as cozumle
+from assistant.cozumle import normalize
+from assistant.varliklar import Varliklar, cikar, ek_soy, kurallar, sozlukte
+
+
+BUGUN = date(2026, 10, 21)
+
+
+@pytest.fixture
+def sahte_dizin(monkeypatch):
+    """Veritabanı olmadan çözümleme: küçük, sabit bir oyuncu/kulüp dizini."""
+
+    d = cozumle._Dizin()
+    oyuncular = [
+        (1, "İrfan Can Kahveci", 10, "Fenerbahçe", 2_500_000),
+        (2, "İrfan Can Eğribayat", 20, "Gençlerbirliği", 1_200_000),
+        (3, "Victor Osimhen", 30, "Galatasaray", 65_000_000),
+        (4, "Kerem Aktürkoğlu", 10, "Fenerbahçe", 18_000_000),
+        (5, "Marco Asensio", 10, "Fenerbahçe", 12_000_000),
+        (6, "Lamine Yamal", 40, "FC Barcelona", 200_000_000),
+        (7, "Hakan Atış", 50, "Kocaelispor", 300_000),
+        (8, "Lis Behrami", 60, "Ballkani", 200_000),
+    ]
+    d.oyuncular = [(i, ad, normalize(ad), k, ka, v) for i, ad, k, ka, v in oyuncular]
+    d.kulupler = [(10, "Fenerbahçe", {"fenerbahce"}, 300_000_000), (40, "FC Barcelona", {"fc barcelona"}, 900_000_000),
+                  (70, "Trabzonspor", {"trabzonspor"}, 180_000_000), (71, "Samsunspor", {"samsunspor"}, 60_000_000)]
+    d.tm_kulup = {36: 10, 131: 40, 449: 70}
+    d._zaman = time.monotonic()
+    monkeypatch.setattr(cozumle, "DIZIN", d)
+    return d
+
+
+def _kural(metin):
+    v = Varliklar()
+    kurallar(normalize(metin.replace("2,5", "2d5").replace("1.85", "1d85")), v, BUGUN)
+    return v
+
+
+@pytest.mark.parametrize("metin, beklenen", [
+    ("23 yaş altı", {"age_max": 22}), ("25 yaşından küçük", {"age_max": 24}), ("u21 oyuncular", {"age_max": 20}),
+    ("30 yaş üstü", {"age_min": 31}), ("21 25 yaş arası", {"age_min": 21, "age_max": 25}),
+    ("5 milyon", {"max_value": 5_000_000}), ("500 bin euro", {"max_value": 500_000}),
+    ("2,5 milyon", {"max_value": 2_500_000}), ("beş milyon", {"max_value": 5_000_000}),
+    ("1.85 üstü", {"min_height_cm": 185}), ("uzun boylu stoper", {"min_height_cm": 185, "position": "Defender"}),
+    ("bonservisi olmayan", {"contract_until_max": date(2027, 6, 30)}),
+    ("lige 2 de", {"competitions": ["FRA2"]}), ("balkanlardan", {"regions": ["balkans"]}),
+    ("avrupanın 1.liglerinde", {"regions": ["top5"]}), ("sol ayaklı", {"foot": "left"}),
+])
+def test_kurallar(metin, beklenen):
+    filtre = _kural(metin).filters
+    assert {k: filtre.get(k) for k in beklenen} == beklenen
+
+
+def test_donem_ve_konu():
+    v = _kural("son 10 maçta 75. dakikadan sonra kaç gol attı, dizilişi ve hocası")
+    assert v.last_n == 10 and v.minute_from == 75
+    assert {"formation", "coach"} <= set(v.aspects)
+
+
+def test_ek_soyma_ve_sozluk():
+    assert "barselona" in ek_soy("barselonanin")
+    assert sozlukte("takima") and sozlukte("oyuncuyu") and sozlukte("atmis")
+    # "yamali" → "ya" (bağlaç) değil: ad olarak kalmalı
+    assert not sozlukte("yamali")
+
+
+def test_kulup_baglami_ile_oyuncu(sahte_dizin):
+    v = cikar("fenerde oynayan irfancan kaç yaşında", BUGUN)
+    assert [c["id"] for c in v.clubs] == [10] and [p["id"] for p in v.players] == [1]
+    assert v.masked == "KULUPADI oynayan OYUNCUADI kac yasinda" and "age" in v.aspects
+
+
+def test_iki_oyuncu_ekli_ve_bitisik(sahte_dizin):
+    v = cikar("kerem aktürkoğlunun asensioya göre artıları ve eksileri neler", BUGUN)
+    assert [p["id"] for p in v.players] == [4, 5]
+    assert v.masked.startswith("OYUNCUADI OYUNCUADI gore")
+
+
+def test_iki_kulup_ve_fiil_cekimi_oyuncu_sanilmaz(sahte_dizin):
+    v = cikar("fener trabzon maçını kim kazanır", BUGUN)
+    assert [c["id"] for c in v.clubs] == [10, 70]
+
+    v = cikar("trabzon 75. dakikadan sonra kaç gol atmış", BUGUN)
+    assert v.players == [] and v.minute_from == 75      # "atmış" → Hakan Atış değil
+
+
+def test_belirsiz_ad_sorun_olarak_doner(sahte_dizin):
+    v = cikar("irfancan kaç maç oynadı", BUGUN)
+    assert v.players == [] and v.problems[0]["reason"] == "ambiguous"
+    assert {c["id"] for c in v.problems[0]["candidates"]} == {1, 2}
+
+
+def test_izleme_listesi_kelimeleri_ad_degil(sahte_dizin):
+    v = cikar("yamalı izleme listeme ekle", BUGUN)
+    assert [p["id"] for p in v.players] == [6] and v.problems == []

@@ -11,6 +11,7 @@ import { LineupPitch, ShotMap } from "../components/pitch";
 import { DataLevel, Empty, ErrorBox, Loading, Panel } from "../components/ui";
 import { useDomain, useFormat } from "../i18n";
 import { useMyTeam } from "../lib/useMyTeam";
+import { BizimDizilis, TaktikBolumu } from "./TaktikBolumu";
 
 const MAC_SAYILARI = [5, 10, 20, 38];
 const SONUC_RENGI = { W: "bg-accent text-accent-ink", D: "bg-line-strong text-text", L: "bg-warn text-bg" };
@@ -355,6 +356,12 @@ function Analiz({ id, son, benim, saha }) {
         <Panel title={saha === "ev" ? t("opponent.predictionHome", { team: club.name }) : t("opponent.predictionAway", { team: club.name })}>
           <Tahmin benim={benim} rakip={club} saha={saha} />
         </Panel>
+      )}
+
+      <TaktikBolumu rakipId={club.id} benim={benim} saha={saha} son={son} />
+
+      {benim && !kendisi && (
+        <Panel title={t("tactics.lineupTitle")}><BizimDizilis benim={benim} rakipId={club.id} /></Panel>
       )}
 
       {!a ? <Empty>{t("opponent.noMatches")}</Empty> : (

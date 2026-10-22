@@ -103,6 +103,7 @@ function soyad(ad) {
 
 // Muhtemel ilk 11. FotMob yerleşimi: x 0 (kendi kalesi) → 1 (rakip kale), y 0 sol → 1 sağ.
 // Dikey sahada hücum yönü yukarı. Dolu daire: o konumda düzenli oynayan; boş daire: belirsiz.
+// p.title verilirse ipucu metni o olur (diziliş önerisinde yuva + uyum).
 export function LineupPitch({ players, className }) {
   const { t } = useTranslation();
   const liste = players.map((p) => p.name).join(", ");
@@ -118,7 +119,7 @@ export function LineupPitch({ players, className }) {
 
         return (
           <g key={p.player_ref}>
-            <title>{`${p.name}: ${t("opponent.xiConfidence", { pct: Math.round(p.confidence * 100) })}`}</title>
+            <title>{p.title ?? `${p.name}: ${t("opponent.xiConfidence", { pct: Math.round(p.confidence * 100) })}`}</title>
             <circle cx={cx} cy={cy} r="3.4" fill={kesin ? "var(--accent)" : "var(--turf)"}
                     stroke="var(--accent)" strokeWidth="0.7" strokeDasharray={kesin ? undefined : "1.2 0.9"} />
             <text x={cx} y={cy + 7.6} textAnchor="middle" fontSize="3.9" fill="var(--text)"

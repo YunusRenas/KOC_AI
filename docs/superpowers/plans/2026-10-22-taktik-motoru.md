@@ -34,7 +34,7 @@
 
 ---
 
-### Görev 1: Koşul dili
+### Task 1: Koşul dili
 
 **Files:**
 - Create: `backend/taktik/__init__.py` (boş, tek satır docstring), `backend/taktik/kosul.py`
@@ -85,7 +85,7 @@ def test_yasak_ve_bozuk_kosullar_reddedilir(kotu):
 
 ---
 
-### Görev 2: Sinyaller — maç verisinden (genel, zamanlama, gol türü, şut, diziliş, oyuncular, disiplin)
+### Task 2: Sinyaller — maç verisinden (genel, zamanlama, gol türü, şut, diziliş, oyuncular, disiplin)
 
 **Files:**
 - Create: `backend/taktik/sinyaller.py`
@@ -121,7 +121,7 @@ def test_yasak_ve_bozuk_kosullar_reddedilir(kotu):
 
 ---
 
-### Görev 3: Sinyaller — oyuncu istatistiklerinden (baskı, bek hücum katkısı, oyun kurma, fiziksel, `biz.` yüzdelikleri)
+### Task 3: Sinyaller — oyuncu istatistiklerinden (baskı, bek hücum katkısı, oyun kurma, fiziksel, `biz.` yüzdelikleri)
 
 **Files:**
 - Modify: `backend/taktik/sinyaller.py`
@@ -144,7 +144,7 @@ def test_yasak_ve_bozuk_kosullar_reddedilir(kotu):
 
 ---
 
-### Görev 4: Şablon, güven notu ve kural kitabı
+### Task 4: Şablon, güven notu ve kural kitabı
 
 **Files:**
 - Create: `backend/taktik/sablon.py`, `backend/taktik/kitap.py`
@@ -173,7 +173,7 @@ def test_yasak_ve_bozuk_kosullar_reddedilir(kotu):
 
 ---
 
-### Görev 5: Veri yükleme
+### Task 5: Veri yükleme
 
 **Files:**
 - Create: `backend/taktik/veri.py`
@@ -190,7 +190,7 @@ def test_yasak_ve_bozuk_kosullar_reddedilir(kotu):
 
 ---
 
-### Görev 6: Motor ve API
+### Task 6: Motor ve API
 
 **Files:**
 - Create: `backend/taktik/motor.py`, `backend/taktik_routes.py`
@@ -217,7 +217,7 @@ def test_yasak_ve_bozuk_kosullar_reddedilir(kotu):
 
 ---
 
-### Görev 7: Taslak kural kitabı ve bilgi kartları
+### Task 7: Taslak kural kitabı ve bilgi kartları
 
 **Files:**
 - Create: `backend/taktik/kurallar/{savunma,hucum,duran_top,baski,son_dakikalar,eksikler,eslesmeler,dizilis}.yaml`, `backend/taktik/kartlar.yaml`, `backend/taktik/dagilim.py`
@@ -234,7 +234,7 @@ def test_yasak_ve_bozuk_kosullar_reddedilir(kotu):
 
 ---
 
-### Görev 8: Kadroya göre diziliş (B)
+### Task 8: Kadroya göre diziliş (B)
 
 **Files:**
 - Create: `backend/taktik/dizilis.py`, `backend/taktik/dizilis_kaliplari.yaml`
@@ -262,7 +262,7 @@ def test_yasak_ve_bozuk_kosullar_reddedilir(kotu):
 
 ---
 
-### Görev 9: Asistan bağlantısı
+### Task 9: Asistan bağlantısı
 
 **Files:**
 - Modify: `backend/assistant/varliklar.py` (diziliş metni `formation_text` ve taktik konusu `tactic_topic` çıkarımı), `backend/assistant/asistan.py` (`karar` içinde `tactical_advice` yönlendirmesi), `backend/assistant/araclar.py` (`tactics` aracı), `backend/assistant/cevap.py` (`_taktik`)
@@ -288,7 +288,7 @@ def test_yasak_ve_bozuk_kosullar_reddedilir(kotu):
 
 ---
 
-### Görev 10: Arayüz — /rakip "Taktik" bölümü ve /kurallar sayfası
+### Task 10: Arayüz — /rakip "Taktik" bölümü ve /kurallar sayfası
 
 **Files:**
 - Modify: `frontend/src/api/client.js` (`api.tactics(id, {vs, last, lang, topic, venue})`, `api.tacticsLineup(own, {vs, lang})`, `api.tacticsRules()`), `frontend/src/pages-v2/OpponentPage.jsx` (`Analiz` içine `<Taktik>` bölümü, `id="taktik"`), `frontend/src/router.jsx` + `frontend/src/lazyPages.jsx` (`kurallar` yolu), `frontend/src/layout/*` (gezinme bağlantısı — mevcut menü bileşeni), `frontend/src/i18n/tr.js`, `frontend/src/i18n/en.js` (`tactics.*`, `rules.*`, `nav.rules`)
@@ -306,7 +306,7 @@ def test_yasak_ve_bozuk_kosullar_reddedilir(kotu):
 
 ---
 
-### Görev 11: Doğrulama, eşik ayarı ve kılavuz
+### Task 11: Doğrulama, eşik ayarı ve kılavuz
 
 **Files:**
 - Create: `docs/taktik_motoru.md` (yeni kural/kart nasıl eklenir: biçim, sinyal listesi, koşul dili, şablon biçimleri, güven, `python -m taktik.dagilim`, /kurallar sayfası), `backend/taktik/dogrula.py` (`python -m taktik.dogrula KULUP_ID...` → her tetiklenen kuralın gerekçesindeki sayıları `/api/v2/opponent` değerleriyle yan yana yazdırır)

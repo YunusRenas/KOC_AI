@@ -52,3 +52,6 @@ models/*.txt
 models/*.joblib
 models/intent_dl/
 models/intent_dl_embed/
+
+# Plan yürütme çalışma alanı (ledger, brief)
+.superpowers/

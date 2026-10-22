@@ -1,0 +1,44 @@
+# Baskı (pres). Not: elimizde PPDA yok; baskı dilimi muhtemel 11'in "hücum bölgesinde top kazanma"
+# toplamının ligdeki diğer takımlara göre yüzdeliği (dolaylı ölçüm).
+
+- id: onde-baskili-rakip
+  baslik: {tr: "Rakip önde baskı yapıyor", en: "They press high"}
+  taraf: rakip
+  durum: taslak
+  yazar: claude
+  oncelik: 1
+  kosul: rakip.baski_dilimi >= 75 ve rakip.mac_sayisi >= 5
+  oneri:
+    tr: "Kaleciden kısa oyunda risk alma: baskıyı ya uzun topla santrfora ve ikinci toplara ya da kaleci + iki stoper + düşen ön libero ile üçüncü adam kombinasyonuyla aş. Rakibin önde bıraktığı boşluğa ikinci forvet ya da 10 numara koşsun."
+    en: "Do not take risks playing short from the goalkeeper: bypass the press either with long balls to the striker and second balls, or with third-man combinations using the keeper, two centre-backs and a dropping holding midfielder. Have a second striker or number 10 attack the space behind their press."
+  neden:
+    tr: "{rakip.ad} hücum bölgesinde top kazanmada ligin {rakip.baski_dilimi:sira} diliminde."
+    en: "{rakip.ad} are in the league's {rakip.baski_dilimi:sira} percentile for winning the ball in the final third."
+
+- id: geride-bekleyen-rakip
+  baslik: {tr: "Rakip geride bekliyor", en: "They do not press"}
+  taraf: rakip
+  durum: taslak
+  yazar: claude
+  oncelik: 3
+  kosul: rakip.baski_dilimi <= 25 ve rakip.mac_sayisi >= 5
+  oneri:
+    tr: "Stoperlerle topu rahatça taşı, orta sahada sayısal üstünlük kur; oyunu geriden sabırla kur."
+    en: "Let your centre-backs carry the ball forward and create numerical superiority in midfield; build patiently from the back."
+  neden:
+    tr: "{rakip.ad} hücum bölgesinde top kazanmada ligin {rakip.baski_dilimi:sira} diliminde."
+    en: "{rakip.ad} are only in the league's {rakip.baski_dilimi:sira} percentile for winning the ball in the final third."
+
+- id: oyun-kurucuyu-baskila
+  baslik: {tr: "Oyun kurucuyu baskıla", en: "Press their playmaker"}
+  taraf: rakip
+  durum: taslak
+  yazar: claude
+  oncelik: 2
+  kosul: rakip.hat_kiran_pas_lideri >= 0.3 ve rakip.mac_sayisi >= 5
+  oneri:
+    tr: "{rakip.hat_kiran_pas_lideri:ad} rakibin oyun kurucusu: ona gölge markaj yap (pas açısını vücudunla kapat), topu aldığında hemen baskı kur ve oyunu başka oyuncuların kurmasına zorla."
+    en: "{rakip.hat_kiran_pas_lideri:ad} is their playmaker: shadow-mark them (block the passing lane with your body), press as soon as they receive and force others to build the play."
+  neden:
+    tr: "Rakibin hat kıran paslarının {rakip.hat_kiran_pas_lideri:yuzde|si} {rakip.hat_kiran_pas_lideri:ad} oyuncusundan geliyor."
+    en: "{rakip.hat_kiran_pas_lideri:yuzde} of their line-breaking passes come from {rakip.hat_kiran_pas_lideri:ad}."

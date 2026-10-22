@@ -1,0 +1,71 @@
+# Hücum: rakibin savunma zaaflarından yararlanma.
+
+- id: pozisyon-veren-savunma
+  baslik: {tr: "Rakip savunması pozisyon veriyor", en: "Their defence concedes chances"}
+  taraf: rakip
+  durum: taslak
+  yazar: claude
+  oncelik: 2
+  kosul: rakip.xg_yenen_ort >= 1.5 ve rakip.mac_sayisi >= 6
+  oneri:
+    tr: "Cesur hücum et: ceza sahasına daha çok oyuncu gönder, şut sayısını artır; rakip savunması baskı altında hata yapıyor."
+    en: "Attack with courage: commit more players into the box and take more shots; their defence makes mistakes under pressure."
+  neden:
+    tr: "{rakip.ad} maç başına {rakip.xg_yenen_ort:ondalik} beklenen gollük (xG) pozisyon veriyor."
+    en: "{rakip.ad} concede {rakip.xg_yenen_ort:ondalik} expected goals (xG) per match."
+
+- id: sag-bek-arkasi
+  baslik: {tr: "Sol kanattan bek arkasına", en: "In behind their right-back"}
+  taraf: rakip
+  durum: taslak
+  yazar: claude
+  oncelik: 2
+  kosul: rakip.sag_bek_hucum_dilimi >= 75 ve rakip.mac_sayisi >= 5
+  oneri:
+    tr: "Rakibin sağ beki hücuma çok katılıyor: topu kazanınca sol kanattan, onun bıraktığı boşluğa hızlı koşu ve dikine pas."
+    en: "Their right-back joins the attack a lot: when you win the ball, attack the space they leave with quick runs and vertical passes down your left."
+  neden:
+    tr: "Sağ bekleri orta ve ceza sahasında topla buluşmada aynı pozisyondakilerin {rakip.sag_bek_hucum_dilimi:sira} diliminde."
+    en: "Their right-back is in the {rakip.sag_bek_hucum_dilimi:sira} percentile for crosses and touches in the box."
+
+- id: sol-bek-arkasi
+  baslik: {tr: "Sağ kanattan bek arkasına", en: "In behind their left-back"}
+  taraf: rakip
+  durum: taslak
+  yazar: claude
+  oncelik: 2
+  kosul: rakip.sol_bek_hucum_dilimi >= 75 ve rakip.mac_sayisi >= 5
+  oneri:
+    tr: "Rakibin sol beki hücuma çok katılıyor: topu kazanınca sağ kanattan, onun bıraktığı boşluğa hızlı koşu ve dikine pas."
+    en: "Their left-back joins the attack a lot: when you win the ball, attack the space they leave with quick runs and vertical passes down your right."
+  neden:
+    tr: "Sol bekleri orta ve ceza sahasında topla buluşmada aynı pozisyondakilerin {rakip.sol_bek_hucum_dilimi:sira} diliminde."
+    en: "Their left-back is in the {rakip.sol_bek_hucum_dilimi:sira} percentile for crosses and touches in the box."
+
+- id: topa-sahip-rakip
+  baslik: {tr: "Rakip topu tutacak", en: "They will keep the ball"}
+  taraf: rakip
+  durum: taslak
+  yazar: claude
+  oncelik: 2
+  kosul: rakip.topa_sahip_olma >= 58 ve rakip.mac_sayisi >= 5
+  oneri:
+    tr: "Orta blokta kompakt dur, hatlar arası mesafe kısa olsun; topu kazanınca en fazla 3-4 pasta hücumu bitir, rakip yerleşmeden."
+    en: "Stay compact in a mid block with short distances between lines; when you win the ball, finish the attack within 3-4 passes before they reorganise."
+  neden:
+    tr: "{rakip.ad} maçlarda ortalama %{rakip.topa_sahip_olma:sayi} topa sahip oluyor."
+    en: "{rakip.ad} average {rakip.topa_sahip_olma:sayi}% possession."
+
+- id: kapanan-rakip
+  baslik: {tr: "Rakip kapanacak", en: "They will sit deep"}
+  taraf: rakip
+  durum: taslak
+  yazar: claude
+  oncelik: 2
+  kosul: rakip.topa_sahip_olma <= 42 ve rakip.mac_sayisi >= 5
+  oneri:
+    tr: "Sabırlı ol: topu iki kanat arasında hızlı değiştir, ceza sahası önünden şut ve ikinci toplar dene, duran topları iyi kullan; kontraya karşı arkada iki stoper ve bir ön libero kalsın."
+    en: "Be patient: switch play quickly from wing to wing, try shots and second balls from the edge of the box, use set pieces well; keep two centre-backs and a holding midfielder back against the counter."
+  neden:
+    tr: "{rakip.ad} maçlarda ortalama %{rakip.topa_sahip_olma:sayi} topa sahip oluyor."
+    en: "{rakip.ad} average only {rakip.topa_sahip_olma:sayi}% possession."

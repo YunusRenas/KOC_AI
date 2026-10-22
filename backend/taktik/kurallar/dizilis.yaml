@@ -1,0 +1,47 @@
+# Diziliş: rakibe göre hangi dizilişler öne çıkmalı. dizilis_etkisi, kadroya göre diziliş önerisinde
+# (B) o dizilişlerin puanına eklenir (yuva uyumu 0-1 ölçeğinde; 0,05 küçük, 0,1 belirgin etki).
+
+- id: uc-stoper-hava-topu
+  baslik: {tr: "Üç stoperli yapı düşün", en: "Consider a back three"}
+  taraf: iki_taraf
+  durum: taslak
+  yazar: claude
+  oncelik: 2
+  kosul: rakip.kafa_sut_payi >= 0.2 ve biz.en_iyi_hava_topu <= 60 ve rakip.mac_sayisi >= 5
+  oneri:
+    tr: "Rakip havadan tehlikeli, bizde hava topu gücü sınırlı: üç stoperli bir dizilişle ceza sahasında bir oyuncu fazla bulundur."
+    en: "They are dangerous in the air and we are not strong aerially: use a back three to have an extra defender in the box."
+  neden:
+    tr: "{rakip.ad} şutlarının {rakip.kafa_sut_payi:yuzde|si} kafa; bizim en iyi hava topu oyuncumuz {biz.en_iyi_hava_topu:sira} dilimde."
+    en: "{rakip.kafa_sut_payi:yuzde} of {rakip.ad}'s shots are headers; our best aerial player is in the {biz.en_iyi_hava_topu:sira} percentile."
+  dizilis_etkisi: {"3-5-2": 0.06, "5-3-2": 0.06, "3-4-3": 0.04}
+
+- id: tek-kanat-yuku
+  baslik: {tr: "Rakibin güçlü kanadını ikile", en: "Double up on their strong flank"}
+  taraf: rakip
+  durum: taslak
+  yazar: claude
+  oncelik: 2
+  kosul: (rakip.orta_yuku_sag >= 0.6 veya rakip.orta_yuku_sol >= 0.6) ve rakip.mac_sayisi >= 5
+  oneri:
+    tr: "Rakip ortalarının çoğunu tek kanattan açıyor: o tarafta bek + kanat orta saha ile ikili savunma yap; dört kişilik orta saha hattı bunu kolaylaştırır."
+    en: "Most of their crosses come from one flank: defend that side with full-back plus wide midfielder; a flat midfield four makes this easier."
+  neden:
+    tr: "{rakip.ad} ortalarının sağdan payı {rakip.orta_yuku_sag:yuzde}, soldan payı {rakip.orta_yuku_sol:yuzde}."
+    en: "{rakip.ad} deliver {rakip.orta_yuku_sag:yuzde} of their crosses from the right and {rakip.orta_yuku_sol:yuzde} from the left."
+  dizilis_etkisi: {"4-4-2": 0.05, "4-1-4-1": 0.05}
+
+- id: topa-sahip-rakibe-orta-saha
+  baslik: {tr: "Orta sahayı kalabalık tut", en: "Crowd the midfield"}
+  taraf: iki_taraf
+  durum: taslak
+  yazar: claude
+  oncelik: 2
+  kosul: rakip.topa_sahip_olma >= 56 ve biz.kazanma_olasiligi <= 0.45
+  oneri:
+    tr: "Rakip topu bizden çok tutacak ve favori: orta sahada beş oyuncuyla pas yollarını kapat, kontralarda tek forvete hızlı kanatlarla destek ver."
+    en: "They will dominate the ball and are favourites: block passing lanes with five in midfield and support the lone striker with quick wingers on the counter."
+  neden:
+    tr: "{rakip.ad} ortalama %{rakip.topa_sahip_olma:sayi} topa sahip oluyor; kazanma olasılığımız {biz.kazanma_olasiligi:yuzde}."
+    en: "{rakip.ad} average {rakip.topa_sahip_olma:sayi}% possession; our win probability is {biz.kazanma_olasiligi:yuzde}."
+  dizilis_etkisi: {"4-1-4-1": 0.06, "5-3-2": 0.04, "4-2-3-1": 0.03}

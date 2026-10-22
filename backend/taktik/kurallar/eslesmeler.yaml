@@ -1,0 +1,57 @@
+# Eşleşmeler: senin takımının güçlü yanları ile rakibin zaafları (kendi takımın seçiliyse çalışır).
+
+- id: hava-topu-avantaji
+  baslik: {tr: "Ortaları artır", en: "Cross more"}
+  taraf: iki_taraf
+  durum: taslak
+  yazar: claude
+  oncelik: 1
+  kosul: biz.en_iyi_hava_topu >= 80 ve rakip.yenen_kafa_sut_payi >= 0.18
+  oneri:
+    tr: "Kanatlardan orta sayısını artır, ceza sahasında hedef oyuncu {biz.en_iyi_hava_topu:ad} olsun; arka direğe de bir koşu ekle."
+    en: "Cross more from the wings with {biz.en_iyi_hava_topu:ad} as the target in the box, plus a far-post runner."
+  neden:
+    tr: "{biz.en_iyi_hava_topu:ad} hava topu kazanmada {biz.en_iyi_hava_topu:sira} dilimde; {rakip.ad} kalesine gelen şutların {rakip.yenen_kafa_sut_payi:yuzde|si} kafa vuruşu."
+    en: "{biz.en_iyi_hava_topu:ad} is in the {biz.en_iyi_hava_topu:sira} percentile for aerial duels; {rakip.yenen_kafa_sut_payi:yuzde} of the shots {rakip.ad} face are headers."
+
+- id: calimci-kanat-bek-arkasi
+  baslik: {tr: "Birebirci kanadını öne çıkar", en: "Unleash your dribbler"}
+  taraf: iki_taraf
+  durum: taslak
+  yazar: claude
+  oncelik: 2
+  kosul: biz.en_iyi_calimci_kanat >= 75 ve rakip.bek_hucum_dilimi >= 60
+  oneri:
+    tr: "{biz.en_iyi_calimci_kanat:ad} ile rakip beki birebire zorla; bek hücuma çıktığında topu hemen onun arkasına at."
+    en: "Isolate {biz.en_iyi_calimci_kanat:ad} against their full-back and play the ball into the space behind them whenever they push forward."
+  neden:
+    tr: "{biz.en_iyi_calimci_kanat:ad} başarılı çalımda {biz.en_iyi_calimci_kanat:sira} dilimde; rakip bekleri hücuma çıkmada {rakip.bek_hucum_dilimi:sira} dilimde."
+    en: "{biz.en_iyi_calimci_kanat:ad} is in the {biz.en_iyi_calimci_kanat:sira} percentile for dribbles; their full-backs are in the {rakip.bek_hucum_dilimi:sira} for attacking involvement."
+
+- id: favori-degiliz
+  baslik: {tr: "Önce kaybetmeme planı", en: "Avoid defeat first"}
+  taraf: iki_taraf
+  durum: taslak
+  yazar: claude
+  oncelik: 1
+  kosul: biz.kazanma_olasiligi <= 0.3
+  oneri:
+    tr: "Rakip daha güçlü: kompakt bir blokla başla, kontra ve duran topları ana silah yap, ilk golü yememeye odaklan."
+    en: "They are stronger: start with a compact block, make counters and set pieces your main weapons and focus on not conceding first."
+  neden:
+    tr: "Maç modeline göre kazanma olasılığımız {biz.kazanma_olasiligi:yuzde}."
+    en: "The match model gives us a {biz.kazanma_olasiligi:yuzde} chance of winning."
+
+- id: favoriyiz-rakip-kapanacak
+  baslik: {tr: "Favoriyiz: dinlenme savunmasını unutma", en: "Favourites: mind your rest defence"}
+  taraf: iki_taraf
+  durum: taslak
+  yazar: claude
+  oncelik: 2
+  kosul: biz.kazanma_olasiligi >= 0.6 ve rakip.topa_sahip_olma <= 45
+  oneri:
+    tr: "Topu biz yöneteceğiz ve rakip kapanacak: sabırlı ol; hücumdayken arkada her zaman iki stoper ve bir ön liberodan oluşan güvenlik hattı (dinlenme savunması) kalsın."
+    en: "We will have the ball and they will sit deep: be patient, and while attacking always keep a safety line of two centre-backs and a holding midfielder (rest defence)."
+  neden:
+    tr: "Kazanma olasılığımız {biz.kazanma_olasiligi:yuzde}; {rakip.ad} ortalama %{rakip.topa_sahip_olma:sayi} topa sahip oluyor."
+    en: "Our win probability is {biz.kazanma_olasiligi:yuzde}; {rakip.ad} average {rakip.topa_sahip_olma:sayi}% possession."

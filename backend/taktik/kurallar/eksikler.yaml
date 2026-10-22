@@ -1,0 +1,43 @@
+# Rakibin sakat / cezalı oyuncuları (FotMob eksik listesi + Transfermarkt güncel sakatlık).
+
+- id: kilit-oyuncu-eksik
+  baslik: {tr: "Rakibin kilit oyuncusu yok", en: "A key player is missing"}
+  taraf: rakip
+  durum: taslak
+  yazar: claude
+  oncelik: 1
+  kosul: rakip.kilit_eksik == True
+  oneri:
+    tr: "Rakibin en çok katkı veren oyuncularından biri eksik: o oyuncunun bölgesine yüklen ve yerine oynayacak oyuncuyu maçın başından test et."
+    en: "One of their most productive players is missing: attack that zone and test the replacement from the start."
+  neden:
+    tr: "{rakip.ad} kadrosunda {rakip.eksik_sayisi:sayi} eksik var; aralarında kilit oyunculardan biri bulunuyor."
+    en: "{rakip.ad} have {rakip.eksik_sayisi:sayi} absentees, including one of their key players."
+
+- id: stoper-eksik
+  baslik: {tr: "Rakipte stoper eksik", en: "Missing centre-back"}
+  taraf: rakip
+  durum: taslak
+  yazar: claude
+  oncelik: 2
+  kosul: '"Centre-Back" içinde rakip.eksik_pozisyonlar'
+  oneri:
+    tr: "Merkezden yüklen: yedek stopere hava toplarıyla ve arkasına koşularla erken baskı kur, santrforun onunla bire bir kalsın."
+    en: "Attack through the middle: test the stand-in centre-back early with aerial balls and runs in behind, and isolate your striker on him."
+  neden:
+    tr: "{rakip.ad} kadrosunda en az bir stoper sakat ya da cezalı."
+    en: "At least one {rakip.ad} centre-back is injured or suspended."
+
+- id: bek-eksik
+  baslik: {tr: "Rakipte bek eksik", en: "Missing full-back"}
+  taraf: rakip
+  durum: taslak
+  yazar: claude
+  oncelik: 2
+  kosul: '"Left-Back" içinde rakip.eksik_pozisyonlar veya "Right-Back" içinde rakip.eksik_pozisyonlar'
+  oneri:
+    tr: "Eksik bekin tarafından hücum et: o kanada en iyi birebir oyuncunu koy ve bek ile kanadın ikili oyunlarını artır."
+    en: "Attack the side of the missing full-back: put your best dribbler there and use full-back and winger overlaps."
+  neden:
+    tr: "{rakip.ad} kadrosunda en az bir bek sakat ya da cezalı."
+    en: "At least one {rakip.ad} full-back is injured or suspended."

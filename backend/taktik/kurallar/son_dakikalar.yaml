@@ -1,0 +1,57 @@
+# Maçın zamanlaması: hangi dakikalarda gol atıyor / yiyor, hoca ne zaman değişiklik yapıyor.
+
+- id: son-15-gol-yiyor
+  baslik: {tr: "Son 15 dakikada yüklen", en: "Push in the last 15 minutes"}
+  taraf: rakip
+  durum: taslak
+  yazar: claude
+  oncelik: 1
+  kosul: rakip.son15_yenen_payi >= 0.3 ve rakip.mac_sayisi >= 6
+  oneri:
+    tr: "Rakip maç sonlarında düşüyor: taze hücum oyuncularını 65-70. dakikalarda oyuna al, son bölümde baskıyı ve kanat ortalarını artır."
+    en: "They fade late: bring on fresh attackers around minutes 65-70 and increase pressure and crosses in the closing stages."
+  neden:
+    tr: "{rakip.ad} yediği gollerin {rakip.son15_yenen_payi:yuzde|si} 76-90. dakikalarda geldi."
+    en: "{rakip.son15_yenen_payi:yuzde} of the goals {rakip.ad} conceded came in minutes 76-90."
+
+- id: son-15-gol-atiyor
+  baslik: {tr: "Son bölümde konsantrasyon", en: "Stay focused late on"}
+  taraf: rakip
+  durum: taslak
+  yazar: claude
+  oncelik: 2
+  kosul: rakip.son15_atilan_payi >= 0.3 ve rakip.mac_sayisi >= 6
+  oneri:
+    tr: "Rakip son dakikalarda tehlikeli: 70'ten sonra savunmayı taze oyuncularla güçlendir, öndeysen topu kontrol et ve gereksiz faul verme."
+    en: "They are dangerous late: refresh the defence after minute 70, keep the ball if you are ahead and avoid needless fouls."
+  neden:
+    tr: "{rakip.ad} gollerinin {rakip.son15_atilan_payi:yuzde|si} 76-90. dakikalarda geldi."
+    en: "{rakip.son15_atilan_payi:yuzde} of {rakip.ad}'s goals came in minutes 76-90."
+
+- id: ilk-15-gol-yiyor
+  baslik: {tr: "Maça hızlı başla", en: "Start fast"}
+  taraf: rakip
+  durum: taslak
+  yazar: claude
+  oncelik: 2
+  kosul: rakip.ilk15_yenen_payi >= 0.25 ve rakip.mac_sayisi >= 6
+  oneri:
+    tr: "Rakip maça yavaş başlıyor: ilk 15 dakikada yüksek tempo ve önde baskıyla erken gol ara."
+    en: "They start slowly: go for an early goal with high tempo and pressing in the first 15 minutes."
+  neden:
+    tr: "{rakip.ad} yediği gollerin {rakip.ilk15_yenen_payi:yuzde|si} ilk 15 dakikada geldi."
+    en: "{rakip.ilk15_yenen_payi:yuzde} of the goals {rakip.ad} conceded came in the first 15 minutes."
+
+- id: gec-degisiklik-yapan-hoca
+  baslik: {tr: "Rakip hocası değişikliği geç yapıyor", en: "Their coach makes late changes"}
+  taraf: rakip
+  durum: taslak
+  yazar: claude
+  oncelik: 3
+  kosul: rakip.ilk_degisiklik_dk >= 65 ve rakip.mac_sayisi >= 6
+  oneri:
+    tr: "55-65. dakikalar arasında tempoyu artır: rakip bu bölümde genellikle hâlâ ilk 11'iyle ve yorgun oynuyor."
+    en: "Raise the tempo between minutes 55 and 65: they usually still play with a tiring starting eleven then."
+  neden:
+    tr: "Rakip hocası ilk değişikliğini ortalama {rakip.ilk_degisiklik_dk:dakika} dakikada yapıyor."
+    en: "Their coach makes the first substitution at around {rakip.ilk_degisiklik_dk:dakika} on average."

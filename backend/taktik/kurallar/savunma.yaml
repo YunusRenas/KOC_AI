@@ -1,0 +1,58 @@
+# Savunma: rakibin gol yollarına karşı önlemler.
+# Biçim ve sinyal listesi: docs/taktik_motoru.md. Taslaklar Claude'un; kullanıcı onaylayınca durum: onayli.
+
+- id: kontra-tehdidi
+  baslik: {tr: "Kontra ataklara karşı dikkat", en: "Beware the counter-attack"}
+  taraf: rakip
+  durum: taslak
+  yazar: claude
+  oncelik: 1
+  kosul: rakip.kontra_gol_payi >= 0.2 ve rakip.siniflanan_gol >= 8
+  oneri:
+    tr: "Top kayıplarına hazırlıklı ol: hücumda en az üç oyuncu topun arkasında kalsın, iki bek aynı anda ileri çıkmasın, ön libero merkezde sabit dursun. Kayıptan sonraki ilk 5 saniyede ya hemen baskı ya da hemen geri dönüş."
+    en: "Prepare for turnovers: keep at least three players behind the ball when attacking, never push both full-backs at once, and keep the holding midfielder central. In the first 5 seconds after losing the ball, either counter-press immediately or recover immediately."
+  neden:
+    tr: "{rakip.ad} son {rakip.mac_sayisi:sayi} maçta gollerinin {rakip.kontra_gol_payi:yuzde|si} kontra ataktan geldi."
+    en: "{rakip.ad} scored {rakip.kontra_gol_payi:yuzde} of their goals on the counter in the last {rakip.mac_sayisi:sayi} matches."
+
+- id: hava-topu-tehdidi
+  baslik: {tr: "Hava toplarına karşı önlem", en: "Aerial threat"}
+  taraf: rakip
+  durum: taslak
+  yazar: claude
+  oncelik: 2
+  kosul: rakip.kafa_sut_payi >= 0.2 ve rakip.mac_sayisi >= 5
+  oneri:
+    tr: "Ortaları kaynağında kes: bekler ve kanatlar orta açılmasına izin vermesin, ceza sahasında boyu uzun oyuncularını rakibin hedef oyuncularına eşle, ikinci toplar için ceza yayında bir oyuncu bırak."
+    en: "Stop crosses at the source: full-backs and wingers must block the cross, match your tallest players to their aerial targets, and keep one player at the edge of the box for second balls."
+  neden:
+    tr: "{rakip.ad} şutlarının {rakip.kafa_sut_payi:yuzde|si} kafa vuruşu."
+    en: "{rakip.kafa_sut_payi:yuzde} of {rakip.ad}'s shots are headers."
+
+- id: golcuyu-kes
+  baslik: {tr: "Golcüyü oyundan düşür", en: "Shut down the main scorer"}
+  taraf: rakip
+  durum: taslak
+  yazar: claude
+  oncelik: 1
+  kosul: rakip.gol_bagimliligi >= 0.4 ve rakip.mac_sayisi >= 6
+  oneri:
+    tr: "{rakip.gol_bagimliligi:ad} için özel plan: topla buluşmasını engelleyecek yakın markaj, ona top taşıyan kaynakları (kanat ve 10 numara) kes, ceza sahasında arkasında her zaman bir stoper bulunsun."
+    en: "Special plan for {rakip.gol_bagimliligi:ad}: tight marking to deny them the ball, cut off their supply (wingers and the number 10), and always keep a centre-back behind them in the box."
+  neden:
+    tr: "{rakip.ad} gollerinin {rakip.gol_bagimliligi:yuzde|si} tek oyuncudan geldi: {rakip.gol_bagimliligi:ad}."
+    en: "{rakip.gol_bagimliligi:ad} scored {rakip.gol_bagimliligi:yuzde} of {rakip.ad}'s goals."
+
+- id: uzaktan-sut
+  baslik: {tr: "Ceza sahası önünü kapat", en: "Close the edge of the box"}
+  taraf: rakip
+  durum: taslak
+  yazar: claude
+  oncelik: 3
+  kosul: rakip.uzak_sut_payi >= 0.45 ve rakip.mac_sayisi >= 5
+  oneri:
+    tr: "Rakip ceza sahası dışından çok şut deniyor: orta saha hattını savunma hattına yakın tut, ceza yayındaki boşluğu kapat ve sekenlere karşı ikinci topları topla."
+    en: "They shoot a lot from distance: keep the midfield line close to the back line, close the space at the edge of the box and win the rebounds."
+  neden:
+    tr: "{rakip.ad} şutlarının {rakip.uzak_sut_payi:yuzde|si} ceza sahası dışından."
+    en: "{rakip.uzak_sut_payi:yuzde} of {rakip.ad}'s shots come from outside the box."

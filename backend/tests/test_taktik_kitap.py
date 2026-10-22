@@ -22,6 +22,8 @@ def test_sablon_bicimleri():
     assert doldur("{rakip.ilk_degisiklik_dk:dakika}", S, "tr") == "58."
     assert doldur("{rakip.ilk_degisiklik_dk:dakika}", S, "en") == "58'"
     assert doldur("{biz.en_iyi_hava_topu:ad} ({biz.en_iyi_hava_topu:sayi}. dilim)", S, "tr") == "Vedat Muriqi (92. dilim)"
+    assert doldur("{biz.en_iyi_hava_topu:sira} dilim", S, "tr") == "92. dilim"
+    assert [doldur("{x.a:sira}", {"x.a": Sinyal(n, 1, "mac")}, "en") for n in (1, 2, 3, 4, 11, 12, 13, 21, 92, 100)] ==         ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "92nd", "100th"]
     assert doldur("{rakip.gol_ort:ondalik}", S, "tr") == "1,5" and doldur("{rakip.gol_ort:ondalik}", S, "en") == "1.5"
     assert doldur("{rakip.xg_ort:ondalik}", S, "tr") == "—"                    # veri yok
     assert alanlar("{rakip.ad|de} ve {rakip.korner_gol_payi:yuzde|si}") == {"rakip.ad", "rakip.korner_gol_payi"}
@@ -121,3 +123,61 @@ def test_dosya_degisince_yeniden_yuklenir(tmp_path):
     ileri = time.time() + 5
     os.utime(yol, (ileri, ileri))
     assert [r.id for r in kitap(tmp_path).kurallar] == ["b1", "b2"]
+
+
+# ---------------- gerçek kural kitabı (Görev 7) ----------------
+
+KATEGORILER = {"savunma", "hucum", "duran_top", "baski", "son_dakikalar", "eksikler", "eslesmeler", "dizilis"}
+
+
+def ornek_sinyaller():
+    """Her bilinen sinyal için türüne uygun örnek değer (şablon doldurma denemesi)."""
+    from taktik.sinyaller import BILINEN_SINYALLER
+
+    def deger(ad):
+        if ad.endswith(".ad"):
+            return "Takım"
+        if ad.endswith("en_cok_dizilis"):
+            return "4-4-2"
+        if ad.endswith("eksik_pozisyonlar"):
+            return ["Centre-Back"]
+        if ad.endswith("kilit_eksik"):
+            return True
+        if ad.endswith("dizilise_gore_puan"):
+            return {"4-4-2": 1.5}
+        if "dilim" in ad and "payi" not in ad:
+            return 70.0
+        if ad.endswith("_dk"):
+            return 61.0
+        if "payi" in ad or ad.endswith(("bagimliligi", "olasiligi", "lideri", "yuku_sag", "yuku_sol")):
+            return 0.3
+        return 1.5
+
+    return {ad: Sinyal(deger(ad), 12, "mac", "Oyuncu Adı") for ad in BILINEN_SINYALLER}
+
+
+def test_gercek_kitap_sifir_hata():
+    k = kitap()
+    assert k.hatalar == []
+
+
+def test_gercek_kitap_kapsami():
+    k = kitap()
+    assert 25 <= len(k.kurallar) <= 30
+    sayim = {kat: sum(r.kategori == kat for r in k.kurallar) for kat in KATEGORILER}
+    assert set(r.kategori for r in k.kurallar) == KATEGORILER and min(sayim.values()) >= 2, sayim
+    assert len(k.kartlar) >= 10
+    assert all(r.durum == "taslak" and r.yazar == "claude" for r in k.kurallar + k.kartlar)
+    assert any(r.taraf == "iki_taraf" for r in k.kurallar if r.kategori == "eslesmeler")
+    assert any(r.dizilis_etkisi for r in k.kurallar if r.kategori == "dizilis")
+
+
+def test_her_sablon_doldurulabilir():
+    s = ornek_sinyaller()
+    for r in kitap().kurallar:
+        for dil in ("tr", "en"):
+            assert ":sayi}th" not in r.neden[dil] + r.oneri[dil], r.id          # sıra sayısı için :sira
+            for metin in (r.oneri[dil], r.neden[dil], r.baslik[dil]):
+                dolu = doldur(metin, s, dil)
+                assert "{" not in dolu and "—" not in dolu, (r.id, dil, dolu)
+        assert r.kosul.degerlendir({a: v.deger for a, v in s.items()}) is not None, r.id

@@ -4,7 +4,7 @@
     {rakip.korner_gol_payi:yuzde}    %35 / 35%
     {rakip.korner_gol_payi:yuzde|si} %35'i (ek yalnız Türkçede; assistant.cevap.ek)
     {rakip.ad|de}                    Beşiktaş'ta
-Biçimler: yuzde, sayi, ondalik, dakika, ad (sinyalin etiketi: "en golcü" gibi iki parçalı sinyallerde oyuncu adı).
+Biçimler: yuzde, sayi, sira (92. / 92nd), ondalik, dakika, ad (sinyalin etiketi: "en golcü" gibi iki parçalı sinyallerde oyuncu adı).
 """
 
 import re
@@ -17,7 +17,7 @@ class SablonHatasi(ValueError):
 
 
 ALAN = re.compile(r"\{([a-z]+\.[a-z0-9_]+)(?::([a-z]+))?(?:\|([a-z]+))?\}")
-BICIMLER = {"yuzde", "sayi", "ondalik", "dakika", "ad", None}
+BICIMLER = {"yuzde", "sayi", "sira", "ondalik", "dakika", "ad", None}
 EKLER = {"de", "in", "e", "si"}
 
 
@@ -40,6 +40,12 @@ def _bicimle(s, bicim, ek_, dil):
     if bicim == "yuzde":
         sayi = str(round(float(s.deger) * 100))
         return (f"%{ek(sayi, ek_) if ek_ else sayi}") if dil == "tr" else f"{sayi}%"
+    if bicim == "sira":
+        n = round(float(s.deger))
+        if dil == "tr":
+            return f"{n}."
+        son = "th" if 11 <= n % 100 <= 13 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+        return f"{n}{son}"
     if bicim in ("sayi", "dakika"):
         metin = str(round(float(s.deger)))
     elif bicim == "ondalik" or isinstance(s.deger, float):

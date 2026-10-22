@@ -21,11 +21,11 @@ def istatistikler(cur, player_ids):
     return {r[0]: r[1] for r in cur.fetchall()}
 
 
-def lig_baski_degerleri(cur, league_ref, haric_club_id):
-    """Ligdeki diğer kulüplerin baskı toplamı: her kulübün en çok dakika alan 11 aktif oyuncusu."""
+def lig_baski_tablosu(cur, league_ref):
+    """Ligdeki her kulübün baskı toplamı ({club_id: değer}): en çok dakika alan 11 aktif oyuncusu."""
 
     if not league_ref:
-        return []
+        return {}
     cur.execute(
         """
         WITH s AS (
@@ -35,7 +35,7 @@ def lig_baski_degerleri(cur, league_ref, haric_club_id):
             FROM core.player_season_stats ps
             JOIN core.players p ON p.id = ps.player_id AND p.is_active
             JOIN core.clubs cl ON cl.id = p.current_club_id
-            WHERE cl.competition_key = %s AND cl.id <> %s AND ps.stats IS NOT NULL
+            WHERE cl.competition_key = %s AND ps.stats IS NOT NULL
         ), t AS (
             SELECT club_id, player_id, stats,
                    row_number() OVER (PARTITION BY club_id ORDER BY minutes DESC NULLS LAST) AS sira
@@ -43,17 +43,29 @@ def lig_baski_degerleri(cur, league_ref, haric_club_id):
         )
         SELECT club_id, player_id, stats FROM t WHERE sira <= 11;
         """,
-        (league_ref, haric_club_id),
+        (league_ref,),
     )
     kulupler = {}
     for club_id, pid, stats in cur.fetchall():
         kulupler.setdefault(club_id, {})[pid] = stats
 
-    degerler = [baski_toplami([{"player_id": pid} for pid in ist], ist) for ist in kulupler.values()]
-    return [d for d in degerler if d is not None]
+    tablo = {kid: baski_toplami([{"player_id": pid} for pid in ist], ist) for kid, ist in kulupler.items()}
+    return {kid: d for kid, d in tablo.items() if d is not None}
 
 
-def yukle(club_id, son=10):
+def lig_baski_degerleri(cur, league_ref, haric_club_id, onbellek=None):
+    """Ligdeki DİĞER kulüplerin baskı toplamları. onbellek: {lig: tablo} (çok kulüp yüklenirken)."""
+
+    if onbellek is not None and league_ref in onbellek:
+        tablo = onbellek[league_ref]
+    else:
+        tablo = lig_baski_tablosu(cur, league_ref)
+        if onbellek is not None:
+            onbellek[league_ref] = tablo
+    return [d for kid, d in tablo.items() if kid != haric_club_id]
+
+
+def yukle(club_id, son=10, lig_onbellegi=None):
     conn = get_connection()
     try:
         t = takim_analizi(conn, club_id, son)
@@ -61,7 +73,7 @@ def yukle(club_id, son=10):
         with conn.cursor() as cur:
             ids = {int(x) for x in oyuncular.player_id.dropna()} if not oyuncular.empty else set()
             ist = istatistikler(cur, ids)
-            lig = lig_baski_degerleri(cur, t["club"].get("competition_key"), club_id)
+            lig = lig_baski_degerleri(cur, t["club"].get("competition_key"), club_id, lig_onbellegi)
     finally:
         conn.close()
 

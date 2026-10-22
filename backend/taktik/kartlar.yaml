@@ -1,0 +1,122 @@
+# Genel taktik bilgi kartları: rakipten bağımsız sorular ("4-2-3-1'de stoper ikilisi nasıl olmalı?").
+# anahtar: sorunun içinde geçebilecek kelimeler (asistan bunlarla eşleştirir).
+
+- id: 4231-stoper-ikilisi
+  dizilis: ["4-2-3-1"]
+  konu: stoper
+  anahtar: {tr: [stoper, stoper ikilisi, savunma ortasi], en: [centre-back, centre-backs, centre back]}
+  durum: taslak
+  yazar: claude
+  metin:
+    tr: "4-2-3-1'de stoperlerin biri öne çıkıp topa ve hava toplarına giden (agresif), diğeri arkayı süpüren ve derinliği koruyan tip olmalı. İkisinden en az biri topla rahat olmalı; çünkü oyun kurulurken çift pivotun biri aralarına düşmez, stoperler pası doğrudan 6-8'lere ve beklere çıkarır. Bekler ileri çıktığında stoperler genişlemeyi bilmeli."
+    en: "In a 4-2-3-1 one centre-back should be the aggressive type who steps out to the ball and attacks headers, the other the covering type who protects depth. At least one must be comfortable on the ball, because the double pivot usually does not drop between them, so the centre-backs pass straight into the 6/8s and full-backs. When the full-backs push on, the centre-backs must split wide."
+
+- id: 4231-cift-pivot
+  dizilis: ["4-2-3-1"]
+  konu: ön libero
+  anahtar: {tr: [cift pivot, on libero, 6 numara, 8 numara, merkez orta saha], en: [double pivot, holding midfielder, defensive midfielder, number 6]}
+  durum: taslak
+  yazar: claude
+  metin:
+    tr: "Çift pivotta roller ayrılmalı: biri yerini koruyan, savunma önünü kapatan 6 numara; diğeri top taşıyan ve 10 numaraya bağlantı kuran 8 numara. İkisi aynı anda ileri çıkarsa savunma önü boşalır ve kontra yenir."
+    en: "In a double pivot the roles must be split: one disciplined number 6 who screens the defence, and one ball-carrying number 8 who links to the number 10. If both push forward at once the space in front of the defence opens up for counters."
+
+- id: 4231-on-numara
+  dizilis: ["4-2-3-1"]
+  konu: on numara
+  anahtar: {tr: [10 numara, on numara, oyun kurucu, ofansif orta saha], en: [number 10, attacking midfielder, playmaker]}
+  durum: taslak
+  yazar: claude
+  metin:
+    tr: "4-2-3-1'in 10 numarası hatlar arasında, rakibin ön liberosunun arkasında topla buluşmalı. Savunmada rakibin ön liberosunu gölge markajla oyundan düşürür; santrforla birlikte ilk baskı hattını oluşturur."
+    en: "The 4-2-3-1 number 10 should receive between the lines, behind the opponent's holding midfielder. Out of possession they shadow-mark that holding midfielder and form the first pressing line with the striker."
+
+- id: 433-tek-on-libero
+  dizilis: ["4-3-3"]
+  konu: ön libero
+  anahtar: {tr: [on libero, 6 numara, tek pivot], en: [single pivot, holding midfielder, number 6]}
+  durum: taslak
+  yazar: claude
+  metin:
+    tr: "4-3-3'teki tek ön libero, stoperlerin önünde pas açısı yaratan ve oyunun yönünü değiştiren oyuncudur. Savunmada iki 8 numaranın arkasındaki boşluğu tek başına korur; bu yüzden pozisyon bilgisi ve ilk pas kalitesi koşu gücünden daha önemlidir."
+    en: "The single pivot in a 4-3-3 offers passing angles in front of the centre-backs and switches play. Defensively they cover the space behind the two 8s alone, so positional sense and first-pass quality matter more than running power."
+
+- id: 433-kanat-forvetleri
+  dizilis: ["4-3-3"]
+  konu: kanat
+  anahtar: {tr: [kanat, kanat forveti, kanatlar], en: [winger, wingers, wide forward]}
+  durum: taslak
+  yazar: claude
+  metin:
+    tr: "4-3-3'te kanat forvetleri ya ters ayaklı (içe kat edip şut/pas) ya da doğal ayaklı (çizgiye inip orta) olabilir; bekin rolü buna göre seçilir. Ters ayaklı kanadın arkasında bindiren bek, doğal ayaklı kanadın arkasında içe kat eden bek iyi çalışır."
+    en: "In a 4-3-3 the wide forwards can be inverted (cut inside to shoot/pass) or natural (go to the byline and cross); choose the full-back role accordingly. An overlapping full-back suits an inverted winger, an inverted full-back suits a natural winger."
+
+- id: 433-bekler
+  dizilis: ["4-3-3"]
+  konu: bek
+  anahtar: {tr: [bek, bekler, sag bek, sol bek], en: [full-back, full-backs, fullback]}
+  durum: taslak
+  yazar: claude
+  metin:
+    tr: "4-3-3'te bekler genişliği sağlar ya da içe kayarak orta sahada sayısal üstünlük yaratır. İki bek aynı anda ileri çıkmamalı: biri çıkarken diğeri üç kişilik savunma hattına katılmalı."
+    en: "In a 4-3-3 the full-backs either provide width or tuck inside to create numerical superiority in midfield. Both should not go forward at once: when one advances, the other joins a back three."
+
+- id: 442-forvet-ikilisi
+  dizilis: ["4-4-2"]
+  konu: forvet
+  anahtar: {tr: [forvet, forvet ikilisi, santrfor, iki forvet], en: [strikers, strike partnership, two strikers, forward]}
+  durum: taslak
+  yazar: claude
+  metin:
+    tr: "4-4-2'de iki forvet birbirini tamamlamalı: biri derinliğe koşan ve savunmayı geriye iten, diğeri topa gelen ve oyunu bağlayan. Savunmada ikisi rakibin iki stoperini ve ön liberoya giden pası kapatarak baskının yönünü belirler."
+    en: "In a 4-4-2 the two strikers should complement each other: one runs in behind and pushes the defence back, the other comes short and links play. Out of possession they block the two centre-backs and the pass into the holding midfielder, steering the press."
+
+- id: 442-kanat-orta-sahalar
+  dizilis: ["4-4-2"]
+  konu: kanat
+  anahtar: {tr: [kanat, kanat orta saha, kanatlar], en: [wide midfielder, winger, wingers]}
+  durum: taslak
+  yazar: claude
+  metin:
+    tr: "4-4-2'nin kanat orta sahaları çift görevlidir: savunmada bekle birlikte kanadı ikiler, hücumda genişlik verir ya da içe kat ederek bekin bindirmesine yer açar. Dayanıklılık bu rol için en önemli özelliktir."
+    en: "The 4-4-2 wide midfielders have a double job: defending the flank together with the full-back and, in attack, either providing width or cutting inside to open space for the overlapping full-back. Stamina is the key attribute."
+
+- id: 352-kanat-bekleri
+  dizilis: ["3-5-2", "3-4-3", "5-3-2"]
+  konu: kanat bek
+  anahtar: {tr: [kanat bek, kanat bekleri, bek], en: [wing-back, wing-backs, wingback]}
+  durum: taslak
+  yazar: claude
+  metin:
+    tr: "Üç stoperli dizilişlerde kanat bekleri bütün kanadı tek başına oynar: hücumda kanat oyuncusu, savunmada beşli hattın ucu. Hızlı ve dayanıklı olmalılar; topu kaybettiğimizde ilk geri dönen oyuncular onlardır."
+    en: "In back-three systems the wing-backs cover the whole flank alone: wingers in attack, the ends of a back five in defence. They must be quick and tireless; they are the first to recover when we lose the ball."
+
+- id: 352-uc-stoper
+  dizilis: ["3-5-2", "3-4-3", "5-3-2"]
+  konu: stoper
+  anahtar: {tr: [stoper, uc stoper, stoperler], en: [centre-back, back three, centre-backs]}
+  durum: taslak
+  yazar: claude
+  metin:
+    tr: "Üç stoperde ortadaki oyuncu hattı yönetir ve hava toplarında güçlüdür; yandaki iki stoper kanada açılıp kanat bekin arkasını kapatır ve topla çıkabilmelidir. Rakip tek forvetle oynuyorsa yan stoperlerden biri orta sahaya çıkabilir."
+    en: "In a back three the middle player organises the line and is strong in the air; the two outside centre-backs cover behind the wing-backs and should be able to step out with the ball. Against a lone striker one of them can step into midfield."
+
+- id: 4141-pres
+  dizilis: ["4-1-4-1"]
+  konu: pres
+  anahtar: {tr: [pres, baski, baski semasi], en: [press, pressing, pressing scheme]}
+  durum: taslak
+  yazar: claude
+  metin:
+    tr: "4-1-4-1'de baskı genellikle orta blokta başlar: tek forvet topu bir kanada yönlendirir, iki 8 numara öne çıkarak rakibin orta sahasını tutar, ön libero geride boşluğu korur. Top kanada gidince kanat oyuncusu, bek ve en yakın 8 numara üçgen kurarak tuzak kurar."
+    en: "In a 4-1-4-1 the press usually starts in a mid block: the lone striker shows the ball to one flank, the two 8s step up onto the opposing midfielders and the holding midfielder protects the space behind. When the ball goes wide, the winger, full-back and nearest 8 form a pressing trap."
+
+- id: 4231-pres
+  dizilis: ["4-2-3-1"]
+  konu: pres
+  anahtar: {tr: [pres, baski, baski semasi], en: [press, pressing, pressing scheme]}
+  durum: taslak
+  yazar: claude
+  metin:
+    tr: "4-2-3-1'de önde baskıda santrfor bir stoperi, 10 numara ön liberoyu tutar; kanatlar rakip beklere pas gittiği anda basar. Çift pivot ileri kayıp rakibin 8 numaralarını alır; savunma hattı bu sırada orta sahaya yaklaşmalıdır, yoksa aradaki boşluk açılır."
+    en: "In a 4-2-3-1 high press the striker takes one centre-back and the number 10 the holding midfielder; the wingers jump when the ball goes to the full-backs. The double pivot steps up onto their 8s, and the back line must squeeze up at the same time or a gap opens between the lines."

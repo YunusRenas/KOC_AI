@@ -100,3 +100,49 @@ def test_durumlar_iki_dilde_cevap_verir():
     assert [x["id"] for x in amb["choices"]] == [1, 2]
     assert "Fikstür verisi" in cevapla(c("next_match", {"detail": "fixtures_not_collected"}, status="no_data"), "tr")["text"]
     assert cevapla(c("x", {}, status="tool_error"), "xx")["text"].startswith("Bir sorun oluştu")   # bilinmeyen dil → tr
+
+
+def test_taktik_cevabi():
+    oneri = lambda i, durum="onayli": {"id": f"k{i}", "baslik": f"Başlık {i}", "oneri": f"Öneri {i}.",       # noqa: E731
+                                       "neden": f"Gerekçe {i}.", "guven": {"seviye": "orta", "metin": "8 gole dayanıyor, orta güven"},
+                                       "durum": durum, "kategori": "duran_top"}
+    r = {"ok": True, "mode": "opponent", "club": {"id": 5, "name": "Beşiktaş"}, "kisa_liste": [oneri(1), oneri(2, "taslak"), oneri(3)],
+         "toplam": 3, "calismayan": 2}
+    cv = cevapla(c("tactics", r, intent="tactical_advice"), "tr")
+    assert cv["text"].startswith("Beşiktaş'a karşı öne çıkan 3 öneri") and cv["link"] == "/rakip?rakip=5#taktik"
+    assert [i["label"] for i in cv["items"]] == ["Başlık 1", "Başlık 2 (taslak)", "Başlık 3"]
+    assert cv["items"][0]["detail"] == "Öneri 1. Neden: Gerekçe 1. (8 gole dayanıyor, orta güven)"
+    en = cevapla(c("tactics", r, intent="tactical_advice"), "en")
+    assert en["text"].startswith("3 key recommendations against Beşiktaş") and en["items"][1]["label"] == "Başlık 2 (draft)"
+    bos = cevapla(c("tactics", {**r, "kisa_liste": [], "toplam": 0}, intent="tactical_advice"), "tr")
+    assert "Belirgin bir örüntü bulamadım" in bos["text"] and "2 kural" in bos["text"]
+    yok = cevapla(c("tactics", {**r, "kisa_liste": [], "neden": "mac_verisi_yok"}, intent="tactical_advice"), "tr")
+    assert "maç verisi yok" in yok["text"]
+
+
+def test_dizilis_cevabi():
+    yuva = lambda kod, ad, zayif=False: {"kod": kod, "pozisyon": "Right-Back", "oyuncu": {"name": ad} if ad else None,   # noqa: E731
+                                          "zayif": zayif, "uyum": 0.3 if zayif else 0.8}
+    r = {"ok": True, "mode": "lineup", "club": {"id": 1, "name": "Fenerbahçe"}, "rakip": None,
+         "oneriler": [{"dizilis": "4-2-3-1", "puan": 0.77, "yuvalar": [yuva("SĞB", "Semedo"), yuva("SF", None, True)]},
+                      {"dizilis": "4-3-3", "puan": 0.75, "yuvalar": []}],
+         "mevcut": {"dizilis": "4-2-3-1", "puan": 0.77}, "not": {"tr": "Not.", "en": "Note."}}
+    cv = cevapla(c("tactics", r, intent="tactical_advice"), "tr")
+    assert cv["text"].startswith("Kadrona en uygun diziliş 4-2-3-1") and "zayıf yuva: SF (oyuncu yok)" in cv["text"]
+    assert cv["text"].endswith("Not.") and cv["items"][0]["label"] == "4-2-3-1"
+
+
+def test_kart_cevabi():
+    kart = {"id": "x", "dizilis": ["4-2-3-1"], "konu": "stoper", "metin": {"tr": "Biri öne çıkar.", "en": "One steps out."},
+            "durum": "taslak"}
+    r = {"ok": True, "mode": "card", "kart": kart, "oneriler_kart": []}
+    assert cevapla(c("tactics", r, intent="tactical_advice"), "en")["text"] == "One steps out. (draft)"
+    yok = cevapla(c("tactics", {"ok": True, "mode": "card", "kart": None, "oneriler_kart": ["4-2-3-1: pres", "4-2-3-1: stoper"]},
+                    intent="tactical_advice"), "tr")
+    assert yok["text"].startswith("Bu konuda bilgi kartım yok") and yok["suggestions"] == ["4-2-3-1: pres", "4-2-3-1: stoper"]
+
+
+def test_taktik_ayni_takim_ve_kendi_takim_yok():
+    assert cevapla(c("tactics", {"ok": False, "reason": "same_team"}, status="same_team"), "tr")["text"] == \
+        "Kendi takımına karşı öneri veremem."
+    assert "kendi takımını seç" in cevapla(c(None, None, status="need_entity", missing="own_team"), "tr")["text"]

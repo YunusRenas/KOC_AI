@@ -422,3 +422,63 @@ def izlemeden_cikar(g, v):
     pid = oyuncu_coz(g.player, g.club, v)
     delete_watchlist(pid)
     return {"ok": True, "player": _kimlik(_profil(pid))}
+
+
+# ---------------- taktik (8.4) ----------------
+
+class TaktikGirdi(BaseModel):
+    mode: Literal["opponent", "lineup", "card"]
+    club: int | str | None = Field(None, description="Rakip; 'next' = kendi takımın sıradaki rakibi")
+    own: int | None = Field(None, description="Kendi takımın (core kimliği)")
+    topic: str | None = Field(None, description="Kategori: duran_top, baski, savunma, hucum, son_dakikalar")
+    formation: str | None = None
+    query: str | None = Field(None, description="Normalleştirilmiş soru (bilgi kartı eşleştirmesi)")
+    lang: Literal["tr", "en"] = "tr"
+
+
+def _kart_bul(formation, query):
+    from assistant.cozumle import normalize
+    from taktik.kitap import kitap
+
+    kartlar = [k for k in kitap().kartlar if formation in k.dizilis]
+    soru = f" {normalize(query or '')} "
+    puan = [(sum(f" {normalize(a)}" in soru for d in ("tr", "en") for a in k.anahtar[d]), k) for k in kartlar]
+    en_iyi = max(puan, key=lambda p: p[0], default=(0, None))
+    kart = en_iyi[1] if en_iyi[0] > 0 else None
+    return ({"id": kart.id, "dizilis": kart.dizilis, "konu": kart.konu, "metin": kart.metin, "durum": kart.durum}
+            if kart else None), [f"{formation}: {k.konu}" for k in kartlar[:3]]
+
+
+@arac("tactics", TaktikGirdi)
+@_cozumlu
+def taktik(g, v):
+    """Taktik öneri: rakibe göre hazırlık (kural kitabı), kadroya göre diziliş ya da genel bilgi kartı."""
+
+    from taktik import motor
+    from taktik_routes import dizilis_onerisi
+
+    if g.mode == "card":
+        kart, digerleri = _kart_bul(g.formation, g.query)
+        return {"ok": True, "mode": "card", "kart": kart, "oneriler_kart": digerleri}
+
+    rakip = None
+    if g.club == "next":
+        s = sonraki_mac(KulupGirdi(club=g.own))
+        if not s.get("ok"):
+            return s
+        rakip = s["match"].get("opponent_club_id")
+        if rakip is None:
+            return {"ok": False, "reason": "no_data", "detail": "club_not_on_fotmob"}
+    elif g.club is not None:
+        rakip = kulup_coz(g.club, v)
+    if rakip is not None and rakip == g.own:
+        return {"ok": False, "reason": "same_team"}
+
+    if g.mode == "lineup":
+        r = dizilis_onerisi(g.own, rakip, g.lang)
+        return {"ok": True, "mode": "lineup", "club": {"id": g.own}, "rakip": {"id": rakip} if rakip else None,
+                "oneriler": r["oneriler"], "mevcut": r["mevcut"], "not": r["not"], "kurallar": r["kurallar"]}
+
+    r = motor.oneriler(rakip, g.own, dil=g.lang, kategori=g.topic)
+    return {"ok": True, "mode": "opponent", "club": r["rakip"], "kisa_liste": r["kisa_liste"],
+            "toplam": len(r["oneriler"]), "calismayan": len(r["calismayanlar"]), "neden": r.get("neden")}

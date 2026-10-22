@@ -69,6 +69,26 @@ def _kulup_listesi(v, baglam):
     return ids
 
 
+def _taktik_karari(v, norm, baglam):
+    """Taktik sorusu: bilgi kartı (diziliş + konu, kulüp yok), kadroya göre diziliş ya da rakibe göre hazırlık."""
+
+    benim = baglam.get("my_club_id")
+    if v.formation_text and not v.clubs:          # "4-2-3-1'de stoper ikilisi": bağlamdaki kulüp kullanılmaz
+        return "tactics", {"mode": "card", "formation": v.formation_text, "topic": v.tactic_topic, "query": norm}
+    if v.lineup_request:
+        if not benim:
+            return None, "own_team"
+        rakip = v.clubs[0]["id"] if v.clubs else baglam.get("club_id")
+        return "tactics", {"mode": "lineup", "own": benim, "club": rakip if rakip != benim else None}
+
+    rakip = v.clubs[0]["id"] if v.clubs else baglam.get("club_id")
+    if rakip is None:
+        if not benim:
+            return None, "club"
+        rakip = "next"                            # sıradaki rakip (fikstürden)
+    return "tactics", {"mode": "opponent", "club": rakip, "own": benim, "topic": v.tactic_topic}
+
+
 def karar(niyet, v, norm, baglam):
     """Niyet + varlıklar → (araç, parametreler) ya da (None, eksik varlık)."""
 
@@ -119,10 +139,7 @@ def karar(niyet, v, norm, baglam):
         return "watchlist", {}
 
     if niyet == "tactical_advice":
-        # Taktik motoru (8.4) gelene kadar: rakibin analizi gerekçe olarak döner
-        if kulupler:
-            return "team_analysis", {"club": kulupler[0], "last": v.last_n or 10}
-        return None, None
+        return _taktik_karari(v, norm, baglam)
 
     return None, None                  # greeting_help, out_of_scope: araç yok
 
@@ -164,6 +181,8 @@ def sor(metin, baglam=None):
             cevap.missing = parametre
         return cevap
 
+    if arac == "tactics":
+        parametre = {**parametre, "lang": baglam.get("lang", "tr")}      # öneri metinleri motorda doldurulur
     cevap.tool, cevap.params = arac, parametre
     cevap.result = calistir(arac, parametre)
 
@@ -177,6 +196,8 @@ def sor(metin, baglam=None):
             cevap.context["player_id"] = parametre["players"][-1]
         if "club" in parametre and isinstance(parametre["club"], int):
             cevap.context["club_id"] = parametre["club"]
+        if arac == "tactics" and parametre.get("mode") == "opponent" and (k := cevap.result.get("club")):
+            cevap.context["club_id"] = k["id"]                        # "sıradaki rakip" çözüldüyse o kulüp
         if arac == "next_match" and (m := cevap.result.get("match")) and m.get("opponent_club_id"):
             cevap.context["club_id"] = m["opponent_club_id"]       # "rakip takım" artık sıradaki rakip
             # "sıradaki rakibin dizilişi, hocası, kilit oyuncuları": rakibin analizi de eklenir

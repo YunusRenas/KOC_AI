@@ -98,3 +98,23 @@ def test_belirsiz_ad_sorun_olarak_doner(sahte_dizin):
 def test_izleme_listesi_kelimeleri_ad_degil(sahte_dizin):
     v = cikar("yamalı izleme listeme ekle", BUGUN)
     assert [p["id"] for p in v.players] == [6] and v.problems == []
+
+
+@pytest.mark.parametrize("metin, dizilis, konu, kadro", [
+    ("4-2-3-1 dizlişinde stoper ikilisi nasıl olmalı.", "4-2-3-1", None, False),
+    ("elimdeki kadro ile nasıl bir diziliş ile çıkmalıyım.", None, None, True),
+    ("Beşiktaş takımını dizlişi bu bu dizlişe nasıl bir baskı şeması çizmeliyim.", None, "baski", False),
+    ("rakip takıma nasıl bir duran top taktiği ile çıkmalıyız.", None, "duran_top", False),
+    ("Which formation should I use with my squad against them?", None, None, True),
+    ("3-5-2'de kanat bekler nasıl oynamalı", "3-5-2", None, False),
+    ("son dakikalarda nasıl yükleniriz", None, "son_dakikalar", False),
+    ("4 2 3 4 diye bir şey", None, None, False),                     # 4+2+3+4 ≠ 10: diziliş değil
+])
+def test_varlik_taktik_alanlari(metin, dizilis, konu, kadro):
+    v = _kural(metin)
+    assert (v.formation_text, v.tactic_topic, v.lineup_request) == (dizilis, konu, kadro)
+
+
+def test_kadro_ifadesi_oyuncu_adi_sanilmaz(sahte_dizin):
+    v = cikar("which formation should i use with my squad", BUGUN)
+    assert v.players == [] and v.problems == [] and v.lineup_request

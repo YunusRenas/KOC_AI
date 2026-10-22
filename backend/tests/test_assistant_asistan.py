@@ -52,3 +52,43 @@ def test_mac_tahmini_biz():
 def test_aracsiz_niyetler():
     assert karar("greeting_help", v(), "merhaba", {}) == (None, None)
     assert karar("out_of_scope", v(), "hava nasil", {}) == (None, None)
+
+
+def test_taktik_yonlendirme():
+    # Soru 14: diziliş + konu, kulüp yok → bilgi kartı (bağlamdaki kulüp KULLANILMAZ)
+    x = v(formation_text="4-2-3-1")
+    assert karar("tactical_advice", x, "4 2 3 1 dizlisinde stoper ikilisi", {"club_id": 8}) == \
+        ("tactics", {"mode": "card", "formation": "4-2-3-1", "topic": None, "query": "4 2 3 1 dizlisinde stoper ikilisi"})
+    # Soru 10: kadro isteği → kendi takımına göre diziliş (rakip bağlamdan)
+    k = v(lineup_request=True)
+    assert karar("tactical_advice", k, "", {"my_club_id": 1, "club_id": 5}) == \
+        ("tactics", {"mode": "lineup", "own": 1, "club": 5})
+    assert karar("tactical_advice", k, "", {"my_club_id": 1, "club_id": 1}) == \
+        ("tactics", {"mode": "lineup", "own": 1, "club": None})
+    assert karar("tactical_advice", k, "", {}) == (None, "own_team")
+    # Soru 11: kulüp + baskı
+    assert karar("tactical_advice", v(kulupler=[5], tactic_topic="baski"), "", {"my_club_id": 1}) == \
+        ("tactics", {"mode": "opponent", "club": 5, "own": 1, "topic": "baski"})
+    # Soru 15: "rakip takım" + duran top → bağlamdaki kulüp
+    assert karar("tactical_advice", v(tactic_topic="duran_top"), "", {"club_id": 5}) == \
+        ("tactics", {"mode": "opponent", "club": 5, "own": None, "topic": "duran_top"})
+    # Rakip yok: kendi takım varsa sıradaki rakip, yoksa sor
+    assert karar("tactical_advice", v(), "", {"my_club_id": 1}) == \
+        ("tactics", {"mode": "opponent", "club": "next", "own": 1, "topic": None})
+    assert karar("tactical_advice", v(), "", {}) == (None, "club")
+
+
+def test_taktik_ayni_takim():
+    from assistant.araclar import calistir
+
+    sonuc = calistir("tactics", {"mode": "opponent", "club": 5, "own": 5})
+    assert sonuc["ok"] is False and sonuc["reason"] == "same_team"
+
+
+def test_taktik_bilgi_karti_eslesir():
+    from assistant.araclar import calistir
+
+    r = calistir("tactics", {"mode": "card", "formation": "4-2-3-1", "query": "4 2 3 1 dizlisinde stoper ikilisi nasil olmali"})
+    assert r["ok"] and r["kart"]["id"] == "4231-stoper-ikilisi" and r["kart"]["metin"]["tr"]
+    yok = calistir("tactics", {"mode": "card", "formation": "4-2-3-1", "query": "kaleci nasil olmali"})
+    assert yok["kart"] is None and len(yok["oneriler_kart"]) == 3

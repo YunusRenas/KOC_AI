@@ -137,6 +137,9 @@ class Varliklar:
     last_n: int | None = None
     minute_from: int | None = None
     masked: str = ""
+    formation_text: str | None = None                    # "4-2-3-1" (taktik bilgi kartı için)
+    tactic_topic: str | None = None                      # taktik motoru kategorisi: duran_top, baski, …
+    lineup_request: bool = False                         # "elimdeki kadroyla hangi dizilişle çıkmalıyım"
 
 
 def _sayi(metin):
@@ -169,6 +172,36 @@ def _hazirla(metin):
     """Normalleştirir; ondalık ayırıcı 'd' ile korunur ("2,5 milyon" → "2d5 milyon", "1.85" → "1d85")."""
 
     return normalize(re.sub(r"(\d)[.,](\d)", r"\1d\2", metin or ""))
+
+
+# Taktik soruları (8.4): konu → taktik motoru kategorisi (kural dosyası adı). Sıra önemli.
+TAKTIK_KONU = [
+    (r"duran top|korner|frikik|serbest vurus|set piece|corner|free kick", "duran_top"),
+    (r"son dakika|son bolum|son 15|mac sonu|late on|closing stages|last minutes", "son_dakikalar"),
+    (r"baski|pres\w*|press\w*", "baski"),
+    (r"savunma\w*|defans\w*|defen[cs]e|defend\w*", "savunma"),
+    (r"hucum\w*|atak\b|attack\w*", "hucum"),
+]
+KADRO_ISTEGI = r"\b(elimdeki kadro\w*|elimizdeki kadro\w*|kadrom\w*|kadromuz\w*|hangi dizilis\w*|which formation|my squad|our squad)\b"
+
+
+def _taktik(norm, v):
+    # Diziliş: normalleştirme tireyi boşluğa çevirir ("4 2 3 1"); saha oyuncularının toplamı 10 olmalı
+    for m in re.finditer(r"\b([2-5]) ([1-6]) ([1-5])(?: ([1-4]))?(?![0-9])", norm):
+        rakamlar = [int(g) for g in m.groups() if g]
+        if sum(rakamlar) == 10:
+            v.formation_text = "-".join(map(str, rakamlar))
+            norm = _kaldir(norm, *m.span())
+            break
+    for desen, konu in TAKTIK_KONU:
+        if re.search(rf"\b(?:{desen})", norm):
+            v.tactic_topic = konu
+            break
+    # "my squad" gibi ifadeler oyuncu adı sanılmasın: metinden çıkarılır
+    for m in re.finditer(KADRO_ISTEGI, norm):
+        v.lineup_request = True
+        norm = _kaldir(norm, *m.span())
+    return norm
 
 
 def kurallar(norm, v, bugun=None):
@@ -233,6 +266,8 @@ def kurallar(norm, v, bugun=None):
                 elif deger not in v.filters.setdefault(hedef, []):
                     v.filters[hedef].append(deger)
                 norm = _kaldir(norm, *m.span())
+
+    norm = _taktik(norm, v)
 
     for anahtar in sorted(KONU, key=len, reverse=True):
         if re.search(rf"\b{re.escape(anahtar)}", norm) and KONU[anahtar] not in v.aspects:

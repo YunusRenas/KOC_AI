@@ -555,6 +555,71 @@ def _izleme(r, e, dil):
     return {"text": metin, "items": satirlar, "link": "/izleme"}
 
 
+def _taslak(o, dil):
+    return (" (taslak)" if dil == "tr" else " (draft)") if o.get("durum") == "taslak" else ""
+
+
+def _taktik_rakip(r, dil):
+    ad, liste = r["club"]["name"], r.get("kisa_liste") or []
+    link = f"/rakip?rakip={r['club']['id']}#taktik"
+    if r.get("neden") == "mac_verisi_yok":
+        return {"text": (f"{ad} için maç verisi yok; taktik öneri üretemiyorum." if dil == "tr"
+                         else f"No match data for {ad}, so I can't suggest tactics."), "link": link}
+    if not liste:
+        return {"text": (f"Belirgin bir örüntü bulamadım; {r.get('calismayan', 0)} kural veri yokluğundan çalışmadı."
+                         if dil == "tr" else
+                         f"I found no clear pattern; {r.get('calismayan', 0)} rules couldn't run for lack of data."),
+                "link": link}
+    neden = "Neden" if dil == "tr" else "Why"
+    satirlar = [{"label": o["baslik"] + _taslak(o, dil),
+                 "detail": f"{o['oneri']} {neden}: {o['neden']} ({o['guven']['metin']})"} for o in liste]
+    baslik = (f"{ek(ad, 'e')} karşı öne çıkan {len(liste)} öneri" if dil == "tr"
+              else f"{len(liste)} key recommendations against {ad}")
+    if r.get("toplam", 0) > len(liste):
+        baslik += f" (toplam {r['toplam']}; hepsi rakip sayfasında):" if dil == "tr" else f" (of {r['toplam']}; all on the opponent page):"
+    else:
+        baslik += ":"
+    return {"text": baslik, "items": satirlar, "link": link}
+
+
+def _taktik_dizilis(r, dil):
+    ilk, digerleri = r["oneriler"][0], r["oneriler"][1:]
+    yuzde_ = lambda p: yuzde(p, dil)                                    # noqa: E731
+    zayif = [f"{s['kod']} ({s['oyuncu']['name'] if s['oyuncu'] else ('oyuncu yok' if dil == 'tr' else 'no player')})"
+             for s in ilk["yuvalar"] if s["zayif"]]
+    if dil == "tr":
+        metin = f"Kadrona en uygun diziliş {ilk['dizilis']} (uyum {yuzde_(ilk['puan'])})"
+        metin += ("; ardından " + ", ".join(f"{d['dizilis']} ({yuzde_(d['puan'])})" for d in digerleri) + ".") if digerleri else "."
+        if (m := r.get("mevcut")) and m["dizilis"] != ilk["dizilis"]:
+            metin += f" Şu an en çok kullandığın {m['dizilis']} (uyum {yuzde_(m['puan'])})."
+        if zayif:
+            metin += f" {ilk['dizilis']} için zayıf yuva{'lar' if len(zayif) > 1 else ''}: {', '.join(zayif)}."
+    else:
+        metin = f"Best formation for your squad: {ilk['dizilis']} (fit {yuzde_(ilk['puan'])})"
+        metin += ("; then " + ", ".join(f"{d['dizilis']} ({yuzde_(d['puan'])})" for d in digerleri) + ".") if digerleri else "."
+        if (m := r.get("mevcut")) and m["dizilis"] != ilk["dizilis"]:
+            metin += f" Your most used formation is {m['dizilis']} (fit {yuzde_(m['puan'])})."
+        if zayif:
+            metin += f" Weak slot{'s' if len(zayif) > 1 else ''} in {ilk['dizilis']}: {', '.join(zayif)}."
+    metin += " " + r["not"][dil]
+    satirlar = [{"label": d["dizilis"], "detail": ", ".join(f"{s['kod']} {s['oyuncu']['name']}" for s in d["yuvalar"] if s["oyuncu"])}
+                for d in r["oneriler"]]
+    rakip = r.get("rakip")
+    return {"text": metin, "items": satirlar, "link": f"/rakip?rakip={rakip['id']}#taktik" if rakip else "/rakip#taktik"}
+
+
+def _taktik_kart(r, dil):
+    if r.get("kart"):
+        return {"text": r["kart"]["metin"][dil] + _taslak(r["kart"], dil)}
+    return {"text": ("Bu konuda bilgi kartım yok. Bu diziliş için şunlar var:" if dil == "tr"
+                     else "I don't have a card on that. For this formation I have:"),
+            "suggestions": r.get("oneriler_kart") or []}
+
+
+def _taktik(r, e, dil):
+    return {"opponent": _taktik_rakip, "lineup": _taktik_dizilis, "card": _taktik_kart}[r["mode"]](r, dil)
+
+
 # ---------------- ana fonksiyon ----------------
 
 YARDIM = {"tr": "Futbol ve scout sorularında yardımcı olurum: oyuncu bilgisi, istatistik, sakatlık, gol dökümü, "
@@ -565,11 +630,13 @@ YARDIM = {"tr": "Futbol ve scout sorularında yardımcı olurum: oyuncu bilgisi,
 EKSIK = {"tr": {"player": "Hangi oyuncuyu kastettiğini anlayamadım; adını yazar mısın?",
                 "two_players": "Karşılaştırmak için iki oyuncu adı gerekiyor.",
                 "club": "Hangi takımı kastettiğini anlayamadım; adını yazar mısın?",
-                "two_clubs": "Maç tahmini için iki takım gerekiyor (ya da önce kendi takımını seç)."},
+                "two_clubs": "Maç tahmini için iki takım gerekiyor (ya da önce kendi takımını seç).",
+                "own_team": "Diziliş önerisi için önce kendi takımını seç."},
          "en": {"player": "I couldn't tell which player you mean; could you type the name?",
                 "two_players": "I need two player names to compare.",
                 "club": "I couldn't tell which team you mean; could you type the name?",
-                "two_clubs": "I need two teams for a prediction (or set your own team first)."}}
+                "two_clubs": "I need two teams for a prediction (or set your own team first).",
+                "own_team": "Pick your own team first for a lineup suggestion."}}
 
 VERI_YOK = {"tr": {"fixtures_not_collected": "Fikstür verisi henüz toplanmadı; sıradaki maçı bilemiyorum.",
                    "no_upcoming_match": "Bu takımın planlanmış bir sonraki maçı fikstürde yok.",
@@ -609,6 +676,10 @@ def cevapla(c, dil="tr", soru=""):
     if durum == "not_found":
         return {"text": (f"\"{r.get('query')}\" adında aktif bir {'oyuncu' if r.get('entity') == 'player' else 'kulüp'} bulamadım."
                          if dil == "tr" else f"I couldn't find an active {r.get('entity', 'player')} called \"{r.get('query')}\".")}
+    if durum == "same_team":
+        return {"text": ("Kendi takımına karşı öneri veremem." if dil == "tr" else "I can't make suggestions against your own team.")
+                if c.get("tool") == "tactics" else
+                ("İki farklı takım seçmelisin." if dil == "tr" else "Please choose two different teams.")}
     if durum == "no_data":
         return {"text": VERI_YOK[dil].get(r.get("detail"), "Bu soru için veri yok." if dil == "tr" else "No data for this question.")}
     if durum != "ok" or not r:
@@ -631,9 +702,8 @@ def cevapla(c, dil="tr", soru=""):
         cevap = _benzer(r, e, dil)
     elif arac == "team_analysis":
         cevap = _takim(r, e, dil)
-        if niyet == "tactical_advice":
-            cevap["text"] = ("Taktik öneri motoru henüz hazırlanıyor; şimdilik rakibin verisi: " if dil == "tr"
-                             else "The tactics engine is still being built; for now, the opponent's data: ") + cevap["text"]
+    elif arac == "tactics":
+        cevap = _taktik(r, e, dil)
     elif arac == "next_match":
         cevap = _sonraki(r, e, dil)
     elif arac == "predict_match":

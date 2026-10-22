@@ -145,6 +145,20 @@ def _yukle(key):
         conn.close()
 
 
+def _uyanik_tut():
+    """Windows'ta süreç bitene kadar bilgisayarın boşta kalıp uykuya geçmesini engeller.
+
+    Modern bekleme (ekran kapanınca) ağ bağlantılarını duraklattığı için ekran da açık tutulur.
+    Kullanıcının kendisi uyku/oturum kapatma seçerse yine durur.
+    """
+
+    if sys.platform != "win32":
+        return
+    import ctypes
+    ES_CONTINUOUS, ES_SYSTEM_REQUIRED, ES_DISPLAY_REQUIRED = 0x80000000, 0x00000001, 0x00000002
+    ctypes.windll.kernel32.SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED)
+
+
 def _log_ayarla(etiket):
     klasor = DATA_LAKE / "logs"
     klasor.mkdir(parents=True, exist_ok=True)
@@ -185,6 +199,7 @@ def main(argv):
 
     dosya = _log_ayarla(f"{argv[0]}_{'_'.join(kaynaklar)}")
     logger.info("Log dosyası: %s", dosya)
+    _uyanik_tut()
 
     if argv[0] == "haftalik":
         haftalik(ligler, kaynaklar)

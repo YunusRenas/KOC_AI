@@ -3,7 +3,7 @@ from datetime import date, timedelta
 import pandas as pd
 import pytest
 
-from opponent import _dilim, analiz, dizilisler, gol_turleri, gol_zamanlari, muhtemel_11, ozet
+from opponent import _dilim, analiz, dizilisler, gol_turleri, gol_zamanlari, kilit_oyuncular, muhtemel_11, ozet
 
 
 def maclar(dizilisler_, skorlar, kaynak="fotmob"):
@@ -69,6 +69,22 @@ def test_gol_zamanlari_ve_turleri():
     t = gol_turleri(m, olaylar)
     assert t["scored"] == {"counter": 1, "penalty": 1, "corner": 1}
     assert t["conceded"] == {"own_goal": 1}
+
+
+def test_kilit_oyuncu_iki_kaynakta_tek_satir():
+    # Aynı oyuncu (id 42) eski maçta Transfermarkt, yeni maçta FotMob kimliğiyle kayıtlı
+    m = pd.concat([maclar(["4-4-2"], [(1, 0)]), maclar(["4-4-2"], [(2, 0)], kaynak="kaggle_tm")], ignore_index=True)
+    k = pd.DataFrame(kadro(100, ["fm:5", "fm:6"]) + [{**kadro(100, ["tm:5"])[0], "source": "kaggle_tm"}])
+    k.loc[k.player_ref.isin(["fm:5", "tm:5"]), "player_id"] = 42
+    olaylar = pd.DataFrame([
+        {"source": "fotmob", "match_id": 100, "team_ref": "fm:1", "type": "goal", "minute": 10, "player_ref": "fm:5", "assist_ref": "fm:6"},
+        {"source": "kaggle_tm", "match_id": 100, "team_ref": "fm:1", "type": "goal", "minute": 20, "player_ref": "tm:5", "assist_ref": None},
+        {"source": "kaggle_tm", "match_id": 100, "team_ref": "fm:1", "type": "goal", "minute": 30, "player_ref": "tm:5", "assist_ref": None},
+    ])
+
+    kilit = kilit_oyuncular(m, k, olaylar, pd.DataFrame())
+    assert [(o["player_id"], o["goals"], o["apps"]) for o in kilit] == [(42, 3, 2), (None, 0, 1)]
+    assert kilit[1]["assists"] == 1
 
 
 def test_muhtemel_11_sakati_cikarir_yedegi_koyar():

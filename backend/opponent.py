@@ -65,6 +65,8 @@ def ozet(maclar):
         "xg_matches": int(len(xg)),
         "possession_avg": round(float(m.possession.dropna().mean()), 1) if m.possession.notna().any() else None,
         "home": ayir(m[m.is_home]), "away": ayir(m[~m.is_home]),
+        # En son maçın teknik direktörü (maçlar yeniden eskiye sıralı)
+        "coach": next((c for c in m.get("coach", []) if isinstance(c, str) and c), None),
         "form": [
             {"date": r.date, "opponent": r.opponent_name, "opponent_club_id": r.opponent_club_id,
              "is_home": bool(r.is_home), "gf": int(r.goals_for), "ga": int(r.goals_against),
@@ -176,13 +178,17 @@ def kilit_oyuncular(maclar, oyuncular, olaylar, sutlar, limit=8):
     kendi_sut = _kendi(sutlar, maclar)
     satirlar = []
 
-    for ref, g in oyuncular.groupby("player_ref"):
-        gol = int((goller.player_ref == ref).sum()) if not goller.empty else 0
-        asist = int((goller.assist_ref == ref).sum()) if not goller.empty else 0
-        xg = float(kendi_sut.loc[kendi_sut.player_ref == ref, "xg"].sum()) if not kendi_sut.empty else None
+    # Aynı oyuncu iki kaynaktan (fm:…, tm:…) gelebilir: eşleşmişse oyuncu kimliğiyle tek satır
+    anahtar = oyuncular.player_id.map(lambda x: None if pd.isna(x) else f"id:{int(x)}").fillna(oyuncular.player_ref)
+
+    for _, g in oyuncular.groupby(anahtar):
+        refler = set(g.player_ref)
+        gol = int(goller.player_ref.isin(refler).sum()) if not goller.empty else 0
+        asist = int(goller.assist_ref.isin(refler).sum()) if not goller.empty else 0
+        xg = float(kendi_sut.loc[kendi_sut.player_ref.isin(refler), "xg"].sum()) if not kendi_sut.empty else None
         reyting = g.rating.dropna()
         satirlar.append({
-            "player_ref": ref, "player_id": _int(g.player_id.dropna().iloc[0]) if g.player_id.notna().any() else None,
+            "player_ref": g.player_ref.iloc[0], "player_id": _int(g.player_id.dropna().iloc[0]) if g.player_id.notna().any() else None,
             "name": g.name.iloc[0], "apps": int(len(g)), "starts": int(g.starter.sum()),
             "minutes": int(g.minutes.fillna(0).sum()), "minutes_share": round(float(g.minutes.fillna(0).sum()) / toplam_dk, 3),
             "goals": gol, "assists": asist,

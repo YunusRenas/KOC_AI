@@ -24,3 +24,6 @@ scikit-learn==1.9.0
 scipy==1.18.0
 lightgbm==4.6.0
 lifelines==0.30.0
+
+# Taktik motoru kural kitabı (Aşama 8.4)
+pyyaml==6.0.3

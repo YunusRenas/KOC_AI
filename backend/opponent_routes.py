@@ -226,48 +226,56 @@ def predict_match(home: int = Query(..., description="Ev sahibi kulüp (core kim
     return _temiz({"ok": True, "prediction": sonuc, "home": ev, "away": dep})
 
 
+def takim_analizi(conn, club_id, last):
+    """Kulüp bilgisi, eksikler, son `last` maçın analizi ve ham maç tabloları (taktik motoru da kullanır)."""
+
+    with conn.cursor(cursor_factory=RealDictCursor) as cur:
+        kulup = kulup_bilgisi(cur, club_id)
+        kulup["strength"] = takim_gucu(cur, club_id)
+        eksik = eksikler(cur, club_id)
+
+    with conn.cursor() as cur:
+        maclar, oyuncular, olaylar, sutlar = mac_verisi(cur, club_id, last)
+
+        # Kulüpten ayrılmış oyuncular muhtemel 11'e girmesin
+        ayrilan, eksik_ref = set(), set()
+        if not oyuncular.empty:
+            kimlikler = [int(x) for x in oyuncular.player_id.dropna().unique()]
+            cur.execute(
+                "SELECT id FROM core.players WHERE id = ANY(%s) AND current_club_id IS DISTINCT FROM %s;",
+                (kimlikler, club_id),
+            )
+            giden = {r[0] for r in cur.fetchall()}
+            eksik_id = {e["player_id"] for e in eksik if e["player_id"]}
+            for ref, pid in zip(oyuncular.player_ref, oyuncular.player_id):
+                if pd.notna(pid) and int(pid) in giden:
+                    ayrilan.add(ref)
+                if pd.notna(pid) and int(pid) in eksik_id:
+                    eksik_ref.add(ref)
+        cur.execute("SELECT player_ref FROM core.team_unavailable WHERE club_id = %s;", (club_id,))
+        eksik_ref |= {r[0] for r in cur.fetchall()}
+
+        sonuc = analiz(maclar, oyuncular, olaylar, sutlar, frozenset(eksik_ref), frozenset(ayrilan))             if not maclar.empty else None
+
+        # Kilit oyunculara profil pozisyonu
+        if sonuc and sonuc["key_players"]:
+            ids = [o["player_id"] for o in sonuc["key_players"] if o["player_id"]]
+            cur.execute("SELECT id, position, sub_position FROM core.players WHERE id = ANY(%s);", (ids,))
+            poz = {r[0]: (r[1], r[2]) for r in cur.fetchall()}
+            for o in sonuc["key_players"]:
+                o["position"], o["sub_position"] = poz.get(o["player_id"], (None, None))
+
+    return {"club": kulup, "unavailable": eksik, "analysis": sonuc,
+            "frames": (maclar, oyuncular, olaylar, sutlar)}
+
+
 @router.get("/opponent/{club_id}")
 def get_opponent(club_id: int, last: int = Query(default=10, ge=3, le=60, description="Son kaç maç")):
     conn = get_connection()
 
     try:
-        with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            kulup = kulup_bilgisi(cur, club_id)
-            kulup["strength"] = takim_gucu(cur, club_id)
-            eksik = eksikler(cur, club_id)
-
-        with conn.cursor() as cur:
-            maclar, oyuncular, olaylar, sutlar = mac_verisi(cur, club_id, last)
-
-            # Kulüpten ayrılmış oyuncular muhtemel 11'e girmesin
-            ayrilan, eksik_ref = set(), set()
-            if not oyuncular.empty:
-                kimlikler = [int(x) for x in oyuncular.player_id.dropna().unique()]
-                cur.execute(
-                    "SELECT id FROM core.players WHERE id = ANY(%s) AND current_club_id IS DISTINCT FROM %s;",
-                    (kimlikler, club_id),
-                )
-                giden = {r[0] for r in cur.fetchall()}
-                eksik_id = {e["player_id"] for e in eksik if e["player_id"]}
-                for ref, pid in zip(oyuncular.player_ref, oyuncular.player_id):
-                    if pd.notna(pid) and int(pid) in giden:
-                        ayrilan.add(ref)
-                    if pd.notna(pid) and int(pid) in eksik_id:
-                        eksik_ref.add(ref)
-            cur.execute("SELECT player_ref FROM core.team_unavailable WHERE club_id = %s;", (club_id,))
-            eksik_ref |= {r[0] for r in cur.fetchall()}
-
-            sonuc = analiz(maclar, oyuncular, olaylar, sutlar, frozenset(eksik_ref), frozenset(ayrilan)) \
-                if not maclar.empty else None
-
-            # Kilit oyunculara profil pozisyonu
-            if sonuc and sonuc["key_players"]:
-                ids = [o["player_id"] for o in sonuc["key_players"] if o["player_id"]]
-                cur.execute("SELECT id, position, sub_position FROM core.players WHERE id = ANY(%s);", (ids,))
-                poz = {r[0]: (r[1], r[2]) for r in cur.fetchall()}
-                for o in sonuc["key_players"]:
-                    o["position"], o["sub_position"] = poz.get(o["player_id"], (None, None))
+        t = takim_analizi(conn, club_id, last)
     finally:
         conn.close()
 
-    return _temiz({"ok": True, "club": kulup, "unavailable": eksik, "analysis": sonuc})
+    return _temiz({"ok": True, "club": t["club"], "unavailable": t["unavailable"], "analysis": t["analysis"]})

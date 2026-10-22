@@ -1,0 +1,96 @@
+# Kadroya göre diziliş önerisinde kullanılan kalıplar. Her yuva:
+#   kod: yuvanın kısa adı (tırnak içinde: YAML ON, NO gibi kelimeleri doğru/yanlış sanmasın) · pozisyon: istenen alt pozisyon (Transfermarkt adı)
+#   x: derinlik (0 kendi kalemiz → 1 rakip kale), y: genişlik (1 sağ → 0 sol) — saha çiziminde kullanılır
+#   ozellikler: bu yuvada önemli FotMob istatistikleri (oyuncunun pozisyonundakilere göre yüzdeliği bakılır)
+# Kendi futbol anlayışına göre değiştirebilirsin (ör. 4-3-3'te 8 numarada box-to-box istiyorsan özellikleri değiştir).
+
+"4-4-2":
+  - {kod: "KL", pozisyon: Goalkeeper, x: 0.06, y: 0.5, ozellikler: [save_percentage, goals_prevented]}
+  - {kod: "SĞB", pozisyon: Right-Back, x: 0.28, y: 0.88, ozellikler: [crosses_succeeeded, duel_won_percent, interceptions]}
+  - {kod: "STP1", pozisyon: Centre-Back, x: 0.24, y: 0.62, ozellikler: [aerials_won_percent, interceptions, clearances]}
+  - {kod: "STP2", pozisyon: Centre-Back, x: 0.24, y: 0.38, ozellikler: [aerials_won_percent, interceptions, clearances]}
+  - {kod: "SLB", pozisyon: Left-Back, x: 0.28, y: 0.12, ozellikler: [crosses_succeeeded, duel_won_percent, interceptions]}
+  - {kod: "SĞO", pozisyon: Right Midfield, x: 0.55, y: 0.88, ozellikler: [crosses_succeeeded, dribbles_succeeded, recoveries]}
+  - {kod: "MO1", pozisyon: Central Midfield, x: 0.5, y: 0.62, ozellikler: [successful_passes, recoveries, line_breaking_passes]}
+  - {kod: "MO2", pozisyon: Central Midfield, x: 0.5, y: 0.38, ozellikler: [successful_passes, recoveries, line_breaking_passes]}
+  - {kod: "SLO", pozisyon: Left Midfield, x: 0.55, y: 0.12, ozellikler: [crosses_succeeeded, dribbles_succeeded, recoveries]}
+  - {kod: "FV1", pozisyon: Centre-Forward, x: 0.84, y: 0.62, ozellikler: [expected_goals, shots, aerials_won_percent]}
+  - {kod: "FV2", pozisyon: Centre-Forward, x: 0.84, y: 0.38, ozellikler: [expected_goals, chances_created, touches_opp_box]}
+
+"4-2-3-1":
+  - {kod: "KL", pozisyon: Goalkeeper, x: 0.06, y: 0.5, ozellikler: [save_percentage, goals_prevented]}
+  - {kod: "SĞB", pozisyon: Right-Back, x: 0.28, y: 0.88, ozellikler: [crosses_succeeeded, duel_won_percent, interceptions]}
+  - {kod: "STP1", pozisyon: Centre-Back, x: 0.24, y: 0.62, ozellikler: [aerials_won_percent, interceptions, clearances]}
+  - {kod: "STP2", pozisyon: Centre-Back, x: 0.24, y: 0.38, ozellikler: [aerials_won_percent, interceptions, clearances]}
+  - {kod: "SLB", pozisyon: Left-Back, x: 0.28, y: 0.12, ozellikler: [crosses_succeeeded, duel_won_percent, interceptions]}
+  - {kod: "ÖL", pozisyon: Defensive Midfield, x: 0.44, y: 0.62, ozellikler: [recoveries, interceptions, successful_passes_accuracy]}
+  - {kod: "MO", pozisyon: Central Midfield, x: 0.44, y: 0.38, ozellikler: [successful_passes, line_breaking_passes, recoveries]}
+  - {kod: "SĞK", pozisyon: Right Winger, x: 0.68, y: 0.86, ozellikler: [dribbles_succeeded, chances_created, expected_goals]}
+  - {kod: "ON", pozisyon: Attacking Midfield, x: 0.68, y: 0.5, ozellikler: [chances_created, expected_assists, line_breaking_passes]}
+  - {kod: "SLK", pozisyon: Left Winger, x: 0.68, y: 0.14, ozellikler: [dribbles_succeeded, chances_created, expected_goals]}
+  - {kod: "SF", pozisyon: Centre-Forward, x: 0.86, y: 0.5, ozellikler: [expected_goals, shots, touches_opp_box]}
+
+"4-3-3":
+  - {kod: "KL", pozisyon: Goalkeeper, x: 0.06, y: 0.5, ozellikler: [save_percentage, goals_prevented]}
+  - {kod: "SĞB", pozisyon: Right-Back, x: 0.28, y: 0.88, ozellikler: [crosses_succeeeded, touches_opp_box, interceptions]}
+  - {kod: "STP1", pozisyon: Centre-Back, x: 0.24, y: 0.62, ozellikler: [aerials_won_percent, interceptions, successful_passes]}
+  - {kod: "STP2", pozisyon: Centre-Back, x: 0.24, y: 0.38, ozellikler: [aerials_won_percent, interceptions, successful_passes]}
+  - {kod: "SLB", pozisyon: Left-Back, x: 0.28, y: 0.12, ozellikler: [crosses_succeeeded, touches_opp_box, interceptions]}
+  - {kod: "ÖL", pozisyon: Defensive Midfield, x: 0.42, y: 0.5, ozellikler: [successful_passes_accuracy, interceptions, line_breaking_passes]}
+  - {kod: "MO1", pozisyon: Central Midfield, x: 0.55, y: 0.68, ozellikler: [successful_passes, recoveries, chances_created]}
+  - {kod: "MO2", pozisyon: Central Midfield, x: 0.55, y: 0.32, ozellikler: [successful_passes, recoveries, chances_created]}
+  - {kod: "SĞK", pozisyon: Right Winger, x: 0.78, y: 0.86, ozellikler: [dribbles_succeeded, expected_goals, chances_created]}
+  - {kod: "SF", pozisyon: Centre-Forward, x: 0.87, y: 0.5, ozellikler: [expected_goals, shots, touches_opp_box]}
+  - {kod: "SLK", pozisyon: Left Winger, x: 0.78, y: 0.14, ozellikler: [dribbles_succeeded, expected_goals, chances_created]}
+
+"4-1-4-1":
+  - {kod: "KL", pozisyon: Goalkeeper, x: 0.06, y: 0.5, ozellikler: [save_percentage, goals_prevented]}
+  - {kod: "SĞB", pozisyon: Right-Back, x: 0.28, y: 0.88, ozellikler: [crosses_succeeeded, duel_won_percent, interceptions]}
+  - {kod: "STP1", pozisyon: Centre-Back, x: 0.24, y: 0.62, ozellikler: [aerials_won_percent, interceptions, clearances]}
+  - {kod: "STP2", pozisyon: Centre-Back, x: 0.24, y: 0.38, ozellikler: [aerials_won_percent, interceptions, clearances]}
+  - {kod: "SLB", pozisyon: Left-Back, x: 0.28, y: 0.12, ozellikler: [crosses_succeeeded, duel_won_percent, interceptions]}
+  - {kod: "ÖL", pozisyon: Defensive Midfield, x: 0.4, y: 0.5, ozellikler: [recoveries, interceptions, successful_passes_accuracy]}
+  - {kod: "SĞO", pozisyon: Right Midfield, x: 0.6, y: 0.88, ozellikler: [crosses_succeeeded, dribbles_succeeded, recoveries]}
+  - {kod: "MO1", pozisyon: Central Midfield, x: 0.58, y: 0.62, ozellikler: [successful_passes, recoveries, chances_created]}
+  - {kod: "MO2", pozisyon: Central Midfield, x: 0.58, y: 0.38, ozellikler: [successful_passes, recoveries, chances_created]}
+  - {kod: "SLO", pozisyon: Left Midfield, x: 0.6, y: 0.12, ozellikler: [crosses_succeeeded, dribbles_succeeded, recoveries]}
+  - {kod: "SF", pozisyon: Centre-Forward, x: 0.86, y: 0.5, ozellikler: [expected_goals, aerials_won_percent, touches_opp_box]}
+
+"3-5-2":
+  - {kod: "KL", pozisyon: Goalkeeper, x: 0.06, y: 0.5, ozellikler: [save_percentage, goals_prevented]}
+  - {kod: "STP1", pozisyon: Centre-Back, x: 0.24, y: 0.75, ozellikler: [aerials_won_percent, interceptions, successful_passes]}
+  - {kod: "STP2", pozisyon: Centre-Back, x: 0.22, y: 0.5, ozellikler: [aerials_won_percent, clearances, interceptions]}
+  - {kod: "STP3", pozisyon: Centre-Back, x: 0.24, y: 0.25, ozellikler: [aerials_won_percent, interceptions, successful_passes]}
+  - {kod: "SĞKB", pozisyon: Right-Back, x: 0.52, y: 0.9, ozellikler: [crosses_succeeeded, touches_opp_box, recoveries]}
+  - {kod: "MO1", pozisyon: Central Midfield, x: 0.52, y: 0.66, ozellikler: [successful_passes, recoveries, chances_created]}
+  - {kod: "ÖL", pozisyon: Defensive Midfield, x: 0.44, y: 0.5, ozellikler: [recoveries, interceptions, successful_passes_accuracy]}
+  - {kod: "MO2", pozisyon: Central Midfield, x: 0.52, y: 0.34, ozellikler: [successful_passes, recoveries, chances_created]}
+  - {kod: "SLKB", pozisyon: Left-Back, x: 0.52, y: 0.1, ozellikler: [crosses_succeeeded, touches_opp_box, recoveries]}
+  - {kod: "FV1", pozisyon: Centre-Forward, x: 0.84, y: 0.62, ozellikler: [expected_goals, shots, aerials_won_percent]}
+  - {kod: "FV2", pozisyon: Centre-Forward, x: 0.84, y: 0.38, ozellikler: [expected_goals, chances_created, touches_opp_box]}
+
+"3-4-3":
+  - {kod: "KL", pozisyon: Goalkeeper, x: 0.06, y: 0.5, ozellikler: [save_percentage, goals_prevented]}
+  - {kod: "STP1", pozisyon: Centre-Back, x: 0.24, y: 0.75, ozellikler: [aerials_won_percent, interceptions, successful_passes]}
+  - {kod: "STP2", pozisyon: Centre-Back, x: 0.22, y: 0.5, ozellikler: [aerials_won_percent, clearances, interceptions]}
+  - {kod: "STP3", pozisyon: Centre-Back, x: 0.24, y: 0.25, ozellikler: [aerials_won_percent, interceptions, successful_passes]}
+  - {kod: "SĞKB", pozisyon: Right-Back, x: 0.5, y: 0.9, ozellikler: [crosses_succeeeded, touches_opp_box, recoveries]}
+  - {kod: "MO1", pozisyon: Central Midfield, x: 0.48, y: 0.62, ozellikler: [successful_passes, recoveries, line_breaking_passes]}
+  - {kod: "MO2", pozisyon: Central Midfield, x: 0.48, y: 0.38, ozellikler: [successful_passes, recoveries, line_breaking_passes]}
+  - {kod: "SLKB", pozisyon: Left-Back, x: 0.5, y: 0.1, ozellikler: [crosses_succeeeded, touches_opp_box, recoveries]}
+  - {kod: "SĞK", pozisyon: Right Winger, x: 0.78, y: 0.8, ozellikler: [dribbles_succeeded, expected_goals, chances_created]}
+  - {kod: "SF", pozisyon: Centre-Forward, x: 0.87, y: 0.5, ozellikler: [expected_goals, shots, touches_opp_box]}
+  - {kod: "SLK", pozisyon: Left Winger, x: 0.78, y: 0.2, ozellikler: [dribbles_succeeded, expected_goals, chances_created]}
+
+"5-3-2":
+  - {kod: "KL", pozisyon: Goalkeeper, x: 0.06, y: 0.5, ozellikler: [save_percentage, goals_prevented]}
+  - {kod: "SĞKB", pozisyon: Right-Back, x: 0.34, y: 0.9, ozellikler: [crosses_succeeeded, duel_won_percent, recoveries]}
+  - {kod: "STP1", pozisyon: Centre-Back, x: 0.24, y: 0.7, ozellikler: [aerials_won_percent, interceptions, clearances]}
+  - {kod: "STP2", pozisyon: Centre-Back, x: 0.22, y: 0.5, ozellikler: [aerials_won_percent, clearances, interceptions]}
+  - {kod: "STP3", pozisyon: Centre-Back, x: 0.24, y: 0.3, ozellikler: [aerials_won_percent, interceptions, clearances]}
+  - {kod: "SLKB", pozisyon: Left-Back, x: 0.34, y: 0.1, ozellikler: [crosses_succeeeded, duel_won_percent, recoveries]}
+  - {kod: "MO1", pozisyon: Central Midfield, x: 0.54, y: 0.7, ozellikler: [successful_passes, recoveries, chances_created]}
+  - {kod: "ÖL", pozisyon: Defensive Midfield, x: 0.48, y: 0.5, ozellikler: [recoveries, interceptions, successful_passes_accuracy]}
+  - {kod: "MO2", pozisyon: Central Midfield, x: 0.54, y: 0.3, ozellikler: [successful_passes, recoveries, chances_created]}
+  - {kod: "FV1", pozisyon: Centre-Forward, x: 0.84, y: 0.62, ozellikler: [expected_goals, shots, aerials_won_percent]}
+  - {kod: "FV2", pozisyon: Centre-Forward, x: 0.84, y: 0.38, ozellikler: [expected_goals, dribbles_succeeded, touches_opp_box]}

@@ -41,3 +41,42 @@ def get_tactics(rakip_id: int,
     except ValueError as h:
         raise HTTPException(status_code=400, detail="Kendi takımın ve rakip aynı olamaz") from h
     return _temiz({"ok": True, **sonuc})
+
+
+def dizilis_onerisi(kendi_id, rakip_id=None, dil="tr"):
+    """Kadroya göre en uygun 3 diziliş; rakip verilirse dizilis.yaml kurallarının etkisiyle (asistan da kullanır)."""
+
+    from db import get_connection
+    from taktik.dizilis import kadro_adaylari, kaliplar, oner
+
+    if rakip_id is not None and rakip_id == kendi_id:
+        raise ValueError("ayni_takim")
+
+    kurallar, etkiler = [], {}
+    if rakip_id is not None:
+        r = motor.oneriler(rakip_id, kendi_id, dil=dil, kategori="dizilis")
+        kurallar, etkiler = r["oneriler"], r["dizilis_etkileri"]
+
+    conn = get_connection()
+    try:
+        adaylar = kadro_adaylari(conn, kendi_id)
+        with conn.cursor() as cur:
+            cur.execute("SELECT formation FROM core.team_matches WHERE club_id = %s AND formation IS NOT NULL "
+                        "ORDER BY date DESC LIMIT 10;", (kendi_id,))
+            son = [x[0] for x in cur.fetchall()]
+    finally:
+        conn.close()
+
+    mevcut = max(set(son), key=son.count) if son else None
+    return {**oner(adaylar, kaliplar(), etkiler, mevcut), "kurallar": kurallar, "aday_sayisi": len(adaylar)}
+
+
+@router.get("/tactics/lineup/{kendi_id}")
+def get_lineup(kendi_id: int, vs: int | None = Query(default=None, description="Rakip (core kimliği)"),
+               lang: Literal["tr", "en"] = "tr"):
+    """Kendi kadrona göre en uygun 3 diziliş, ilk 11 ve zayıf yuvalar."""
+
+    try:
+        return _temiz({"ok": True, **dizilis_onerisi(kendi_id, vs, lang)})
+    except ValueError as h:
+        raise HTTPException(status_code=400, detail="Kendi takımın ve rakip aynı olamaz") from h

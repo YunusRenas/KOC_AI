@@ -46,8 +46,12 @@ Adlar `rakip.` ve `biz.` ön ekiyle; aynı ölçümler iki taraf için hesaplan�
 
 **Diziliş:** `en_cok_dizilis`, `dizilis_payi`, `dizilis_cesidi`, `dizilise_gore_puan` (sözlük)
 
-**Yerleşim** (muhtemel 11'in ortalama konumları): `bek_yuksekligi` (sağ/sol ortalaması, 0–1), `sag_bek_yuksekligi`,
-`sol_bek_yuksekligi`, `savunma_hatti_yuksekligi`, `takim_genisligi`
+**Bek hücum katkısı** (muhtemel 11'de bek yuvasındaki oyuncuların — FotMob pozisyon kodundan — 90 dk başına orta ve
+rakip ceza sahasında topla buluşma yüzdelik ortalaması): `bek_hucum_dilimi`, `sag_bek_hucum_dilimi`, `sol_bek_hucum_dilimi`
+
+> Düzeltme (2026-10-22): kadrolardaki x/y değerleri FotMob'un diziliş şemasındaki sabit yerlerdir (verinin tamamında
+> 71 farklı konum), gerçek ortalama konum değildir. Bu yüzden "bek / savunma hattı yüksekliği, takım genişliği"
+> sinyalleri 8.7'ye (FotMob maç sayfalarından gerçek ortalama konumlar) ertelendi.
 
 **Baskı göstergesi** (muhtemel 11, 90 dk başına toplam; PPDA yerine dolaylı ölçüm): `hucum_bolgesi_top_kazanma`,
 `top_kazanma`, `savunma_hareketi`; lig ortalamasına göre yüzdelik `baski_dilimi`

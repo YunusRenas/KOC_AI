@@ -138,3 +138,94 @@ def test_onekler_ve_bilinen_adlar():
     assert tek and all(k.startswith("rakip.") for k in tek) and set(tek) <= BILINEN_SINYALLER
     iki = hesapla(r, ornek_veri())
     assert "biz.mac_sayisi" in iki and set(iki) <= BILINEN_SINYALLER
+
+
+# ---------------- oyuncu istatistiklerinden (Görev 3) ----------------
+
+from taktik.sinyaller import baski_toplami, bek_yuvasi_mi, oyuncu_sinyalleri  # noqa: E402
+
+# 4-4-2 şeması: kaleci, sağ bek (y 0.875), 2 stoper, sol bek, 4 orta saha (kanatlar y 0.875 / 0.125), 2 forvet
+SEMA = [(0.1, 0.5), (0.292, 0.875), (0.292, 0.625), (0.292, 0.375), (0.292, 0.125),
+        (0.678, 0.875), (0.485, 0.6), (0.485, 0.4), (0.678, 0.125), (0.87, 0.6), (0.87, 0.4)]
+
+
+def ist(**degerler):
+    """ist(recoveries=(per90, pct90), ...) → player_season_stats.stats biçimi."""
+    return {k: {"value": v[0], "per90": v[0], "pct": v[1], "pct90": v[1]} for k, v in degerler.items()}
+
+
+def xi_verisi(istatistik, lig_baski=()):
+    xi = [{"player_id": i + 1, "name": f"O{i + 1}", "position": str(i), "x": x, "y": y} for i, (x, y) in enumerate(SEMA)]
+    analiz_ = {"probable_xi": {"formation": "4-4-2", "players": xi}}
+    bos = pd.DataFrame()
+    return TakimVerisi(KULUP, analiz_, bos, bos, bos, bos, [], istatistik, list(lig_baski))
+
+
+def test_baski_gostergesi():
+    s = oyuncu_sinyalleri(xi_verisi({i: ist(poss_won_att_3rd_team_title=(0.2, 50), recoveries=(5.0, 50)) for i in range(1, 12)},
+                                    lig_baski=[1.0, 2.0, 3.0]), kendi_mi=False)
+    assert s["hucum_bolgesi_top_kazanma"].deger == pytest.approx(2.2)
+    assert (s["hucum_bolgesi_top_kazanma"].ornek, s["hucum_bolgesi_top_kazanma"].tur) == (11, "oyuncu")
+    assert s["top_kazanma"].deger == pytest.approx(55.0)
+    assert s["baski_dilimi"].deger == pytest.approx(66.7, abs=0.1)        # 2.2 → 3 takımdan 2'sini geçiyor
+    # Eksik oyuncu verisi: ortalama 11'e ölçeklenir
+    eksik = {i: ist(poss_won_att_3rd_team_title=(0.2, 50)) for i in range(1, 9)}
+    assert baski_toplami(xi_verisi(eksik).analiz["probable_xi"]["players"], eksik) == pytest.approx(2.2)
+    assert baski_toplami([], {}) is None
+
+
+def test_lig_dagilimi_yoksa_baski_dilimi_bos():
+    s = oyuncu_sinyalleri(xi_verisi({1: ist(poss_won_att_3rd_team_title=(0.2, 50))}, lig_baski=[]), kendi_mi=False)
+    assert s["baski_dilimi"].deger is None and s["hucum_bolgesi_top_kazanma"].deger is not None
+
+
+def test_bek_hucum_dilimi():
+    xi = xi_verisi({}).analiz["probable_xi"]["players"]
+    assert [bek_yuvasi_mi(o) for o in xi] == [False, True, False, False, True, False, False, False, False, False, False]
+    istatistik = {2: ist(crosses_succeeeded=(1.0, 80), touches_opp_box=(2.0, 60)), 5: ist(crosses_succeeeded=(0.2, 20))}
+    s = oyuncu_sinyalleri(xi_verisi(istatistik), kendi_mi=False)
+    assert s["sag_bek_hucum_dilimi"].deger == pytest.approx(70.0)          # y 0.875 = sağ (veriyle doğrulandı)
+    assert s["sol_bek_hucum_dilimi"].deger == pytest.approx(20.0)
+    assert (s["bek_hucum_dilimi"].deger, s["bek_hucum_dilimi"].ornek) == (pytest.approx(45.0), 2)
+
+
+def test_oyun_kurma():
+    istatistik = {7: ist(line_breaking_passes=(6.0, 90), successful_passes=(50.0, 70), long_balls_accurate=(5.0, 60)),
+                  8: ist(line_breaking_passes=(2.0, 40), successful_passes=(30.0, 40), long_balls_accurate=(3.0, 30)),
+                  6: ist(crosses_succeeeded=(1.5, 90)), 9: ist(crosses_succeeeded=(0.5, 30))}
+    s = oyuncu_sinyalleri(xi_verisi(istatistik), kendi_mi=False)
+    assert (s["hat_kiran_pas_lideri"].deger, s["hat_kiran_pas_lideri"].etiket) == (pytest.approx(0.75), "O7")
+    assert s["orta_yuku_sag"].deger == pytest.approx(0.75) and s["orta_yuku_sol"].deger == pytest.approx(0.25)
+    assert s["uzun_top_payi"].deger == pytest.approx(8.0 / 80.0)
+
+
+def test_fiziksel_sadece_veri_varsa():
+    s = oyuncu_sinyalleri(xi_verisi({1: ist(recoveries=(3.0, 50))}), kendi_mi=False)
+    assert s["kosu_mesafesi_ort"].deger is None and s["sprint_ort"].deger is None
+    s = oyuncu_sinyalleri(xi_verisi({1: ist(physical_metrics_distance_covered=(10500.0, 70),
+                                            physical_metrics_number_of_sprints=(20.0, 60)),
+                                     2: ist(physical_metrics_distance_covered=(9500.0, 40))}), kendi_mi=False)
+    assert s["kosu_mesafesi_ort"].deger == pytest.approx(10000.0) and s["sprint_ort"].deger == pytest.approx(20.0)
+
+
+def test_biz_yuzdelikleri():
+    istatistik = {10: ist(aerials_won_percent=(70.0, 92)), 3: ist(aerials_won_percent=(60.0, 75)),
+                  6: ist(dribbles_succeeded=(2.5, 88)), 7: ist(dribbles_succeeded=(3.0, 95), chances_created=(2.0, 81)),
+                  2: ist(long_ball_succeeeded_accuracy=(60.0, 70)), 4: ist(long_ball_succeeeded_accuracy=(50.0, 50))}
+    s = oyuncu_sinyalleri(xi_verisi(istatistik), kendi_mi=True)
+    assert (s["en_iyi_hava_topu"].deger, s["en_iyi_hava_topu"].etiket) == (92, "O10")
+    assert (s["en_iyi_calimci_kanat"].deger, s["en_iyi_calimci_kanat"].etiket) == (88, "O6")   # O7 kanat değil
+    assert s["uzun_top_isabeti_dilimi"].deger == pytest.approx(60.0)
+    assert (s["kilit_pas_lideri"].deger, s["kilit_pas_lideri"].etiket) == (81, "O7")
+    assert "en_iyi_hava_topu" not in oyuncu_sinyalleri(xi_verisi(istatistik), kendi_mi=False)
+
+
+def test_muhtemel_11_yoksa_oyuncu_sinyalleri_bos():
+    t = TakimVerisi(KULUP, None, pd.DataFrame(), pd.DataFrame(), pd.DataFrame(), pd.DataFrame(), [])
+    assert all(v.deger is None for v in oyuncu_sinyalleri(t, kendi_mi=True).values())
+
+
+def test_hesapla_oyuncu_sinyallerini_birlestirir():
+    s = hesapla(ornek_veri(), ornek_veri())
+    assert "rakip.baski_dilimi" in s and "biz.en_iyi_hava_topu" in s and "rakip.en_iyi_hava_topu" not in s
+    assert {"biz.kazanma_olasiligi", "biz.guc_farki"} <= BILINEN_SINYALLER

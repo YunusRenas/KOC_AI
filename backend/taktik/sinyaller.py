@@ -195,11 +195,131 @@ def mac_sinyalleri(t):
     return sonuc
 
 
-def hesapla(rakip, biz=None):
-    sonuc = {f"rakip.{k}": v for k, v in mac_sinyalleri(rakip).items()}
-    if biz is not None:
-        sonuc |= {f"biz.{k}": v for k, v in mac_sinyalleri(biz).items()}
+# ---------------- oyuncu istatistiklerinden ----------------
+# Muhtemel 11'in sezon istatistikleri (FotMob: 90 dk başına değer + pozisyondakilere göre yüzdelik).
+# x/y yalnız diziliş şemasındaki yerdir (gerçek ortalama konum değil): sadece rolü bulmak için kullanılır.
+
+def _ist(istatistik, pid, anahtar, alan="per90"):
+    x = (istatistik.get(pid) or {}).get(anahtar)
+    if not x:
+        return None
+    deger = x.get(alan) if x.get(alan) is not None else x.get("pct" if alan == "pct90" else "value")
+    return None if deger is None else float(deger)
+
+
+def _xi(t):
+    xi = (t.analiz or {}).get("probable_xi") or {}
+    return [o for o in xi.get("players") or [] if o.get("player_id")]
+
+
+def bek_yuvasi_mi(o):
+    """Şemada savunma ya da kanat-bek sırasında (kaleci değil, orta saha önü değil) en geniş yuvalar."""
+    return 0.15 < o["x"] < 0.55 and abs(o["y"] - 0.5) >= 0.3
+
+
+def _kanat_mi(o):
+    return o["x"] >= 0.55 and abs(o["y"] - 0.5) >= 0.3
+
+
+def _toplam(xi, istatistik, anahtar):
+    """11'in toplamı; verisi olmayan oyuncular için ortalama kullanılır (ölçek 11 oyuncu)."""
+    degerler = [d for o in xi if (d := _ist(istatistik, o["player_id"], anahtar)) is not None]
+    return (sum(degerler) / len(degerler) * len(xi) if degerler else None), len(degerler)
+
+
+def baski_toplami(xi, istatistik):
+    return _toplam(xi, istatistik, "poss_won_att_3rd_team_title")[0] if xi else None
+
+
+def _dilim(deger, dagilim):
+    if deger is None or not dagilim:
+        return None
+    return 100 * sum(d < deger for d in dagilim) / len(dagilim)
+
+
+def _ortalama(xi, istatistik, anahtarlar, alan="pct90"):
+    degerler = [d for o in xi for a in anahtarlar if (d := _ist(istatistik, o["player_id"], a, alan)) is not None]
+    return (sum(degerler) / len(degerler) if degerler else None)
+
+
+def _lider(xi, istatistik, anahtar, alan, filtre=lambda o: True):
+    adaylar = [(d, o) for o in xi if filtre(o) and (d := _ist(istatistik, o["player_id"], anahtar, alan)) is not None]
+    if not adaylar:
+        return _bos("oyuncu")
+    d, o = max(adaylar, key=lambda a: a[0])
+    return Sinyal(round(d), len(adaylar), "oyuncu", o["name"])
+
+
+def _pay_dagilimi(xi, istatistik, anahtar):
+    degerler = [(o, d) for o in xi if (d := _ist(istatistik, o["player_id"], anahtar)) is not None]
+    return degerler, sum(d for _, d in degerler)
+
+
+OYUNCU_SINYAL_ADLARI = ["hucum_bolgesi_top_kazanma", "top_kazanma", "savunma_hareketi", "baski_dilimi",
+                        "bek_hucum_dilimi", "sag_bek_hucum_dilimi", "sol_bek_hucum_dilimi",
+                        "hat_kiran_pas_lideri", "orta_yuku_sag", "orta_yuku_sol", "uzun_top_payi",
+                        "kosu_mesafesi_ort", "sprint_ort"]
+BIZ_SINYAL_ADLARI = ["en_iyi_hava_topu", "en_iyi_calimci_kanat", "uzun_top_isabeti_dilimi", "kilit_pas_lideri",
+                     "kazanma_olasiligi", "guc_farki"]          # son ikisini motor maç modelinden ekler
+BEK_ISTATISTIKLERI = ("crosses_succeeeded", "touches_opp_box")
+
+
+def oyuncu_sinyalleri(t, kendi_mi):
+    xi, ist = _xi(t), t.istatistik
+    adlar = OYUNCU_SINYAL_ADLARI + (BIZ_SINYAL_ADLARI[:4] if kendi_mi else [])
+    sonuc = {ad: _bos("oyuncu") for ad in adlar}
+    if not xi:
+        return sonuc
+
+    for ad, anahtar in (("hucum_bolgesi_top_kazanma", "poss_won_att_3rd_team_title"), ("top_kazanma", "recoveries"),
+                        ("savunma_hareketi", "defensive_actions")):
+        deger, n = _toplam(xi, ist, anahtar)
+        sonuc[ad] = Sinyal(deger, n, "oyuncu")
+    baski = sonuc["hucum_bolgesi_top_kazanma"]
+    sonuc["baski_dilimi"] = Sinyal(_dilim(baski.deger, t.lig_baski), baski.ornek, "oyuncu")
+
+    # Her bek için orta + ceza sahasında topla buluşma yüzdeliklerinin ortalaması; genel değer beklerin ortalaması
+    bek_degeri = [(o, d) for o in xi if bek_yuvasi_mi(o) and (d := _ortalama([o], ist, BEK_ISTATISTIKLERI)) is not None]
+    for ad, secim in (("bek_hucum_dilimi", lambda o: True), ("sag_bek_hucum_dilimi", lambda o: o["y"] > 0.5),
+                      ("sol_bek_hucum_dilimi", lambda o: o["y"] < 0.5)):
+        degerler = [d for o, d in bek_degeri if secim(o)]
+        sonuc[ad] = Sinyal(sum(degerler) / len(degerler) if degerler else None, len(degerler), "oyuncu")
+
+    paslar, toplam = _pay_dagilimi(xi, ist, "line_breaking_passes")
+    if toplam:
+        o, d = max(paslar, key=lambda a: a[1])
+        sonuc["hat_kiran_pas_lideri"] = Sinyal(d / toplam, len(paslar), "oyuncu", o["name"])
+    ortalar, toplam = _pay_dagilimi(xi, ist, "crosses_succeeeded")
+    if toplam:
+        sonuc["orta_yuku_sag"] = Sinyal(sum(d for o, d in ortalar if o["y"] > 0.5) / toplam, len(ortalar), "oyuncu")
+        sonuc["orta_yuku_sol"] = Sinyal(sum(d for o, d in ortalar if o["y"] < 0.5) / toplam, len(ortalar), "oyuncu")
+    uzun, n_uzun = _pay_dagilimi(xi, ist, "long_balls_accurate")
+    pas, _ = _pay_dagilimi(xi, ist, "successful_passes")
+    if pas and sum(d for _, d in pas):
+        sonuc["uzun_top_payi"] = Sinyal(n_uzun / sum(d for _, d in pas), len(uzun), "oyuncu")
+
+    for ad, anahtar in (("kosu_mesafesi_ort", "physical_metrics_distance_covered"),
+                        ("sprint_ort", "physical_metrics_number_of_sprints")):
+        degerler = [d for o in xi if (d := _ist(ist, o["player_id"], anahtar)) is not None]
+        sonuc[ad] = Sinyal(sum(degerler) / len(degerler) if degerler else None, len(degerler), "oyuncu")
+
+    if kendi_mi:
+        sonuc["en_iyi_hava_topu"] = _lider(xi, ist, "aerials_won_percent", "pct90")
+        sonuc["en_iyi_calimci_kanat"] = _lider(xi, ist, "dribbles_succeeded", "pct90", _kanat_mi)
+        sonuc["kilit_pas_lideri"] = _lider(xi, ist, "chances_created", "pct90")
+        verili = [o for o in xi if _ist(ist, o["player_id"], "long_ball_succeeeded_accuracy", "pct90") is not None]
+        sonuc["uzun_top_isabeti_dilimi"] = Sinyal(_ortalama(xi, ist, ["long_ball_succeeeded_accuracy"]), len(verili), "oyuncu")
     return sonuc
 
 
-BILINEN_SINYALLER = frozenset(f"{kok}.{ad}" for kok in ("rakip", "biz") for ad in MAC_SINYAL_ADLARI)
+def hesapla(rakip, biz=None):
+    sonuc = {f"rakip.{k}": v for k, v in (mac_sinyalleri(rakip) | oyuncu_sinyalleri(rakip, False)).items()}
+    if biz is not None:
+        sonuc |= {f"biz.{k}": v for k, v in (mac_sinyalleri(biz) | oyuncu_sinyalleri(biz, True)).items()}
+    return sonuc
+
+
+BILINEN_SINYALLER = frozenset(
+    [f"{kok}.{ad}" for kok in ("rakip", "biz") for ad in MAC_SINYAL_ADLARI + OYUNCU_SINYAL_ADLARI]
+    + [f"biz.{ad}" for ad in BIZ_SINYAL_ADLARI]
+)

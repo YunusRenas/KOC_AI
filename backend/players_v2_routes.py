@@ -175,7 +175,7 @@ def get_player(player_id: int):
 
     # Bitiş tarihi olmayan veya bugünden sonra biten sakatlık = şu an sakat
     aktif = _sorgula(
-        "SELECT injury_raw, date_from, date_until, days_out FROM core.player_injuries "
+        "SELECT injury_raw, body_part, category, date_from, date_until, days_out FROM core.player_injuries "
         "WHERE player_id = %s AND date_from <= current_date "
         "AND (date_until IS NULL OR date_until >= current_date) "
         "ORDER BY date_from DESC LIMIT 1;",

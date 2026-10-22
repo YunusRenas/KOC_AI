@@ -1,0 +1,184 @@
+"""Asistanın beyni: soru → varlıklar → niyet → araç → sonuç (+ sohbet bağlamı).
+
+Sohbet bağlamı (istemci her soruda geri gönderir):
+  {"player_id", "club_id", "my_club_id"}
+  - "peki onun sakatlıkları?" → son konuşulan oyuncu
+  - "rakip takım 75. dakikadan sonra kaç gol attı?" → son konuşulan kulüp (ya da sıradaki rakip)
+  - "biz X'i yener miyiz?" → koçun kendi takımı (my_club_id)
+Cevap metni bu modülde değil (cevap.py); burada sadece ne yapılacağına karar verilir.
+"""
+
+import re
+import threading
+from dataclasses import asdict, dataclass, field
+
+from assistant.araclar import calistir
+from assistant.varliklar import cikar
+
+
+OYUNCU_NIYETLERI = {"player_profile", "player_stats", "player_injuries", "player_goals",
+                    "similar_players", "watchlist_add", "watchlist_remove"}
+KULUP_NIYETLERI = {"team_analysis", "next_match"}
+
+_UCUZ = re.compile(r"\b(ucuz\w*|cheap\w*|daha az|uygun fiyat\w*|butce\w*|budget)\b")
+_BIZ = re.compile(r"\b(biz|bizim|takimim\w*|takimimiz\w*|we|us|our)\b")
+
+_tahminci, _kilit = None, threading.Lock()
+
+
+def tahminci():
+    """Niyet modeli bir kez yüklenir (DL modeli birkaç saniye sürer)."""
+
+    global _tahminci
+    with _kilit:
+        if _tahminci is None:
+            from assistant.niyet import NiyetTahmincisi
+
+            _tahminci = NiyetTahmincisi()
+    return _tahminci
+
+
+@dataclass
+class Cevap:
+    intent: str | None
+    confidence: float
+    status: str                      # ok, unclear, need_entity, ambiguous, no_data, tool_error
+    tool: str | None = None
+    params: dict = field(default_factory=dict)
+    result: dict | None = None
+    alternatives: list = field(default_factory=list)       # [(niyet, olasılık)]
+    entities: dict = field(default_factory=dict)
+    missing: str | None = None       # need_entity: "player" | "club" | "two_players" | "two_clubs"
+    context: dict = field(default_factory=dict)
+
+    def to_dict(self):
+        return asdict(self)
+
+
+def _oyuncu_listesi(v, baglam):
+    ids = [p["id"] for p in v.players]
+    if not ids and baglam.get("player_id"):
+        ids = [baglam["player_id"]]
+    return ids
+
+
+def _kulup_listesi(v, baglam):
+    ids = [c["id"] for c in v.clubs]
+    if not ids and baglam.get("club_id"):
+        ids = [baglam["club_id"]]
+    return ids
+
+
+def karar(niyet, v, norm, baglam):
+    """Niyet + varlıklar → (araç, parametreler) ya da (None, eksik varlık)."""
+
+    oyuncular, kulupler = _oyuncu_listesi(v, baglam), _kulup_listesi(v, baglam)
+
+    if niyet in OYUNCU_NIYETLERI:
+        if not oyuncular:
+            return None, "player"
+        p = {"player": oyuncular[0]}
+        if niyet == "similar_players":
+            p |= {"max_value": v.filters.get("max_value"), "cheaper": bool(_UCUZ.search(norm))}
+        if niyet == "player_goals" and v.last_n:
+            p["days"] = max(30, v.last_n * 7)
+        return niyet, p                  # bu niyetlerde araç adı niyetle aynı
+
+    if niyet == "compare_players":
+        ids = [p["id"] for p in v.players]
+        if len(ids) == 1 and baglam.get("player_id") and baglam["player_id"] != ids[0]:
+            ids = [baglam["player_id"], ids[0]]
+        if len(ids) < 2:
+            return None, "two_players"
+        return "compare_players", {"players": ids[:4]}
+
+    if niyet == "find_players":
+        izinli = {"position", "sub_positions", "age_min", "age_max", "max_value", "competitions", "regions",
+                  "foot", "contract_until_max", "min_height_cm"}
+        return "find_players", {k: v.filters[k] for k in izinli if k in v.filters}
+
+    if niyet in KULUP_NIYETLERI:
+        if not kulupler:
+            # "sıradaki rakibimiz kim" → koçun kendi takımı
+            if niyet == "next_match" and baglam.get("my_club_id"):
+                return "next_match", {"club": baglam["my_club_id"]}
+            return None, "club"
+        if niyet == "next_match":
+            return "next_match", {"club": kulupler[0]}
+        return "team_analysis", {"club": kulupler[0], "last": v.last_n or 10}
+
+    if niyet == "predict_match":
+        ids = [c["id"] for c in v.clubs]
+        if len(ids) == 1 and baglam.get("my_club_id") and _BIZ.search(norm):
+            ids = [baglam["my_club_id"], ids[0]]
+        if len(ids) < 2:
+            return None, "two_clubs"
+        return "predict_match", {"home": ids[0], "away": ids[1]}
+
+    if niyet == "watchlist_show":
+        return "watchlist", {}
+
+    if niyet == "tactical_advice":
+        # Taktik motoru (8.4) gelene kadar: rakibin analizi gerekçe olarak döner
+        if kulupler:
+            return "team_analysis", {"club": kulupler[0], "last": v.last_n or 10}
+        return None, None
+
+    return None, None                  # greeting_help, out_of_scope: araç yok
+
+
+def _secimi_uygula(v, secimler):
+    """Kullanıcı belirsiz bir ad için adaylardan birini seçtiyse ({"irfancan": 3986}) onu kullan."""
+
+    for sorun in list(v.problems):
+        pid = secimler.get(sorun["query"])
+        aday = next((a for a in sorun.get("candidates", []) if a["id"] == pid), None)
+        if aday:
+            v.problems.remove(sorun)
+            v.players.append({**aday, "query": sorun["query"], "assumed": False})
+
+
+def sor(metin, baglam=None):
+    baglam = dict(baglam or {})
+    v = cikar(metin)
+    _secimi_uygula(v, baglam.pop("resolve", None) or {})
+    model = tahminci()
+    tahmin = model.tahmin(v.masked, k=3)
+    niyet, guven = tahmin[0]
+
+    varliklar = {"players": v.players, "clubs": v.clubs, "problems": v.problems, "filters": v.filters,
+                 "aspects": v.aspects, "last_n": v.last_n, "minute_from": v.minute_from}
+    cevap = Cevap(niyet, round(guven, 3), "ok", alternatives=[(n, round(p, 3)) for n, p in tahmin[1:]],
+                  entities=varliklar, context=baglam)
+
+    if guven < model.esik:
+        cevap.status = "unclear"
+        return cevap
+
+    arac, parametre = karar(niyet, v, v.masked.lower(), baglam)
+
+    if arac is None:
+        if parametre:                                        # eksik varlık
+            belirsiz = [p for p in v.problems if p["reason"] == "ambiguous"]
+            cevap.status = "ambiguous" if belirsiz and parametre in ("player", "two_players") else "need_entity"
+            cevap.missing = parametre
+        return cevap
+
+    cevap.tool, cevap.params = arac, parametre
+    cevap.result = calistir(arac, parametre)
+
+    if not cevap.result.get("ok", False):
+        cevap.status = cevap.result.get("reason", "tool_error")
+    else:
+        # Bağlamı güncelle: takip soruları için son oyuncu / kulüp
+        if "player" in parametre and isinstance(parametre["player"], int):
+            cevap.context["player_id"] = parametre["player"]
+        elif arac == "compare_players":
+            cevap.context["player_id"] = parametre["players"][-1]
+        if "club" in parametre and isinstance(parametre["club"], int):
+            cevap.context["club_id"] = parametre["club"]
+        if arac == "next_match" and (m := cevap.result.get("match")) and m.get("opponent_club_id"):
+            cevap.context["club_id"] = m["opponent_club_id"]       # "rakip takım" artık sıradaki rakip
+            # "sıradaki rakibin dizilişi, hocası, kilit oyuncuları": rakibin analizi de eklenir
+            cevap.result["opponent_analysis"] = calistir("team_analysis", {"club": m["opponent_club_id"], "last": 10})
+    return cevap

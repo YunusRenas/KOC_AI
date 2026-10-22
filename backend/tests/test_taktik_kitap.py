@@ -139,7 +139,7 @@ def ornek_sinyaller():
             return "Takım"
         if ad.endswith("en_cok_dizilis"):
             return "4-4-2"
-        if ad.endswith("eksik_pozisyonlar"):
+        if ad.endswith("_pozisyonlar"):
             return ["Centre-Back"]
         if ad.endswith("kilit_eksik"):
             return True

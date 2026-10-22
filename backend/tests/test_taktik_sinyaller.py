@@ -229,3 +229,27 @@ def test_hesapla_oyuncu_sinyallerini_birlestirir():
     s = hesapla(ornek_veri(), ornek_veri())
     assert "rakip.baski_dilimi" in s and "biz.en_iyi_hava_topu" in s and "rakip.en_iyi_hava_topu" not in s
     assert {"biz.kazanma_olasiligi", "biz.guc_farki"} <= BILINEN_SINYALLER
+
+
+# ---------------- Görev 11 düzeltmeleri ----------------
+
+def test_baski_dilimi_lig_tablosuyla_ayni_olcekte():
+    # Muhtemel 11'den hesaplanan toplam 2.2; lig tablosundaki kendi değeri (en çok dakikalı 11) 1.5 → 1.5 kullanılır
+    t = xi_verisi({i: ist(poss_won_att_3rd_team_title=(0.2, 50)) for i in range(1, 12)}, lig_baski=[1.0, 2.0, 3.0])
+    t.baski_kendi = 1.5
+    s = oyuncu_sinyalleri(t, kendi_mi=False)
+    assert s["baski_dilimi"].deger == pytest.approx(33.3, abs=0.1)
+    assert s["hucum_bolgesi_top_kazanma"].deger == pytest.approx(2.2)          # ham ölçüm değişmez
+
+
+def test_ilk_11_eksikleri():
+    t = ornek_veri()
+    # p1..p11 4 maçın hepsinde ilk 11'de; p12 bir maçta yedekten girdi
+    t.oyuncular.loc[t.oyuncular.player_ref == "p4", "player_id"] = 44
+    t.oyuncular.loc[t.oyuncular.player_ref == "p12", "player_id"] = 55
+    t.eksikler = [{"player_id": 44, "sub_position": "Centre-Back"}, {"player_id": 55, "sub_position": "Left-Back"},
+                  {"player_id": None, "name": "Bilinmeyen", "sub_position": "Right-Back"}]
+    s = mac_sinyalleri(t)
+    assert s["eksik_ilk11_pozisyonlar"].deger == ["Centre-Back"]                 # yedek bek sayılmaz
+    assert s["eksik_pozisyonlar"].deger == ["Centre-Back", "Left-Back", "Right-Back"]
+    assert "rakip.eksik_ilk11_pozisyonlar" in BILINEN_SINYALLER

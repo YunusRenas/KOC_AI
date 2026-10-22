@@ -32,6 +32,7 @@ class TakimVerisi:
     eksikler: list
     istatistik: dict = field(default_factory=dict)       # player_id → player_season_stats.stats
     lig_baski: list = field(default_factory=list)        # aynı ligdeki diğer takımların baskı toplamları
+    baski_kendi: float | None = None                     # kendi baskı toplamı, lig tablosuyla aynı yöntemle
 
 
 # FotMob şut koordinatları metre: x 0–105 (rakip kaleye doğru), y 0–68. Ceza sahası: x ≥ 88,5 ve y 13,84–54,16
@@ -134,6 +135,18 @@ def _dizilis(t):
     }
 
 
+def _ilk11_eksikleri(t):
+    """Son maçların en az yarısında ilk 11'de başlamış eksiklerin pozisyonları (yedeğin eksikliği önemsiz)."""
+
+    n = t.analiz["summary"]["matches"]
+    if t.oyuncular.empty or not n:
+        return []
+    baslayan = t.oyuncular[t.oyuncular.starter.fillna(False).astype(bool)].dropna(subset=["player_id"])
+    baslama = baslayan.groupby(baslayan.player_id.astype(int)).match_id.nunique()
+    duzenli = {pid for pid, adet in baslama.items() if adet / n >= 0.5}
+    return [e["sub_position"] for e in t.eksikler if e.get("player_id") in duzenli and e.get("sub_position")]
+
+
 def _oyuncular(t):
     gf = t.analiz["summary"]["goals_for"]
     kilit = t.analiz["key_players"]
@@ -142,6 +155,7 @@ def _oyuncular(t):
     sonuc = {
         "eksik_sayisi": Sinyal(len(t.eksikler), 1, "durum"),
         "eksik_pozisyonlar": Sinyal([e["sub_position"] for e in t.eksikler if e.get("sub_position")], 1, "durum"),
+        "eksik_ilk11_pozisyonlar": Sinyal(_ilk11_eksikleri(t), 1, "durum"),
         "kilit_eksik": Sinyal(any(o["player_id"] in eksik_id for o in kilit[:3] if o["player_id"]), 1, "durum"),
     }
     if golcu and golcu["goals"] and gf:
@@ -177,7 +191,7 @@ MAC_SINYAL_ADLARI = (
     + [f"{t}_{e}_payi" for t in GOL_TURU_ADLARI.values() for e in ("gol", "yenen")] + ["siniflanan_gol", "siniflanan_yenen"]
     + ["kafa_sut_payi", "uzak_sut_payi", "sut_basi_xg", "yenen_kafa_sut_payi", "yenen_sut_basi_xg"]
     + ["en_cok_dizilis", "dizilis_payi", "dizilis_cesidi", "dizilise_gore_puan"]
-    + ["gol_bagimliligi", "en_golcu", "kilit_eksik", "eksik_sayisi", "eksik_pozisyonlar"]
+    + ["gol_bagimliligi", "en_golcu", "kilit_eksik", "eksik_sayisi", "eksik_pozisyonlar", "eksik_ilk11_pozisyonlar"]
     + ["sari_ort", "kirmizi_toplam", "ilk_degisiklik_dk"]
 )
 
@@ -276,7 +290,9 @@ def oyuncu_sinyalleri(t, kendi_mi):
         deger, n = _toplam(xi, ist, anahtar)
         sonuc[ad] = Sinyal(deger, n, "oyuncu")
     baski = sonuc["hucum_bolgesi_top_kazanma"]
-    sonuc["baski_dilimi"] = Sinyal(_dilim(baski.deger, t.lig_baski), baski.ornek, "oyuncu")
+    # Dilim lig tablosuyla aynı yöntemle (en çok dakika alan 11) hesaplanan değerden; yoksa muhtemel 11'den
+    kendi = t.baski_kendi if t.baski_kendi is not None else baski.deger
+    sonuc["baski_dilimi"] = Sinyal(_dilim(kendi, t.lig_baski), baski.ornek, "oyuncu")
 
     # Her bek için orta + ceza sahasında topla buluşma yüzdeliklerinin ortalaması; genel değer beklerin ortalaması
     bek_degeri = [(o, d) for o in xi if bek_yuvasi_mi(o) and (d := _ortalama([o], ist, BEK_ISTATISTIKLERI)) is not None]

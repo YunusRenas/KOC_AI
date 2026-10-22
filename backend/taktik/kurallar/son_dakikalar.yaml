@@ -48,10 +48,10 @@
   durum: taslak
   yazar: claude
   oncelik: 3
-  kosul: rakip.ilk_degisiklik_dk >= 65 ve rakip.mac_sayisi >= 6
+  kosul: rakip.ilk_degisiklik_dk >= 60 ve rakip.mac_sayisi >= 6
   oneri:
-    tr: "55-65. dakikalar arasında tempoyu artır: rakip bu bölümde genellikle hâlâ ilk 11'iyle ve yorgun oynuyor."
-    en: "Raise the tempo between minutes 55 and 65: they usually still play with a tiring starting eleven then."
+    tr: "50-60. dakikalar arasında tempoyu artır: rakip bu bölümde genellikle hâlâ ilk 11'iyle ve yorgun oynuyor."
+    en: "Raise the tempo between minutes 50 and 60: they usually still play with a tiring starting eleven then."
   neden:
     tr: "Rakip hocası ilk değişikliğini ortalama {rakip.ilk_degisiklik_dk:dakika} dakikada yapıyor."
     en: "Their coach makes the first substitution at around {rakip.ilk_degisiklik_dk:dakika} on average."

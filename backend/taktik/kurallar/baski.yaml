@@ -35,7 +35,7 @@
   durum: taslak
   yazar: claude
   oncelik: 2
-  kosul: rakip.hat_kiran_pas_lideri >= 0.3 ve rakip.mac_sayisi >= 5
+  kosul: rakip.hat_kiran_pas_lideri >= 0.25 ve rakip.mac_sayisi >= 5
   oneri:
     tr: "{rakip.hat_kiran_pas_lideri:ad} rakibin oyun kurucusu: ona gölge markaj yap (pas açısını vücudunla kapat), topu aldığında hemen baskı kur ve oyunu başka oyuncuların kurmasına zorla."
     en: "{rakip.hat_kiran_pas_lideri:ad} is their playmaker: shadow-mark them (block the passing lane with your body), press as soon as they receive and force others to build the play."

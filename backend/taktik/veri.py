@@ -54,7 +54,7 @@ def lig_baski_tablosu(cur, league_ref):
 
 
 def lig_baski_degerleri(cur, league_ref, haric_club_id, onbellek=None):
-    """Ligdeki DİĞER kulüplerin baskı toplamları. onbellek: {lig: tablo} (çok kulüp yüklenirken)."""
+    """(ligdeki DİĞER kulüplerin baskı toplamları, kulübün kendi değeri). onbellek: {lig: tablo}."""
 
     if onbellek is not None and league_ref in onbellek:
         tablo = onbellek[league_ref]
@@ -62,7 +62,7 @@ def lig_baski_degerleri(cur, league_ref, haric_club_id, onbellek=None):
         tablo = lig_baski_tablosu(cur, league_ref)
         if onbellek is not None:
             onbellek[league_ref] = tablo
-    return [d for kid, d in tablo.items() if kid != haric_club_id]
+    return [d for kid, d in tablo.items() if kid != haric_club_id], tablo.get(haric_club_id)
 
 
 def yukle(club_id, son=10, lig_onbellegi=None):
@@ -73,8 +73,8 @@ def yukle(club_id, son=10, lig_onbellegi=None):
         with conn.cursor() as cur:
             ids = {int(x) for x in oyuncular.player_id.dropna()} if not oyuncular.empty else set()
             ist = istatistikler(cur, ids)
-            lig = lig_baski_degerleri(cur, t["club"].get("competition_key"), club_id, lig_onbellegi)
+            lig, kendi = lig_baski_degerleri(cur, t["club"].get("competition_key"), club_id, lig_onbellegi)
     finally:
         conn.close()
 
-    return TakimVerisi(t["club"], t["analysis"], maclar, oyuncular, olaylar, sutlar, t["unavailable"], ist, lig)
+    return TakimVerisi(t["club"], t["analysis"], maclar, oyuncular, olaylar, sutlar, t["unavailable"], ist, lig, kendi)

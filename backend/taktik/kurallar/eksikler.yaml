@@ -20,13 +20,13 @@
   durum: taslak
   yazar: claude
   oncelik: 2
-  kosul: '"Centre-Back" içinde rakip.eksik_pozisyonlar'
+  kosul: '"Centre-Back" içinde rakip.eksik_ilk11_pozisyonlar'
   oneri:
     tr: "Merkezden yüklen: yedek stopere hava toplarıyla ve arkasına koşularla erken baskı kur, santrforun onunla bire bir kalsın."
     en: "Attack through the middle: test the stand-in centre-back early with aerial balls and runs in behind, and isolate your striker on him."
   neden:
-    tr: "{rakip.ad} kadrosunda en az bir stoper sakat ya da cezalı."
-    en: "At least one {rakip.ad} centre-back is injured or suspended."
+    tr: "{rakip.ad} takımının ilk 11 stoperlerinden biri sakat ya da cezalı."
+    en: "One of {rakip.ad}'s regular starting centre-backs is injured or suspended."
 
 - id: bek-eksik
   baslik: {tr: "Rakipte bek eksik", en: "Missing full-back"}
@@ -34,10 +34,10 @@
   durum: taslak
   yazar: claude
   oncelik: 2
-  kosul: '"Left-Back" içinde rakip.eksik_pozisyonlar veya "Right-Back" içinde rakip.eksik_pozisyonlar'
+  kosul: '"Left-Back" içinde rakip.eksik_ilk11_pozisyonlar veya "Right-Back" içinde rakip.eksik_ilk11_pozisyonlar'
   oneri:
     tr: "Eksik bekin tarafından hücum et: o kanada en iyi birebir oyuncunu koy ve bek ile kanadın ikili oyunlarını artır."
     en: "Attack the side of the missing full-back: put your best dribbler there and use full-back and winger overlaps."
   neden:
-    tr: "{rakip.ad} kadrosunda en az bir bek sakat ya da cezalı."
-    en: "At least one {rakip.ad} full-back is injured or suspended."
+    tr: "{rakip.ad} takımının ilk 11 beklerinden biri sakat ya da cezalı."
+    en: "One of {rakip.ad}'s regular starting full-backs is injured or suspended."

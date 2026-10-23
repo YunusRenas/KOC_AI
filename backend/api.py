@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from psycopg2 import sql as pgsql
 from datetime import date, datetime
 from decimal import Decimal
@@ -46,13 +47,21 @@ from recommend_routes import router as recommend_router
 from watchlist_routes import router as watchlist_router
 from opponent_routes import router as opponent_router
 from taktik_routes import router as taktik_router
+from assistant_routes import onyukle as asistan_onyukle, router as assistant_router
 
 # ============================================================
 # KOÇ AI - FASTAPI ANA API DOSYASI
 # ============================================================
 
 
+@asynccontextmanager
+async def _yasam_dongusu(_app):
+    asistan_onyukle()               # niyet modeli arka planda: ilk soru beklemesin
+    yield
+
+
 app = FastAPI(
+    lifespan=_yasam_dongusu,
     title="KOÇ AI Football Intelligence API",
     description="KOÇ AI futbolcu analiz, scout karar, modern dashboard ve AI Koç sohbet API sistemi.",
     version="1.0.0"
@@ -75,6 +84,8 @@ app.include_router(recommend_router)
 app.include_router(watchlist_router)
 app.include_router(opponent_router)
 app.include_router(taktik_router)
+app.include_router(assistant_router)
+
 
 app.add_middleware(
     CORSMiddleware,

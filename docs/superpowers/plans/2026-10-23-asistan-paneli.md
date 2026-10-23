@@ -106,7 +106,7 @@ def test_gun_filtresi_ve_liste_siniri(sahip):
 
 **Files:**
 - Create: `backend/assistant/panel.py`
-- Modify: `backend/assistant/asistan.py` (`_oyuncu_listesi`)
+- Modify: `backend/assistant/asistan.py` (`_oyuncu_listesi` ve `karar`'daki `compare_players` dalı)
 - Test: `backend/tests/test_assistant_panel.py`, `backend/tests/test_assistant_asistan.py`
 
 **Interfaces:**
@@ -147,17 +147,17 @@ def test_sayfa_metni_ve_donen_baglam():
 
 ```python
 def test_karsilastirma_sayfasi_iki_oyuncu():
-    assert karar("compare_players", v(), "", {"player_ids": [1, 2]})[0] == "compare_players"
-    assert karar("compare_players", v(), "", {"player_ids": [1, 2]})[1]["players"] == [1, 2]
+    assert karar("compare_players", v(), "", {"player_ids": [1, 2]}) == ("compare_players", {"players": [1, 2]})
+    assert karar("compare_players", v([5, 6]), "", {"player_ids": [1, 2]}) == ("compare_players", {"players": [5, 6]})
+    assert karar("player_injuries", v(), "", {"player_ids": [1, 2], "player_id": 9})[1]["player"] == 1
 
 def test_sorudaki_ad_etiketi_yener():
-    x = v(players=[{"id": 77, "name": "Icardi", "query": "icardi", "assumed": False}])
-    assert karar("injury_history", x, "", {"player_id": 123, "player_ids": [1, 2]})[1]["player"] == 77
+    assert karar("player_injuries", v([77]), "", {"player_id": 123, "player_ids": [1, 2]})[1]["player"] == 77
 ```
 
 - [ ] **Step 2: Run** `pytest tests/test_assistant_panel.py tests/test_assistant_asistan.py -v` → Expected: FAIL (modül yok; `test_karsilastirma_sayfasi_iki_oyuncu` → `need_entity`/`two_players`).
 
-- [ ] **Step 3: `assistant/panel.py`'yi yaz; `_oyuncu_listesi`'ni değiştir** — soruda oyuncu yoksa önce `baglam["player_ids"]` (liste), yoksa `baglam["player_id"]`.
+- [ ] **Step 3: `assistant/panel.py`'yi yaz; `asistan.py`'yi değiştir** — `_oyuncu_listesi`: soruda oyuncu yoksa önce `baglam["player_ids"]` (liste), yoksa `baglam["player_id"]`. `compare_players` dalı oyuncuları kendisi topluyor (spec yalnız `_oyuncu_listesi` diyor): soruda hiç oyuncu yoksa ve `player_ids` varsa `ids = player_ids` satırını mevcut tek-oyuncu tamamlamasından önce ekle.
 
 - [ ] **Step 4: Run** aynı komut → Expected: hepsi PASS; ardından tüm suite yeşil.
 
@@ -169,7 +169,7 @@ def test_sorudaki_ad_etiketi_yener():
 
 **Files:**
 - Create: `backend/assistant_routes.py`
-- Modify: `backend/api.py` (router ekle, açılışta ön yükleme), `backend/tests/conftest.py` (`os.environ.setdefault("KOC_ASISTAN_ONYUKLE", "0")` dosya başında)
+- Modify: `backend/api.py` (router ekle, açılışta ön yükleme), `backend/tests/conftest.py` (dosya başında `import os` + `os.environ.setdefault("KOC_ASISTAN_ONYUKLE", "0")`)
 - Test: `backend/tests/test_assistant_routes.py`
 
 **Interfaces:**
@@ -336,9 +336,9 @@ Hata metni (spec §2.5): tr `"Bir hata oldu, tekrar dener misin?"`, en `"Somethi
 ### Task 8: Uçtan uca doğrulama ve belgeler
 
 **Files:**
-- Modify: `C:\Users\<kullanici>\.claude\plans\merhaba-en-son-ne-calm-flask.md` (8.5 durum satırı), `docs/asistan_sinav_sorulari.txt` değişmez
+- Modify: `C:\Users\<kullanici>\.claude\plans\merhaba-en-son-ne-calm-flask.md` (8.5 durum satırı; depo dışında)
 
 - [ ] **Step 1: Tüm suite + build** — backend pytest (Global Constraints komutu) → Expected: hepsi geçer; frontend eslint + build → `✓ built`.
 - [ ] **Step 2: Kullanıcının 30 sorusundan 10'unu panelden sor** (`docs/asistan_sinav_sorulari.txt`, farklı niyetlerden; oyuncu sorularını etiketli sayfadan), her birinin cevabını ve Veri sağlığı bölümündeki kaydını kontrol et; sonuçları kullanıcıya özetle (kaç tanesi işe yaradı, hangisi anlaşılmadı).
 - [ ] **Step 3: Plan dosyasına 8.5 durum satırı** — "Durum (tarih): kod bitti — spec ve plan yolları; açık: kullanıcıyla gözden geçirme".
-- [ ] **Step 4: Commit** — `STAGE8 - Assistant panel: end-to-end check`
+- [ ] **Step 4: Commit** — yalnız Adım 2'de düzeltme gerektiyse (`STAGE8 - Assistant panel: end-to-end fixes`); yoksa commit yok.

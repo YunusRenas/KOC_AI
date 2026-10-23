@@ -33,6 +33,7 @@ _IZINLI = (ast.Expression, ast.BoolOp, ast.And, ast.Or, ast.UnaryOp, ast.Not, as
            ast.Attribute, ast.Name, ast.Constant, ast.List, ast.Tuple, ast.Load, *_KARSILASTIRMA)
 
 _YOK = object()        # "veri yok" — None değerli sabitle karışmasın
+EN_DERIN = 60          # iç içe ifade sınırı: değerlendirme özyinelemeli, derin ağaç yığını taşırmasın
 
 
 def _onisle(metin):
@@ -77,7 +78,12 @@ class Kosul:
             x = self._deger(d.operand, s)
             if x is _YOK:
                 return _YOK
-            return (not x) if isinstance(d.op, ast.Not) else -x
+            if isinstance(d.op, ast.Not):
+                return not x
+            try:
+                return -x
+            except TypeError:                               # ör. -metin
+                return _YOK
         if isinstance(d, ast.BoolOp):
             degerler = [self._deger(e, s) for e in d.values]
             belirleyici = isinstance(d.op, ast.Or)          # veya: bir doğru yeter; ve: bir yanlış yeter
@@ -100,6 +106,15 @@ class Kosul:
         raise KosulHatasi(f"izin verilmeyen ifade: {type(d).__name__}")    # derle() buraya düşürmez
 
 
+def _derinlik(agac):
+    en, yigin = 0, [(agac, 1)]
+    while yigin:
+        dugum, d = yigin.pop()
+        en = max(en, d)
+        yigin.extend((c, d + 1) for c in ast.iter_child_nodes(dugum))
+    return en
+
+
 def derle(metin):
     if not isinstance(metin, str) or not metin.strip():
         raise KosulHatasi("koşul boş")
@@ -107,6 +122,10 @@ def derle(metin):
         agac = ast.parse(_onisle(metin), mode="eval")
     except SyntaxError as hata:
         raise KosulHatasi(f"koşul okunamadı: {hata.msg}") from None
+    except (RecursionError, MemoryError):
+        raise KosulHatasi("koşul çok derin iç içe") from None
+    if _derinlik(agac) > EN_DERIN:
+        raise KosulHatasi(f"koşul çok derin iç içe (en fazla {EN_DERIN} düzey)")
 
     # Ad yalnız "kök.sinyal" içinde geçebilir: tek başına "rakip" ya da "x" yasak
     kok_adlari = {id(d.value) for d in ast.walk(agac) if isinstance(d, ast.Attribute)}

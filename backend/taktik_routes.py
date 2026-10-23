@@ -19,7 +19,7 @@ def get_rules():
     kurallar = [{"id": r.id, "kategori": r.kategori, "baslik": r.baslik, "kosul": r.kosul.metin, "oneri": r.oneri,
                  "neden": r.neden, "durum": r.durum, "yazar": r.yazar, "oncelik": r.oncelik, "taraf": r.taraf,
                  "dizilis_etkisi": r.dizilis_etkisi} for r in k.kurallar]
-    kartlar = [{"id": c.id, "dizilis": c.dizilis, "konu": c.konu, "metin": c.metin, "durum": c.durum,
+    kartlar = [{"id": c.id, "dizilis": c.dizilis, "konu": c.konu, "anahtar": c.anahtar, "metin": c.metin, "durum": c.durum,
                 "yazar": c.yazar} for c in k.kartlar]
     taslak = sum(r.durum == "taslak" for r in k.kurallar) + sum(c.durum == "taslak" for c in k.kartlar)
     return {"kurallar": kurallar, "kartlar": kartlar, "hatalar": k.hatalar,
@@ -38,7 +38,7 @@ def get_tactics(rakip_id: int,
 
     try:
         sonuc = motor.oneriler(rakip_id, vs, last, lang, topic, venue)
-    except ValueError as h:
+    except motor.AyniTakim as h:
         raise HTTPException(status_code=400, detail="Kendi takımın ve rakip aynı olamaz") from h
     return _temiz({"ok": True, **sonuc})
 
@@ -50,7 +50,7 @@ def dizilis_onerisi(kendi_id, rakip_id=None, dil="tr"):
     from taktik.dizilis import kadro_adaylari, kaliplar, oner
 
     if rakip_id is not None and rakip_id == kendi_id:
-        raise ValueError("ayni_takim")
+        raise motor.AyniTakim("ayni_takim")
 
     kurallar, etkiler = [], {}
     if rakip_id is not None:
@@ -78,5 +78,5 @@ def get_lineup(kendi_id: int, vs: int | None = Query(default=None, description="
 
     try:
         return _temiz({"ok": True, **dizilis_onerisi(kendi_id, vs, lang)})
-    except ValueError as h:
+    except motor.AyniTakim as h:
         raise HTTPException(status_code=400, detail="Kendi takımın ve rakip aynı olamaz") from h

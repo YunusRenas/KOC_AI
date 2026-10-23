@@ -6,11 +6,15 @@ Veri yoksa değer None olur; o sinyale dayanan kural "veri yok" sayılır, öner
 Adlar kural dosyalarında `rakip.<ad>` ve `biz.<ad>` olarak geçer; aynı ölçümler iki taraf için hesaplanır.
 """
 
+import logging
 from dataclasses import dataclass, field
 
 import pandas as pd
 
 from opponent import DURUM_GRUBU, GOL_TURLERI, _kendi, _rakip
+
+
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -205,7 +209,10 @@ def mac_sinyalleri(t):
     if t.analiz is None or not t.analiz["summary"]["matches"]:
         return sonuc
     for hesap in _MAC_HESAPLARI:
-        sonuc |= hesap(t)
+        try:
+            sonuc |= hesap(t)
+        except Exception:                   # beklenmedik veri: o grubun sinyalleri "veri yok" kalır
+            log.exception("sinyal hesabı başarısız: %s (kulüp %s)", hesap.__name__, t.kulup.get("id"))
     return sonuc
 
 

@@ -13,6 +13,10 @@ from taktik.veri import yukle
 KISA_LISTE = 5
 
 
+class AyniTakim(ValueError):
+    """Kendi takım ve rakip aynı kulüp."""
+
+
 def calistir(sinyaller, kitap, dil, biz_var, kategori=None):
     degerler = {ad: s.deger for ad, s in sinyaller.items()}
     oneriler, calismayanlar, hatalar, etkiler = [], [], list(kitap.hatalar), {}
@@ -20,7 +24,11 @@ def calistir(sinyaller, kitap, dil, biz_var, kategori=None):
     for k in kitap.kurallar:
         if (kategori and k.kategori != kategori) or (k.taraf == "iki_taraf" and not biz_var):
             continue
-        sonuc = k.kosul.degerlendir(degerler)
+        try:
+            sonuc = k.kosul.degerlendir(degerler)
+        except Exception as h:              # bir kuralın bozulması motoru düşürmez
+            hatalar.append({"dosya": k.dosya, "id": k.id, "mesaj": f"koşul değerlendirilemedi: {h!r}"})
+            continue
         if sonuc is None:
             calismayanlar.append({"id": k.id, "kategori": k.kategori, "baslik": k.baslik[dil],
                                   "eksik_sinyaller": sorted(a for a in k.kosul.sinyaller if degerler.get(a) is None)})
@@ -65,7 +73,7 @@ def _mac_modeli(rakip, biz, saha):
 
 def oneriler(rakip_id, kendi_id=None, son=10, dil="tr", kategori=None, saha="ev"):
     if kendi_id is not None and kendi_id == rakip_id:
-        raise ValueError("ayni_takim")
+        raise AyniTakim("ayni_takim")
 
     rakip = yukle(rakip_id, son)
     biz = yukle(kendi_id, son) if kendi_id is not None else None

@@ -92,3 +92,36 @@ def test_ayni_takim_400_ve_kurallar(client):
     assert {"oneriler", "kisa_liste", "calismayanlar", "hatalar", "sinyaller"} <= set(c)
     k = client.get("/api/v2/tactics/rules").json()
     assert {"kurallar", "kartlar", "hatalar", "sayilar"} <= set(k)
+    assert k["kartlar"] and all(c["anahtar"]["en"] for c in k["kartlar"])          # İngilizce kart konusu için
+
+
+def test_calisma_aninda_bozulan_kural_atlanir(tmp_path):
+    from taktik.kitap import Kitap
+    from taktik.kosul import derle as derle_
+
+    k = kitap(tmp_path) if False else None
+    yaz(tmp_path, "hucum.yaml", [kural("iyi", "rakip.gol_ort > 0")])
+    k = kitap(tmp_path)
+    bozuk = k.kurallar[0].__class__(**{**k.kurallar[0].__dict__, "id": "bozuk",
+                                       "neden": {"tr": "{rakip.ad:sayi}", "en": "{rakip.ad:sayi}"}})
+    patlak = k.kurallar[0].__class__(**{**k.kurallar[0].__dict__, "id": "patlak", "kosul": derle_("rakip.gol_ort > 0")})
+    patlak.kosul.degerlendir = lambda s: (_ for _ in ()).throw(RecursionError("derin"))
+    c = motor.calistir(sinyaller(), Kitap([k.kurallar[0], bozuk, patlak], [], []), "tr", biz_var=False)
+    assert [o["id"] for o in c["oneriler"]] == ["iyi"]
+    assert {h["id"] for h in c["hatalar"]} == {"bozuk", "patlak"}
+
+
+def test_sinyal_hesabi_hatasi_o_grubu_bos_birakir(monkeypatch):
+    from taktik import sinyaller as sm
+    from tests.test_taktik_sinyaller import ornek_veri
+
+    def patla(t):
+        raise ZeroDivisionError("beklenmedik")
+    monkeypatch.setattr(sm, "_MAC_HESAPLARI", (sm._genel, patla))
+    s = sm.mac_sinyalleri(ornek_veri())
+    assert s["mac_sayisi"].deger == 4 and s["korner_gol_payi"].deger is None
+
+
+def test_ayni_takim_ozel_hata():
+    with pytest.raises(motor.AyniTakim):
+        motor.oneriler(5, kendi_id=5)

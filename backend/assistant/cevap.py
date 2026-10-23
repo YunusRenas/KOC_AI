@@ -582,10 +582,14 @@ def _taktik_rakip(r, dil):
     return {"text": baslik, "items": satirlar, "link": link}
 
 
+def _yuva_kodu(s, dil):
+    return (s.get("kod_en") or s["kod"]) if dil == "en" else s["kod"]
+
+
 def _taktik_dizilis(r, dil):
     ilk, digerleri = r["oneriler"][0], r["oneriler"][1:]
     yuzde_ = lambda p: yuzde(p, dil)                                    # noqa: E731
-    zayif = [f"{s['kod']} ({s['oyuncu']['name'] if s['oyuncu'] else ('oyuncu yok' if dil == 'tr' else 'no player')})"
+    zayif = [f"{_yuva_kodu(s, dil)} ({s['oyuncu']['name'] if s['oyuncu'] else ('oyuncu yok' if dil == 'tr' else 'no player')})"
              for s in ilk["yuvalar"] if s["zayif"]]
     if dil == "tr":
         metin = f"Kadrona en uygun diziliş {ilk['dizilis']} (uyum {yuzde_(ilk['puan'])})"
@@ -602,7 +606,7 @@ def _taktik_dizilis(r, dil):
         if zayif:
             metin += f" Weak slot{'s' if len(zayif) > 1 else ''} in {ilk['dizilis']}: {', '.join(zayif)}."
     metin += " " + r["not"][dil]
-    satirlar = [{"label": d["dizilis"], "detail": ", ".join(f"{s['kod']} {s['oyuncu']['name']}" for s in d["yuvalar"] if s["oyuncu"])}
+    satirlar = [{"label": d["dizilis"], "detail": ", ".join(f"{_yuva_kodu(s, dil)} {s['oyuncu']['name']}" for s in d["yuvalar"] if s["oyuncu"])}
                 for d in r["oneriler"]]
     rakip = r.get("rakip")
     return {"text": metin, "items": satirlar, "link": f"/rakip?rakip={rakip['id']}#taktik" if rakip else "/rakip#taktik"}

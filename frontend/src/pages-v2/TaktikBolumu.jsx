@@ -9,7 +9,7 @@ import { api } from "../api/client";
 import { LineupPitch } from "../components/pitch";
 import { Empty, ErrorBox, Loading, Panel } from "../components/ui";
 import { useFormat } from "../i18n";
-import { KATEGORILER } from "../lib/tactics";
+import { KATEGORILER, yuvaKodu } from "../lib/tactics";
 
 // Güven: renk + yazı (renge bağımlı değil)
 const GUVEN_RENGI = { saglam: "border-accent text-accent", orta: "border-level-b text-level-b", az: "border-warn text-warn" };
@@ -146,14 +146,14 @@ export function TaktikBolumu({ rakipId, benim, saha, son }) {
 }
 
 function Yuvalar({ yuvalar }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const f = useFormat();
 
   return (
     <ol className="text-sm">
       {[...yuvalar].reverse().map((s) => (
         <li key={s.kod} className="grid grid-cols-[3.5rem_minmax(0,1fr)_auto] items-baseline gap-2 border-b border-line py-1.5">
-          <span className="font-display text-xs text-muted">{s.kod}</span>
+          <span className="font-display text-xs text-muted">{yuvaKodu(s, i18n.language)}</span>
           <span className="min-w-0">
             {s.oyuncu ? <Link to={`/oyuncular/${s.oyuncu.player_id}`} className="hover:text-accent">{s.oyuncu.name}</Link>
               : <span className="text-warn">{t("tactics.emptySlot")}</span>}
@@ -189,7 +189,7 @@ export function BizimDizilis({ benim, rakipId }) {
   const yuzde = (p) => f.yuzde(Math.round(p * 100));
   const oyuncular = d.yuvalar.map((s) => ({
     player_ref: s.kod, name: s.oyuncu?.name ?? "—", x: s.x, y: s.y, confidence: s.zayif ? 0 : 1,
-    title: t("tactics.slotTitle", { slot: s.kod, name: s.oyuncu?.name ?? t("tactics.emptySlot"), pct: yuzde(s.uyum) }),
+    title: t("tactics.slotTitle", { slot: yuvaKodu(s, i18n.language), name: s.oyuncu?.name ?? t("tactics.emptySlot"), pct: yuzde(s.uyum) }),
   }));
 
   return (

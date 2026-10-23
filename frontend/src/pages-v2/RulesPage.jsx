@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 
 import { api } from "../api/client";
 import { Empty, ErrorBox, Loading, Panel } from "../components/ui";
-import { KATEGORILER } from "../lib/tactics";
+import { KATEGORILER, kartKonusu } from "../lib/tactics";
 
 // Öneri metnindeki {rakip.ad} gibi alanlar: motor gerçek değerle doldurur; burada vurgulu etiket
 function Metin({ children }) {
@@ -94,7 +94,7 @@ export default function RulesPage() {
           {kartlar.map((k) => (
             <li key={k.id} className="border-b border-line py-3">
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="font-semibold"><span className="num">{k.dizilis.join(" / ")}</span> · {k.konu}</h3>
+                <h3 className="font-semibold"><span className="num">{k.dizilis.join(" / ")}</span> · {kartKonusu(k, dil)}</h3>
                 <Durum durum={k.durum} />
               </div>
               <p className="mt-1 text-sm text-muted">{k.metin[dil]}</p>

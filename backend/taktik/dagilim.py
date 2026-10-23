@@ -32,8 +32,9 @@ def say(sonuclar, kural_idleri):
         for k in kural_idleri:
             alan = "tetiklendi" if k in tetik else "calismadi" if k in calismayan else "tetiklenmedi"
             tablo[k][alan] += 1
-    for satir in tablo.values():
-        satir["oran"] = satir["tetiklendi"] / len(sonuclar) if sonuclar else None
+    for satir in tablo.values():                 # oran yalnız verisi olan (koşulu çalışan) takımlar arasında
+        payda = satir["tetiklendi"] + satir["tetiklenmedi"]
+        satir["oran"] = satir["tetiklendi"] / payda if payda else None
     return tablo
 
 

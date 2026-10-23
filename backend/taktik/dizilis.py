@@ -41,6 +41,16 @@ YAKIN_POZISYON = {
     "Goalkeeper": set(),
 }
 
+# Yuva kodlarının İngilizce karşılıkları (sondaki sıra numarası korunur: STP1 → CB1)
+KOD_EN = {"KL": "GK", "SĞB": "RB", "STP": "CB", "SLB": "LB", "SĞKB": "RWB", "SLKB": "LWB", "ÖL": "DM", "MO": "CM",
+          "SĞO": "RM", "SLO": "LM", "ON": "AM", "SĞK": "RW", "SLK": "LW", "FV": "ST", "SF": "CF"}
+
+
+def kod_en(kod):
+    kok = kod.rstrip("0123456789")
+    return KOD_EN.get(kok, kok) + kod[len(kok):]
+
+
 NOT = {"tr": "Öneri istatistiklere ve pozisyonlara dayanır; antrenman formu, oyuncular arası uyum ve moral bu verinin dışında.",
        "en": "Based on statistics and positions only; training form, partnerships and morale are not in the data."}
 
@@ -103,7 +113,7 @@ def yerlestir(kalip, adaylar):
         j = atama.get(i)
         uyum = float(m[i, j]) if j is not None else 0.0
         yedek = sorted((k for k in range(len(adaylar)) if k not in secilen and m[i, k] > 0), key=lambda k: -m[i, k])[:2]
-        yuvalar.append({**{k: y[k] for k in ("kod", "pozisyon", "x", "y")},
+        yuvalar.append({**{k: y[k] for k in ("kod", "pozisyon", "x", "y")}, "kod_en": kod_en(y["kod"]),
                         "oyuncu": _kisa(adaylar[j]) if j is not None else None, "uyum": round(uyum, 3),
                         "yedekler": [_kisa(adaylar[k]) for k in yedek], "zayif": uyum < ZAYIF_ESIK})
     return {"yuvalar": yuvalar, "puan": sum(s["uyum"] for s in yuvalar) / len(yuvalar)}

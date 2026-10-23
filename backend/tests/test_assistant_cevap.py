@@ -146,3 +146,12 @@ def test_taktik_ayni_takim_ve_kendi_takim_yok():
     assert cevapla(c("tactics", {"ok": False, "reason": "same_team"}, status="same_team"), "tr")["text"] == \
         "Kendi takımına karşı öneri veremem."
     assert "kendi takımını seç" in cevapla(c(None, None, status="need_entity", missing="own_team"), "tr")["text"]
+
+
+def test_dizilis_cevabi_ingilizce_yuva_kodu():
+    yuva = {"kod": "SF", "kod_en": "CF", "pozisyon": "Centre-Forward", "oyuncu": None, "zayif": True, "uyum": 0.3}
+    r = {"ok": True, "mode": "lineup", "club": {"id": 1, "name": "Fenerbahçe"}, "rakip": None,
+         "oneriler": [{"dizilis": "4-2-3-1", "puan": 0.77, "yuvalar": [yuva]}], "mevcut": None,
+         "not": {"tr": "Not.", "en": "Note."}}
+    assert "Weak slot in 4-2-3-1: CF (no player)" in cevapla(c("tactics", r, intent="tactical_advice"), "en")["text"]
+    assert "SF (oyuncu yok)" in cevapla(c("tactics", r, intent="tactical_advice"), "tr")["text"]

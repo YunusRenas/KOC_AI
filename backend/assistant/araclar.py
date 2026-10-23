@@ -436,7 +436,11 @@ class TaktikGirdi(BaseModel):
     lang: Literal["tr", "en"] = "tr"
 
 
-def _kart_bul(formation, query):
+def _kart_konusu(kart, dil):
+    return kart.anahtar["en"][0] if dil == "en" else kart.konu
+
+
+def _kart_bul(formation, query, dil="tr"):
     from assistant.cozumle import normalize
     from taktik.kitap import kitap
 
@@ -446,7 +450,7 @@ def _kart_bul(formation, query):
     en_iyi = max(puan, key=lambda p: p[0], default=(0, None))
     kart = en_iyi[1] if en_iyi[0] > 0 else None
     return ({"id": kart.id, "dizilis": kart.dizilis, "konu": kart.konu, "metin": kart.metin, "durum": kart.durum}
-            if kart else None), [f"{formation}: {k.konu}" for k in kartlar[:3]]
+            if kart else None), [f"{formation}: {_kart_konusu(k, dil)}" for k in kartlar[:3]]
 
 
 @arac("tactics", TaktikGirdi)
@@ -458,7 +462,7 @@ def taktik(g, v):
     from taktik_routes import dizilis_onerisi
 
     if g.mode == "card":
-        kart, digerleri = _kart_bul(g.formation, g.query)
+        kart, digerleri = _kart_bul(g.formation, g.query, g.lang)
         return {"ok": True, "mode": "card", "kart": kart, "oneriler_kart": digerleri}
 
     rakip = None

@@ -181,3 +181,44 @@ def test_her_sablon_doldurulabilir():
                 dolu = doldur(metin, s, dil)
                 assert "{" not in dolu and "—" not in dolu, (r.id, dil, dolu)
         assert r.kosul.degerlendir({a: v.deger for a, v in s.items()}) is not None, r.id
+
+
+# ---------------- son inceleme düzeltmeleri ----------------
+
+def test_tur_uyusmazligi_sablon_hatasi_olur():
+    with pytest.raises(SablonHatasi):
+        doldur("{rakip.dizilis:sayi}", {"rakip.dizilis": Sinyal("4-4-2", 3, "mac")}, "tr")
+    with pytest.raises(SablonHatasi):
+        doldur("{rakip.liste:sayi}", {"rakip.liste": Sinyal(["a"], 1, "durum")}, "tr")
+    assert doldur("{rakip.liste}", {"rakip.liste": Sinyal(["Centre-Back", "Left-Back"], 1, "durum")}, "tr") == "Centre-Back, Left-Back"
+    assert doldur("{biz.en_iyi_hava_topu:ad|e}", S, "tr") == "Vedat Muriqi'ye"
+
+
+@pytest.mark.parametrize("metin", ["{rakip.ad:yüzde}", "{rakip.ad|sı}", "{Rakip.ad}", "{rakip.ad:sira|e}", "{rakip.ad:dakika|de}"])
+def test_taninmayan_alan_hata_verir(metin):
+    with pytest.raises(SablonHatasi):
+        alanlar(metin)
+
+
+def test_yanlis_tipli_kayitlar_kitabi_dusurmez(tmp_path):
+    yaz(tmp_path, "savunma.yaml", [
+        kural("liste-metin", oneri={"tr": ["a", "b"], "en": ["a"]}),
+        kural("liste-oncelik", oncelik=[1]),
+        kural("sozluk-taraf", taraf={"x": 1}),
+        kural("gecerli"),
+    ])
+    yaz(tmp_path, "kartlar.yaml", [
+        {"id": "metin-anahtar", "dizilis": ["4-4-2"], "konu": "bek", "durum": "taslak", "yazar": "c",
+         "anahtar": {"tr": "bek", "en": "full-back"}, "metin": {"tr": "x", "en": "y"}},
+        {"id": "liste-metin", "dizilis": ["4-4-2"], "konu": "bek", "durum": "taslak", "yazar": "c",
+         "anahtar": {"tr": ["bek"], "en": ["full-back"]}, "metin": {"tr": ["x"], "en": ["y"]}},
+    ])
+    k = kitap(tmp_path)
+    assert [r.id for r in k.kurallar] == ["gecerli"] and k.kartlar == []
+    assert {h["id"] for h in k.hatalar} == {"liste-metin", "liste-oncelik", "sozluk-taraf", "metin-anahtar"}
+
+
+def test_bilinmeyen_baslik_dosyasi_reddedilir(tmp_path):
+    yaz(tmp_path, "genel.yaml", [kural("g1")])
+    k = kitap(tmp_path)
+    assert k.kurallar == [] and k.hatalar[0]["dosya"] == "genel.yaml" and "başlık" in k.hatalar[0]["mesaj"]

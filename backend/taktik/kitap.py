@@ -24,6 +24,8 @@ TARAFLAR = {"rakip", "iki_taraf"}
 DURUMLAR = {"taslak", "onayli"}
 ONCELIKLER = {1, 2, 3}
 DIZILIS_DOSYASI = "dizilis.yaml"
+# Kural dosyası adı = başlık (kategori); arayüzdeki sekmeler de bu listeden (frontend/src/lib/tactics.js)
+KATEGORILER = ("eslesmeler", "savunma", "hucum", "duran_top", "baski", "son_dakikalar", "eksikler", "dizilis")
 
 
 @dataclass
@@ -64,15 +66,25 @@ class _Hata(ValueError):
     pass
 
 
-def _iki_dilli(ham, alan):
+def _iki_dilli(ham, alan, liste=False):
+    """liste=False: her dilde metin; liste=True: her dilde metin listesi (kart anahtarları)."""
+
     deger = ham.get(alan)
-    if not isinstance(deger, dict) or any(not isinstance(deger.get(d), (str, list)) or not deger.get(d) for d in DILLER):
-        raise _Hata(f"'{alan}' alanında Türkçe ve İngilizce metin olmalı (tr, en)")
+
+    def gecerli(x):
+        if liste:
+            return isinstance(x, list) and x and all(isinstance(e, str) and e.strip() for e in x)
+        return isinstance(x, str) and x.strip()
+
+    if not isinstance(deger, dict) or not all(gecerli(deger.get(d)) for d in DILLER):
+        tur = "kelime listesi" if liste else "metin"
+        raise _Hata(f"'{alan}' alanında Türkçe ve İngilizce {tur} olmalı (tr, en)")
     return {d: deger[d] for d in DILLER}
 
 
 def _secim(ham, alan, izinli):
-    if ham.get(alan) not in izinli:
+    deger = ham.get(alan)
+    if isinstance(deger, (list, dict)) or deger not in izinli:
         raise _Hata(f"'{alan}' şunlardan biri olmalı: {', '.join(map(str, sorted(izinli)))} (yazılan: {ham.get(alan)!r})")
     return ham[alan]
 
@@ -112,7 +124,7 @@ def _kart(ham, dosya):
     if not isinstance(dizilis, list) or not dizilis or not isinstance(ham.get("konu"), str):
         raise _Hata("kartta 'dizilis' (liste) ve 'konu' olmalı")
     return Kart(id=ham["id"], dizilis=[str(d) for d in dizilis], konu=ham["konu"],
-                anahtar=_iki_dilli(ham, "anahtar"), metin=_iki_dilli(ham, "metin"),
+                anahtar=_iki_dilli(ham, "anahtar", liste=True), metin=_iki_dilli(ham, "metin"),
                 durum=_secim(ham, "durum", DURUMLAR), yazar=str(ham.get("yazar") or "—"))
 
 
@@ -138,6 +150,8 @@ def _dosya_oku(yol, okuyucu, kitap_, gorulen):
             gorulen[kid] = yol.name
         except _Hata as h:
             kitap_.hatalar.append({"dosya": yol.name, "id": kid, "mesaj": str(h)})
+        except Exception as h:                      # beklenmedik biçim: kayıt atlanır, kitap düşmez
+            kitap_.hatalar.append({"dosya": yol.name, "id": kid, "mesaj": f"kayıt okunamadı: {h!r}"})
     return sonuc
 
 
@@ -145,6 +159,10 @@ def _oku(klasor):
     k = Kitap()
     gorulen = {}
     for yol in sorted((klasor / "kurallar").glob("*.yaml")):
+        if yol.stem not in KATEGORILER:
+            k.hatalar.append({"dosya": yol.name, "id": None,
+                              "mesaj": f"bilinmeyen başlık dosyası; dosya adı şunlardan biri olmalı: {', '.join(KATEGORILER)}"})
+            continue
         k.kurallar += _dosya_oku(yol, _kural, k, gorulen)
     if (klasor / "kartlar.yaml").exists():
         k.kartlar = _dosya_oku(klasor / "kartlar.yaml", _kart, k, {})

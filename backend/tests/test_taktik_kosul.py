@@ -38,3 +38,10 @@ def test_bicim_toleransi():
 def test_yasak_ve_bozuk_kosullar_reddedilir(kotu):
     with pytest.raises(KosulHatasi):
         derle(kotu)
+
+
+def test_tekli_eksi_ve_derin_ic_ice_motoru_dusurmez():
+    assert derle("-rakip.ad > 1").degerlendir({"rakip.ad": "Beşiktaş"}) is None
+    assert derle("-rakip.a < 0").degerlendir({"rakip.a": 2}) is True
+    with pytest.raises(KosulHatasi):
+        derle("değil " * 3000 + "rakip.a > 1")

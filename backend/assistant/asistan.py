@@ -73,15 +73,16 @@ def _taktik_karari(v, norm, baglam):
     """Taktik sorusu: bilgi kartı (diziliş + konu, kulüp yok), kadroya göre diziliş ya da rakibe göre hazırlık."""
 
     benim = baglam.get("my_club_id")
-    if v.formation_text and not v.clubs:          # "4-2-3-1'de stoper ikilisi": bağlamdaki kulüp kullanılmaz
-        return "tactics", {"mode": "card", "formation": v.formation_text, "topic": v.tactic_topic, "query": norm}
-    if v.lineup_request:
+    rakip = v.clubs[0]["id"] if v.clubs else baglam.get("club_id")
+    if rakip == benim:                            # bağlamdaki kulüp kendi takımımız: rakip değil
+        rakip = None
+    if v.lineup_request:                          # "elimdeki kadroyla 4-3-3 mü?" kart değil, kadroya göre diziliş
         if not benim:
             return None, "own_team"
-        rakip = v.clubs[0]["id"] if v.clubs else baglam.get("club_id")
-        return "tactics", {"mode": "lineup", "own": benim, "club": rakip if rakip != benim else None}
+        return "tactics", {"mode": "lineup", "own": benim, "club": rakip}
+    if v.formation_text and not v.clubs:          # "4-2-3-1'de stoper ikilisi": bağlamdaki kulüp kullanılmaz
+        return "tactics", {"mode": "card", "formation": v.formation_text, "topic": v.tactic_topic, "query": norm}
 
-    rakip = v.clubs[0]["id"] if v.clubs else baglam.get("club_id")
     if rakip is None:
         if not benim:
             return None, "club"

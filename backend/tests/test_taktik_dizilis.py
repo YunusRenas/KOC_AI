@@ -1,6 +1,6 @@
 import pytest
 
-from taktik.dizilis import kaliplar, oner, pozisyon_uyumu, yerlestir
+from taktik.dizilis import KOD_EN, kaliplar, oner, pozisyon_uyumu, yerlestir
 
 
 # FotMob sezon istatistik anahtarları (core.player_season_stats.stats)
@@ -108,3 +108,11 @@ def test_dizilis_ucu(client):
     assert len(c["oneriler"]) == 3 and all(len(o["yuvalar"]) == 11 for o in c["oneriler"])
     assert c["not"]["en"] and isinstance(c["kurallar"], list)
     assert client.get(f"/api/v2/tactics/lineup/{kid}", params={"vs": kid}).status_code == 400
+
+
+def test_yuva_kodlari_iki_dilli():
+    y = yerlestir(kaliplar()["4-4-2"], kadro_442())
+    assert [(s["kod"], s["kod_en"]) for s in y["yuvalar"]][:3] == [("KL", "GK"), ("SĞB", "RB"), ("STP1", "CB1")]
+    for kalip in kaliplar().values():
+        for s in yerlestir(kalip, [])["yuvalar"]:
+            assert s["kod_en"] and s["kod_en"].isascii() and s["kod_en"].rstrip("0123456789") in KOD_EN.values(), s

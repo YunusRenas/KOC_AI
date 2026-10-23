@@ -92,3 +92,21 @@ def test_taktik_bilgi_karti_eslesir():
     assert r["ok"] and r["kart"]["id"] == "4231-stoper-ikilisi" and r["kart"]["metin"]["tr"]
     yok = calistir("tactics", {"mode": "card", "formation": "4-2-3-1", "query": "kaleci nasil olmali"})
     assert yok["kart"] is None and len(yok["oneriler_kart"]) == 3
+
+
+def test_kadro_sorusu_dizilis_icerse_de_kadroya_gider():
+    # "Elimdeki kadroyla 4-3-3 mü 4-4-2 mi oynamalıyım?" → kart değil, kadroya göre diziliş
+    x = v(formation_text="4-3-3", lineup_request=True)
+    assert karar("tactical_advice", x, "", {"my_club_id": 1}) == ("tactics", {"mode": "lineup", "own": 1, "club": None})
+
+
+def test_baglamdaki_kulup_kendi_takimimsa_siradaki_rakip():
+    assert karar("tactical_advice", v(tactic_topic="duran_top"), "", {"my_club_id": 1, "club_id": 1}) == \
+        ("tactics", {"mode": "opponent", "club": "next", "own": 1, "topic": "duran_top"})
+
+
+def test_kart_onerileri_ingilizcede_ingilizce_konu():
+    from assistant.araclar import calistir
+
+    yok = calistir("tactics", {"mode": "card", "formation": "4-2-3-1", "query": "goalkeeper", "lang": "en"})
+    assert yok["oneriler_kart"] and all(o.isascii() for o in yok["oneriler_kart"])

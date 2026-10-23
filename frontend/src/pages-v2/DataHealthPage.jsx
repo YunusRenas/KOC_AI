@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { api } from "../api/client";
 import { DataLevel, ErrorBox, Loading, Panel } from "../components/ui";
 import { useDomain, useFormat } from "../i18n";
+import AsistanBolumu from "./AsistanBolumu";
 
 const BOLGE_SIRASI = ["turkey", "top5", "europe2", "balkans", "south_america"];
 const DURUM_RENGI = {
@@ -129,6 +130,8 @@ export default function DataHealthPage() {
           </table>
         </div>
       </Panel>
+
+      <AsistanBolumu />
     </div>
   );
 }

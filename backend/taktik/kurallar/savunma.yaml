@@ -4,7 +4,7 @@
 - id: kontra-tehdidi
   baslik: {tr: "Kontra ataklara karşı dikkat", en: "Beware the counter-attack"}
   taraf: rakip
-  durum: taslak
+  durum: onayli
   yazar: claude
   oncelik: 1
   kosul: rakip.kontra_gol_payi >= 0.2 ve rakip.siniflanan_gol >= 8
@@ -18,7 +18,7 @@
 - id: hava-topu-tehdidi
   baslik: {tr: "Hava toplarına karşı önlem", en: "Aerial threat"}
   taraf: rakip
-  durum: taslak
+  durum: onayli
   yazar: claude
   oncelik: 2
   kosul: rakip.kafa_sut_payi >= 0.22 ve rakip.mac_sayisi >= 5
@@ -32,7 +32,7 @@
 - id: golcuyu-kes
   baslik: {tr: "Golcüyü oyundan düşür", en: "Shut down the main scorer"}
   taraf: rakip
-  durum: taslak
+  durum: onayli
   yazar: claude
   oncelik: 1
   kosul: rakip.gol_bagimliligi >= 0.4 ve rakip.mac_sayisi >= 6
@@ -46,7 +46,7 @@
 - id: uzaktan-sut
   baslik: {tr: "Ceza sahası önünü kapat", en: "Close the edge of the box"}
   taraf: rakip
-  durum: taslak
+  durum: onayli
   yazar: claude
   oncelik: 3
   kosul: rakip.uzak_sut_payi >= 0.45 ve rakip.mac_sayisi >= 5

@@ -167,7 +167,7 @@ def test_gercek_kitap_kapsami():
     sayim = {kat: sum(r.kategori == kat for r in k.kurallar) for kat in KATEGORILER}
     assert set(r.kategori for r in k.kurallar) == KATEGORILER and min(sayim.values()) >= 2, sayim
     assert len(k.kartlar) >= 10
-    assert all(r.durum == "taslak" and r.yazar == "claude" for r in k.kurallar + k.kartlar)
+    assert all(r.durum in ("taslak", "onayli") and r.yazar for r in k.kurallar + k.kartlar)      # kullanıcı onayladıkça onayli olur
     assert any(r.taraf == "iki_taraf" for r in k.kurallar if r.kategori == "eslesmeler")
     assert any(r.dizilis_etkisi for r in k.kurallar if r.kategori == "dizilis")
 

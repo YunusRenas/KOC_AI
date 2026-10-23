@@ -4,7 +4,7 @@
 - id: onde-baskili-rakip
   baslik: {tr: "Rakip önde baskı yapıyor", en: "They press high"}
   taraf: rakip
-  durum: taslak
+  durum: onayli
   yazar: claude
   oncelik: 1
   kosul: rakip.baski_dilimi >= 75 ve rakip.mac_sayisi >= 5
@@ -18,7 +18,7 @@
 - id: geride-bekleyen-rakip
   baslik: {tr: "Rakip geride bekliyor", en: "They do not press"}
   taraf: rakip
-  durum: taslak
+  durum: onayli
   yazar: claude
   oncelik: 3
   kosul: rakip.baski_dilimi <= 25 ve rakip.mac_sayisi >= 5
@@ -32,7 +32,7 @@
 - id: oyun-kurucuyu-baskila
   baslik: {tr: "Oyun kurucuyu baskıla", en: "Press their playmaker"}
   taraf: rakip
-  durum: taslak
+  durum: onayli
   yazar: claude
   oncelik: 2
   kosul: rakip.hat_kiran_pas_lideri >= 0.25 ve rakip.mac_sayisi >= 5

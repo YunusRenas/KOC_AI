@@ -547,6 +547,16 @@ export default {
     openPage: "Sayfada aç →",
     welcome: "Merhaba! Oyuncular, rakipler ve taktik hakkında sorabilirsin.",
     shortcut: "Ctrl K",
+    good: "İyi cevap",
+    bad: "Kötü cevap",
+    reason: {
+      misunderstood: "Soruyu yanlış anladı",
+      wrong_number: "Rakam yanlış",
+      incomplete: "Cevap eksik",
+      other: "Diğer",
+    },
+    notePlaceholder: "İstersen kısa bir not (isteğe bağlı)",
+    thanks: "Teşekkürler!",
     context: "Bağlam: {{label}}",
     removeContext: "Bağlamı kaldır",
     examples: {

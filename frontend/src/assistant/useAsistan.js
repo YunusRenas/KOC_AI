@@ -36,7 +36,7 @@ let sayac = 0;
 const yeniId = () => `${Date.now()}-${sayac++}`;
 const ekle = (mesajlar, mesaj) => [...mesajlar, { id: yeniId(), ...mesaj }].slice(-EN_FAZLA);
 
-// mesaj: { id, rol: "kullanici" | "asistan" | "hata", metin?, cevap?, logId?, soru?, resolve? }
+// mesaj: { id, rol: "kullanici" | "asistan" | "hata", metin?, cevap?, logId?, soru?, resolve?, puan? }
 export function useAsistan({ sayfa }) {
   const { i18n } = useTranslation();
   const [durum, setDurum] = useState(oku);
@@ -79,9 +79,15 @@ export function useAsistan({ sayfa }) {
     gonder(son.soru, { resolve: son.resolve });
   }
 
+  // 👍/👎: seçim geçmişte saklanır; gönderim hatası sohbeti bölmez
+  function puanla(mesaj, puan, { reason, note } = {}) {
+    setDurum((d) => ({ ...d, mesajlar: d.mesajlar.map((m) => (m.id === mesaj.id ? { ...m, puan } : m)) }));
+    api.assistantFeedback({ log_id: mesaj.logId, rating: puan, reason, note: note || undefined }).catch(() => {});
+  }
+
   function yeniSohbet() {
     setDurum(BOS);
   }
 
-  return { mesajlar: durum.mesajlar, bekliyor, gonder, tekrarDene, yeniSohbet };
+  return { mesajlar: durum.mesajlar, bekliyor, gonder, tekrarDene, yeniSohbet, puanla };
 }

@@ -13,7 +13,7 @@ const masaustu = () => window.matchMedia("(min-width: 1024px)").matches;
 // Kapalıyken de bağlı kalır: gönderilmiş bir soru kapatınca kaybolmaz.
 export default function AssistantPanel({ acik, onKapat, sayfa, onEtiketKapat, girdiRef }) {
   const { t } = useTranslation();
-  const { mesajlar, bekliyor, gonder, tekrarDene, yeniSohbet } = useAsistan({ sayfa });
+  const { mesajlar, bekliyor, gonder, tekrarDene, yeniSohbet, puanla } = useAsistan({ sayfa });
   const [metin, setMetin] = useState("");
   const listeRef = useRef(null);
 
@@ -73,7 +73,7 @@ export default function AssistantPanel({ acik, onKapat, sayfa, onEtiketKapat, gi
         )}
 
         {mesajlar.map((m) => (
-          <Mesaj key={m.id} mesaj={m} onSor={sor} onTekrar={tekrarDene} onBaglanti={baglanti}
+          <Mesaj key={m.id} mesaj={m} onSor={sor} onTekrar={tekrarDene} onBaglanti={baglanti} onPuan={puanla}
                  onSec={(soru, resolve, ad) => gonder(soru, { resolve, gorunen: ad })} />
         ))}
 

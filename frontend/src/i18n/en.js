@@ -556,6 +556,16 @@ export default {
     openPage: "Open page →",
     welcome: "Hi! Ask me about players, opponents and tactics.",
     shortcut: "Ctrl K",
+    good: "Good answer",
+    bad: "Bad answer",
+    reason: {
+      misunderstood: "Misunderstood the question",
+      wrong_number: "Wrong number",
+      incomplete: "Incomplete answer",
+      other: "Other",
+    },
+    notePlaceholder: "Optional short note",
+    thanks: "Thanks!",
     context: "Context: {{label}}",
     removeContext: "Remove context",
     examples: {

@@ -6,7 +6,7 @@
   durum: taslak
   yazar: claude
   oncelik: 2
-  kosul: rakip.xg_yenen_ort >= 1.5 ve rakip.mac_sayisi >= 6
+  kosul: rakip.xg_yenen_ort >= 1.7 ve rakip.mac_sayisi >= 6
   oneri:
     tr: "Cesur hücum et: ceza sahasına daha çok oyuncu gönder, şut sayısını artır; rakip savunması baskı altında hata yapıyor."
     en: "Attack with courage: commit more players into the box and take more shots; their defence makes mistakes under pressure."

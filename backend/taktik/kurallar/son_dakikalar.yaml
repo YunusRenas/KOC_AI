@@ -6,7 +6,7 @@
   durum: taslak
   yazar: claude
   oncelik: 1
-  kosul: rakip.son15_yenen_payi >= 0.3 ve rakip.mac_sayisi >= 6
+  kosul: rakip.son15_yenen_payi >= 0.35 ve rakip.mac_sayisi >= 6
   oneri:
     tr: "Rakip maç sonlarında düşüyor: taze hücum oyuncularını 65-70. dakikalarda oyuna al, son bölümde baskıyı ve kanat ortalarını artır."
     en: "They fade late: bring on fresh attackers around minutes 65-70 and increase pressure and crosses in the closing stages."
@@ -20,7 +20,7 @@
   durum: taslak
   yazar: claude
   oncelik: 2
-  kosul: rakip.son15_atilan_payi >= 0.3 ve rakip.mac_sayisi >= 6
+  kosul: rakip.son15_atilan_payi >= 0.35 ve rakip.mac_sayisi >= 6
   oneri:
     tr: "Rakip son dakikalarda tehlikeli: 70'ten sonra savunmayı taze oyuncularla güçlendir, öndeysen topu kontrol et ve gereksiz faul verme."
     en: "They are dangerous late: refresh the defence after minute 70, keep the ball if you are ahead and avoid needless fouls."

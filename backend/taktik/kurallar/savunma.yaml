@@ -21,7 +21,7 @@
   durum: taslak
   yazar: claude
   oncelik: 2
-  kosul: rakip.kafa_sut_payi >= 0.2 ve rakip.mac_sayisi >= 5
+  kosul: rakip.kafa_sut_payi >= 0.22 ve rakip.mac_sayisi >= 5
   oneri:
     tr: "Ortaları kaynağında kes: bekler ve kanatlar orta açılmasına izin vermesin, ceza sahasında boyu uzun oyuncularını rakibin hedef oyuncularına eşle, ikinci toplar için ceza yayında bir oyuncu bırak."
     en: "Stop crosses at the source: full-backs and wingers must block the cross, match your tallest players to their aerial targets, and keep one player at the edge of the box for second balls."

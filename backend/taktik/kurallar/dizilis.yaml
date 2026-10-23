@@ -22,7 +22,7 @@
   durum: taslak
   yazar: claude
   oncelik: 2
-  kosul: (rakip.orta_yuku_sag >= 0.6 veya rakip.orta_yuku_sol >= 0.6) ve rakip.mac_sayisi >= 5
+  kosul: (rakip.orta_yuku_sag >= 0.65 veya rakip.orta_yuku_sol >= 0.65) ve rakip.mac_sayisi >= 5
   oneri:
     tr: "Rakip ortalarının çoğunu tek kanattan açıyor: o tarafta bek + kanat orta saha ile ikili savunma yap; dört kişilik orta saha hattı bunu kolaylaştırır."
     en: "Most of their crosses come from one flank: defend that side with full-back plus wide midfielder; a flat midfield four makes this easier."

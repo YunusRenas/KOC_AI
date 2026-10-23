@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { NavLink, Outlet } from "react-router";
 
 import AssistantPanel from "../assistant/AssistantPanel";
+import { useSayfaBaglami } from "../assistant/sayfaBaglami";
 import { dilDegistir } from "../i18n";
 
 // alt: telefonda alt sekme çubuğunda görünür; diğerleri telefonda üst şeritte simge olur
@@ -116,6 +117,7 @@ export default function Shell() {
   const { t } = useTranslation();
   const [tema, degistir] = useTema();
   const asistan = useAsistanPaneli();
+  const baglam = useSayfaBaglami();
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[13.5rem_1fr]">
@@ -195,7 +197,8 @@ export default function Shell() {
         <Outlet />
       </main>
 
-      <AssistantPanel acik={asistan.acik} onKapat={asistan.kapat} sayfa={null} girdiRef={asistan.girdiRef} />
+      <AssistantPanel acik={asistan.acik} onKapat={asistan.kapat} sayfa={baglam.sayfa} onEtiketKapat={baglam.kapat}
+                      girdiRef={asistan.girdiRef} />
 
       {/* Tablet / telefon: alt sekme çubuğu */}
       <nav

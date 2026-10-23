@@ -547,9 +547,14 @@ export default {
     openPage: "Sayfada aç →",
     welcome: "Merhaba! Oyuncular, rakipler ve taktik hakkında sorabilirsin.",
     shortcut: "Ctrl K",
+    context: "Bağlam: {{label}}",
+    removeContext: "Bağlamı kaldır",
     examples: {
       general: ["23 yaş altı 5 milyona kadar sol bek bul", "Kerem Aktürkoğlu ile Asensio'yu karşılaştır",
                 "Sıradaki rakibimiz kim?"],
+      player: ["Sakatlık geçmişi", "Benzer ama daha ucuz oyuncular", "Son 10 maçta kaç gol attı?"],
+      club: ["Bu rakibe karşı nasıl oynamalıyım?", "Kilit oyuncuları kim?", "Duran toplarda tehlikeli mi?"],
+      players: ["Hangisi daha iyi?"],
     },
   },
 };

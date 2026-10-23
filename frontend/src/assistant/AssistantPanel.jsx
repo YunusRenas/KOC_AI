@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { RotateCcw, SendHorizontal, X } from "lucide-react";
+import { MapPin, RotateCcw, SendHorizontal, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -11,7 +11,7 @@ const masaustu = () => window.matchMedia("(min-width: 1024px)").matches;
 
 // Sağdan açılan asistan paneli: geniş ekranda sayfanın yanında (~400px), dar ekranda tam ekran.
 // Kapalıyken de bağlı kalır: gönderilmiş bir soru kapatınca kaybolmaz.
-export default function AssistantPanel({ acik, onKapat, sayfa, girdiRef }) {
+export default function AssistantPanel({ acik, onKapat, sayfa, onEtiketKapat, girdiRef }) {
   const { t } = useTranslation();
   const { mesajlar, bekliyor, gonder, tekrarDene, yeniSohbet } = useAsistan({ sayfa });
   const [metin, setMetin] = useState("");
@@ -32,7 +32,7 @@ export default function AssistantPanel({ acik, onKapat, sayfa, girdiRef }) {
     if (!masaustu()) onKapat();          // telefonda sayfa görünsün; masaüstünde panel açık kalır
   }
 
-  const ornekler = t("assistant.examples.general", { returnObjects: true });
+  const ornekler = t(`assistant.examples.${sayfa?.type ?? "general"}`, { returnObjects: true });
 
   return (
     <section
@@ -80,12 +80,24 @@ export default function AssistantPanel({ acik, onKapat, sayfa, girdiRef }) {
         {bekliyor && <p className="text-sm text-muted">{t("assistant.thinking")}</p>}
       </div>
 
+      {sayfa && (
+        <div className="flex items-center gap-1.5 border-t border-line px-3 pt-2 text-sm text-muted">
+          <MapPin className="size-3.5 shrink-0 text-accent" aria-hidden />
+          <span className="min-w-0 truncate">{t("assistant.context", { label: sayfa.label })}</span>
+          <button type="button" onClick={onEtiketKapat} aria-label={t("assistant.removeContext")}
+                  title={t("assistant.removeContext")} className="grid size-6 shrink-0 place-items-center rounded-sm hover:bg-panel-2 hover:text-text">
+            <X className="size-3.5" aria-hidden />
+          </button>
+        </div>
+      )}
+
       <form
         onSubmit={(e) => {
           e.preventDefault();
           sor(metin);
         }}
-        className="flex items-center gap-2 border-t border-line px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+        className={clsx("flex items-center gap-2 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]",
+                        !sayfa && "border-t border-line")}
       >
         <input
           ref={girdiRef}

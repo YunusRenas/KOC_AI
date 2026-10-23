@@ -556,9 +556,14 @@ export default {
     openPage: "Open page →",
     welcome: "Hi! Ask me about players, opponents and tactics.",
     shortcut: "Ctrl K",
+    context: "Context: {{label}}",
+    removeContext: "Remove context",
     examples: {
       general: ["Find an under-23 left back up to €5m", "Compare Kerem Aktürkoğlu and Asensio",
                 "Who is our next opponent?"],
+      player: ["Injury history", "Similar but cheaper players", "How many goals in the last 10 matches?"],
+      club: ["How should we play against this opponent?", "Who are their key players?", "Are they dangerous at set pieces?"],
+      players: ["Which one is better?"],
     },
   },
 };

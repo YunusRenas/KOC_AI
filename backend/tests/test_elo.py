@@ -141,3 +141,23 @@ def test_fotmob_kaggle_cakismasi():
         ("CUP_UCL", date(2026, 9, 20)),  # Kaggle'ın Avrupa son tarihinden sonra
         ("CUP_LIB", date(2024, 5, 1)),   # Libertadores Kaggle'da yok
     ]
+
+
+def test_mac_listesi_zaman_damgali_tarihi_gune_cevirir(tmp_path):
+    """Kaggle'ın yeni sürümünde games.date zaman damgası; FotMob tarihleriyle kıyaslanabilmeli."""
+    from datetime import date
+
+    import pandas as pd
+
+    from features.league_strength import mac_listesi
+
+    pd.DataFrame({
+        "game_id": [1], "date": [pd.Timestamp("2026-05-01")], "season": [2025], "competition_id": ["TR1"],
+        "competition_type": ["domestic_league"], "home_club_id": [10], "away_club_id": [20],
+        "home_club_goals": [2], "away_club_goals": [1],
+    }).to_parquet(tmp_path / "games.parquet")
+    pd.DataFrame({"competition_id": ["TR1"], "type": ["domestic_league"]}).to_parquet(tmp_path / "competitions.parquet")
+
+    df = mac_listesi(tmp_path)
+
+    assert df.date.tolist() == [date(2026, 5, 1)] and type(df.date.iloc[0]) is date

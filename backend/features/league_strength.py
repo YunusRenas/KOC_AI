@@ -56,6 +56,8 @@ def mac_listesi(kaynak=KAGGLE):
         ORDER BY g.date, g.game_id
         """
     ).df()
+    # Kaggle sürümüne göre date gün ya da zaman damgası gelir; FotMob tarihleriyle kıyaslanabilsin diye güne indir
+    df["date"] = pd.to_datetime(df["date"]).dt.date
 
     def tur(satir):
         if satir.competition_id in KITA:

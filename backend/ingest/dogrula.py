@@ -30,9 +30,9 @@ def lig_kapsami(cur):
     cur.execute(
         """
         SELECT c.key, count(DISTINCT cl.id) AS kulup,
-               count(p.id) FILTER (WHERE p.is_active) AS aktif,
-               count(p.id) FILTER (WHERE p.fotmob_id IS NOT NULL) AS fm,
-               count(p.id) FILTER (WHERE p.tm_id IS NOT NULL AND p.fotmob_id IS NOT NULL) AS eslesen,
+               count(DISTINCT p.id) FILTER (WHERE p.is_active) AS aktif,
+               count(DISTINCT p.id) FILTER (WHERE p.fotmob_id IS NOT NULL) AS fm,
+               count(DISTINCT p.id) FILTER (WHERE p.tm_id IS NOT NULL AND p.fotmob_id IS NOT NULL) AS eslesen,
                count(DISTINCT i.player_id) AS sakatlik_kayitli,
                count(DISTINCT s.player_id) AS istatistikli
         FROM core.competitions c

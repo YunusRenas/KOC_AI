@@ -1,268 +1,394 @@
 {
  "genel": {
-  "n": 5061,
-  "p25": 9.0,
-  "median": 19.0,
-  "p75": 39.0,
-  "p_severe": 0.354
+  "n": 21064,
+  "p25": 10.0,
+  "median": 21.0,
+  "p75": 44.0,
+  "p_severe": 0.388
  },
  "tur:bone": {
-  "n": 198,
-  "p25": 25.25,
-  "median": 62.0,
-  "p75": 91.0,
-  "p_severe": 0.727
+  "n": 970,
+  "p25": 26.0,
+  "median": 58.5,
+  "p75": 96.0,
+  "p_severe": 0.737
  },
  "tur:impact": {
-  "n": 480,
-  "p25": 5.0,
-  "median": 10.0,
-  "p75": 16.0,
-  "p_severe": 0.108
+  "n": 1768,
+  "p25": 6.0,
+  "median": 11.0,
+  "p75": 21.0,
+  "p_severe": 0.158
  },
  "tur:ligament": {
-  "n": 363,
-  "p25": 20.0,
-  "median": 44.0,
-  "p75": 124.5,
-  "p_severe": 0.664
+  "n": 1997,
+  "p25": 26.0,
+  "median": 57.0,
+  "p75": 185.0,
+  "p_severe": 0.726
  },
  "tur:load": {
-  "n": 221,
+  "n": 987,
   "p25": 4.0,
   "median": 8.0,
-  "p75": 15.0,
-  "p_severe": 0.086
+  "p75": 17.5,
+  "p_severe": 0.13
  },
  "tur:muscle": {
-  "n": 1918,
+  "n": 6844,
   "p25": 11.0,
-  "median": 19.0,
+  "median": 20.0,
   "p75": 34.0,
-  "p_severe": 0.323
+  "p_severe": 0.328
  },
  "tur:surgery": {
-  "n": 75,
-  "p25": 36.0,
-  "median": 76.0,
-  "p75": 128.0,
-  "p_severe": 0.853
+  "n": 409,
+  "p25": 43.0,
+  "median": 88.0,
+  "p75": 156.0,
+  "p_severe": 0.868
  },
  "tur:tendon": {
-  "n": 56,
-  "p25": 18.75,
-  "median": 48.5,
-  "p75": 101.5,
-  "p_severe": 0.679
+  "n": 309,
+  "p25": 15.0,
+  "median": 40.0,
+  "p75": 100.0,
+  "p_severe": 0.615
  },
  "tur:unknown": {
-  "n": 1750,
-  "p25": 8.0,
-  "median": 17.0,
-  "p75": 40.75,
-  "p_severe": 0.35
- },
- "achilles|tendon": {
-  "n": 29,
-  "p25": 23.0,
-  "median": 34.0,
-  "p75": 129.0,
-  "p_severe": 0.724
- },
- "ankle|ligament": {
-  "n": 117,
-  "p25": 12.0,
-  "median": 22.0,
-  "p75": 43.0,
-  "p_severe": 0.436
- },
- "ankle|unknown": {
-  "n": 356,
-  "p25": 9.75,
-  "median": 22.0,
-  "p75": 48.25,
-  "p_severe": 0.427
- },
- "arm|bone": {
-  "n": 33,
-  "p25": 19.0,
-  "median": 36.0,
-  "p75": 73.0,
-  "p_severe": 0.606
- },
- "arm|unknown": {
-  "n": 52,
-  "p25": 8.0,
-  "median": 15.0,
-  "p75": 37.25,
-  "p_severe": 0.385
- },
- "back|unknown": {
-  "n": 110,
-  "p25": 7.25,
-  "median": 12.0,
-  "p75": 30.5,
-  "p_severe": 0.264
- },
- "calf|muscle": {
-  "n": 174,
+  "n": 7780,
   "p25": 9.0,
-  "median": 15.0,
-  "p75": 29.0,
-  "p_severe": 0.259
+  "median": 18.0,
+  "p75": 41.0,
+  "p_severe": 0.362
  },
- "foot|bone": {
-  "n": 53,
-  "p25": 63.0,
-  "median": 82.0,
-  "p75": 98.0,
-  "p_severe": 0.925
- },
- "foot|impact": {
-  "n": 21,
-  "p25": 5.0,
-  "median": 9.0,
-  "p75": 11.0,
-  "p_severe": 0.19
- },
- "foot|unknown": {
-  "n": 102,
-  "p25": 11.0,
-  "median": 25.0,
-  "p75": 52.0,
-  "p_severe": 0.451
- },
- "general|impact": {
-  "n": 359,
-  "p25": 5.0,
-  "median": 11.0,
-  "p75": 16.0,
-  "p_severe": 0.114
- },
- "general|ligament": {
-  "n": 59,
-  "p25": 12.0,
-  "median": 25.0,
-  "p75": 45.5,
+ "abdomen|muscle": {
+  "n": 68,
+  "p25": 11.75,
+  "median": 22.0,
+  "p75": 40.25,
   "p_severe": 0.441
  },
- "general|load": {
-  "n": 219,
-  "p25": 4.0,
-  "median": 8.0,
-  "p75": 15.0,
-  "p_severe": 0.087
+ "abdomen|unknown": {
+  "n": 27,
+  "p25": 6.5,
+  "median": 11.0,
+  "p75": 26.0,
+  "p_severe": 0.222
  },
- "general|muscle": {
-  "n": 780,
-  "p25": 10.0,
-  "median": 18.0,
-  "p75": 31.0,
-  "p_severe": 0.292
+ "achilles|tendon": {
+  "n": 167,
+  "p25": 14.0,
+  "median": 34.0,
+  "p75": 149.5,
+  "p_severe": 0.599
  },
- "general|unknown": {
-  "n": 435,
-  "p25": 8.0,
-  "median": 13.0,
-  "p75": 24.5,
-  "p_severe": 0.216
+ "ankle|bone": {
+  "n": 37,
+  "p25": 102.0,
+  "median": 134.0,
+  "p75": 149.0,
+  "p_severe": 0.946
  },
- "groin|muscle": {
-  "n": 296,
-  "p25": 8.0,
-  "median": 15.0,
-  "p75": 29.25,
-  "p_severe": 0.257
- },
- "hamstring|muscle": {
-  "n": 522,
-  "p25": 16.0,
-  "median": 26.0,
-  "p75": 42.0,
-  "p_severe": 0.444
- },
- "head|bone": {
-  "n": 29,
-  "p25": 11.0,
-  "median": 22.0,
-  "p75": 35.0,
-  "p_severe": 0.414
- },
- "head|impact": {
-  "n": 31,
-  "p25": 7.0,
-  "median": 10.0,
-  "p75": 15.0,
-  "p_severe": 0.065
- },
- "head|unknown": {
-  "n": 55,
+ "ankle|impact": {
+  "n": 40,
   "p25": 6.0,
-  "median": 8.0,
-  "p75": 15.5,
-  "p_severe": 0.164
+  "median": 9.5,
+  "p75": 21.25,
+  "p_severe": 0.175
  },
- "hip|unknown": {
-  "n": 90,
+ "ankle|ligament": {
+  "n": 508,
+  "p25": 15.0,
+  "median": 27.0,
+  "p75": 47.25,
+  "p_severe": 0.486
+ },
+ "ankle|surgery": {
+  "n": 49,
+  "p25": 60.0,
+  "median": 93.0,
+  "p75": 130.0,
+  "p_severe": 0.98
+ },
+ "ankle|unknown": {
+  "n": 1202,
+  "p25": 11.0,
+  "median": 22.5,
+  "p75": 47.0,
+  "p_severe": 0.421
+ },
+ "arm|bone": {
+  "n": 155,
+  "p25": 21.0,
+  "median": 39.0,
+  "p75": 66.5,
+  "p_severe": 0.639
+ },
+ "arm|unknown": {
+  "n": 170,
   "p25": 9.0,
-  "median": 15.0,
-  "p75": 31.5,
-  "p_severe": 0.278
+  "median": 22.5,
+  "p75": 44.5,
+  "p_severe": 0.418
  },
- "knee|ligament": {
-  "n": 185,
-  "p25": 44.0,
-  "median": 92.0,
-  "p75": 205.0,
-  "p_severe": 0.881
+ "back|unknown": {
+  "n": 352,
+  "p25": 7.0,
+  "median": 13.0,
+  "p75": 35.25,
+  "p_severe": 0.31
  },
- "knee|surgery": {
-  "n": 34,
-  "p25": 64.5,
-  "median": 95.5,
-  "p75": 161.75,
+ "calf|muscle": {
+  "n": 543,
+  "p25": 9.0,
+  "median": 17.0,
+  "p75": 29.0,
+  "p_severe": 0.267
+ },
+ "chest|bone": {
+  "n": 28,
+  "p25": 13.5,
+  "median": 22.5,
+  "p75": 33.75,
+  "p_severe": 0.393
+ },
+ "chest|impact": {
+  "n": 43,
+  "p25": 7.0,
+  "median": 11.0,
+  "p75": 18.5,
+  "p_severe": 0.093
+ },
+ "foot|bone": {
+  "n": 240,
+  "p25": 50.0,
+  "median": 75.5,
+  "p75": 98.0,
+  "p_severe": 0.9
+ },
+ "foot|impact": {
+  "n": 98,
+  "p25": 6.0,
+  "median": 11.0,
+  "p75": 28.5,
+  "p_severe": 0.255
+ },
+ "foot|surgery": {
+  "n": 21,
+  "p25": 71.0,
+  "median": 81.0,
+  "p75": 143.0,
   "p_severe": 1.0
  },
- "knee|unknown": {
-  "n": 367,
-  "p25": 10.5,
-  "median": 22.0,
-  "p75": 49.5,
-  "p_severe": 0.409
+ "foot|unknown": {
+  "n": 412,
+  "p25": 9.0,
+  "median": 20.0,
+  "p75": 47.25,
+  "p_severe": 0.396
  },
- "leg|bone": {
-  "n": 25,
-  "p25": 64.0,
-  "median": 105.0,
-  "p75": 127.0,
-  "p_severe": 0.96
+ "general|bone": {
+  "n": 109,
+  "p25": 15.0,
+  "median": 39.0,
+  "p75": 85.0,
+  "p_severe": 0.587
  },
- "leg|unknown": {
-  "n": 36,
-  "p25": 11.0,
-  "median": 22.0,
-  "p75": 56.5,
-  "p_severe": 0.472
- },
- "shoulder|unknown": {
-  "n": 114,
-  "p25": 13.0,
-  "median": 26.0,
-  "p75": 70.5,
-  "p_severe": 0.482
- },
- "thigh|impact": {
-  "n": 21,
+ "general|impact": {
+  "n": 1170,
   "p25": 5.0,
   "median": 11.0,
-  "p75": 18.0,
-  "p_severe": 0.0
+  "p75": 20.0,
+  "p_severe": 0.157
+ },
+ "general|ligament": {
+  "n": 341,
+  "p25": 16.0,
+  "median": 29.0,
+  "p75": 55.0,
+  "p_severe": 0.522
+ },
+ "general|load": {
+  "n": 976,
+  "p25": 4.0,
+  "median": 8.0,
+  "p75": 17.25,
+  "p_severe": 0.129
+ },
+ "general|muscle": {
+  "n": 3067,
+  "p25": 11.0,
+  "median": 19.0,
+  "p75": 32.0,
+  "p_severe": 0.319
+ },
+ "general|surgery": {
+  "n": 97,
+  "p25": 27.0,
+  "median": 57.0,
+  "p75": 105.0,
+  "p_severe": 0.732
+ },
+ "general|tendon": {
+  "n": 88,
+  "p25": 15.0,
+  "median": 37.0,
+  "p75": 78.0,
+  "p_severe": 0.568
+ },
+ "general|unknown": {
+  "n": 3105,
+  "p25": 8.0,
+  "median": 15.0,
+  "p75": 31.0,
+  "p_severe": 0.279
+ },
+ "groin|bone": {
+  "n": 70,
+  "p25": 27.5,
+  "median": 42.5,
+  "p75": 84.0,
+  "p_severe": 0.743
+ },
+ "groin|muscle": {
+  "n": 1088,
+  "p25": 9.0,
+  "median": 16.0,
+  "p75": 33.0,
+  "p_severe": 0.282
+ },
+ "groin|surgery": {
+  "n": 39,
+  "p25": 38.0,
+  "median": 59.0,
+  "p75": 88.5,
+  "p_severe": 0.846
+ },
+ "groin|unknown": {
+  "n": 93,
+  "p25": 26.0,
+  "median": 39.0,
+  "p75": 68.0,
+  "p_severe": 0.699
+ },
+ "hamstring|muscle": {
+  "n": 1515,
+  "p25": 15.0,
+  "median": 24.0,
+  "p75": 41.0,
+  "p_severe": 0.427
+ },
+ "head|bone": {
+  "n": 128,
+  "p25": 11.0,
+  "median": 19.0,
+  "p75": 36.0,
+  "p_severe": 0.383
+ },
+ "head|impact": {
+  "n": 126,
+  "p25": 7.0,
+  "median": 11.0,
+  "p75": 16.0,
+  "p_severe": 0.119
+ },
+ "head|unknown": {
+  "n": 170,
+  "p25": 6.0,
+  "median": 9.0,
+  "p75": 16.0,
+  "p_severe": 0.165
+ },
+ "hip|impact": {
+  "n": 22,
+  "p25": 6.0,
+  "median": 8.0,
+  "p75": 11.75,
+  "p_severe": 0.091
+ },
+ "hip|unknown": {
+  "n": 273,
+  "p25": 9.0,
+  "median": 18.0,
+  "p75": 36.0,
+  "p_severe": 0.322
+ },
+ "knee|impact": {
+  "n": 88,
+  "p25": 6.0,
+  "median": 10.5,
+  "p75": 19.25,
+  "p_severe": 0.125
+ },
+ "knee|ligament": {
+  "n": 1132,
+  "p25": 51.0,
+  "median": 166.0,
+  "p75": 235.0,
+  "p_severe": 0.895
+ },
+ "knee|surgery": {
+  "n": 177,
+  "p25": 64.0,
+  "median": 121.0,
+  "p75": 215.0,
+  "p_severe": 0.949
+ },
+ "knee|tendon": {
+  "n": 52,
+  "p25": 28.0,
+  "median": 53.5,
+  "p75": 125.0,
+  "p_severe": 0.75
+ },
+ "knee|unknown": {
+  "n": 1407,
+  "p25": 12.0,
+  "median": 24.0,
+  "p75": 54.0,
+  "p_severe": 0.453
+ },
+ "leg|bone": {
+  "n": 121,
+  "p25": 83.0,
+  "median": 127.0,
+  "p75": 183.0,
+  "p_severe": 0.95
+ },
+ "leg|unknown": {
+  "n": 187,
+  "p25": 11.5,
+  "median": 24.0,
+  "p75": 52.5,
+  "p_severe": 0.428
+ },
+ "shoulder|bone": {
+  "n": 65,
+  "p25": 46.0,
+  "median": 62.0,
+  "p75": 75.0,
+  "p_severe": 0.923
+ },
+ "shoulder|unknown": {
+  "n": 372,
+  "p25": 13.0,
+  "median": 30.0,
+  "p75": 84.25,
+  "p_severe": 0.511
+ },
+ "thigh|impact": {
+  "n": 151,
+  "p25": 8.0,
+  "median": 14.0,
+  "p75": 24.0,
+  "p_severe": 0.185
  },
  "thigh|muscle": {
-  "n": 131,
+  "n": 561,
   "p25": 8.0,
-  "median": 16.0,
+  "median": 15.0,
   "p75": 28.0,
-  "p_severe": 0.244
+  "p_severe": 0.25
  }
 }

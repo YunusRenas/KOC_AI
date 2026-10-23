@@ -1,12 +1,12 @@
 {
   "model": "potential",
-  "trained_at": "2026-10-19T18:13:22.514205+00:00",
+  "trained_at": "2026-10-23T22:39:24.087708+00:00",
   "metrics": {
     "egitim": 12188,
     "test": 3911,
     "model": {
-      "spearman": 0.3275,
-      "mae_log10": 0.3421,
+      "spearman": 0.3277,
+      "mae_log10": 0.3425,
       "ilk10_isabeti": 0.5408
     },
     "baz_yas": {

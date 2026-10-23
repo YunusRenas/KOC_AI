@@ -1,20 +1,20 @@
 {
   "model": "market_value",
-  "trained_at": "2026-10-19T18:11:09.367804+00:00",
+  "trained_at": "2026-10-23T22:39:02.004165+00:00",
   "metrics": {
     "egitim": 53235,
     "test": 27404,
     "model": {
-      "mae_log10": 0.2759,
-      "ortalama_kat_hata": 1.887,
-      "medyan_mutlak_yuzde_hata": 47.4,
-      "yuzde50_icinde": 0.4076
+      "mae_log10": 0.2689,
+      "ortalama_kat_hata": 1.857,
+      "medyan_mutlak_yuzde_hata": 46.9,
+      "yuzde50_icinde": 0.4131
     },
     "baz": {
       "mae_log10": 0.4351,
       "ortalama_kat_hata": 2.724,
       "medyan_mutlak_yuzde_hata": 66.7,
-      "yuzde50_icinde": 0.2578
+      "yuzde50_icinde": 0.2577
     }
   },
   "features": [

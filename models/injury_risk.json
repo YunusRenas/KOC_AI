@@ -1,29 +1,29 @@
 {
   "model": "injury_risk",
-  "trained_at": "2026-10-19T18:02:42.027528+00:00",
+  "trained_at": "2026-10-23T22:40:36.679433+00:00",
   "selected": "cox",
   "metrics": {
     "cox": {
-      "c_index": 0.6317,
-      "auc_365": 0.682,
-      "brier_365": 0.2227,
-      "olay_orani": 0.4837
+      "c_index": 0.639,
+      "auc_365": 0.7006,
+      "brier_365": 0.2187,
+      "olay_orani": 0.5495
     },
     "lgbm": {
-      "c_index": 0.6202,
-      "auc_365": 0.6645,
-      "brier_365": 0.2361,
-      "olay_orani": 0.4837
+      "c_index": 0.6319,
+      "auc_365": 0.6919,
+      "brier_365": 0.2222,
+      "olay_orani": 0.5495
     },
     "baz": {
-      "c_index": 0.5924,
-      "auc_365": 0.6283,
-      "brier_365": 0.2392,
-      "olay_orani": 0.4837
+      "c_index": 0.578,
+      "auc_365": 0.613,
+      "brier_365": 0.2404,
+      "olay_orani": 0.5495
     }
   },
-  "n_train": 3428,
-  "n_test": 4807,
+  "n_train": 9524,
+  "n_test": 11258,
   "features": [
     "age",
     "height_cm",

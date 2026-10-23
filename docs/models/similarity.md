@@ -13,10 +13,10 @@ Kapsam: bu sezon ≥ 300 dk ve en az 8 yüzdelik dilim verisi olan oyuncular (A/
 ## Doğrulama: en benzer 5 oyuncu aynı alt pozisyonda mı?
 | Grup | Oyuncu | PCA bileşeni | Benzerlik modeli | Rastgele 5 |
 |---|---|---|---|---|
-| Attack | 554 | 13 | **70.4%** | 33.8% |
-| Midfield | 704 | 13 | **46.1%** | 32.4% |
-| Defender | 916 | 13 | **84.8%** | 40.5% |
-| Goalkeeper | 272 | 7 | **98.1%** | 97.9% |
+| Attack | 1,584 | 13 | **67.7%** | 32.5% |
+| Midfield | 1,788 | 13 | **47.7%** | 31.1% |
+| Defender | 2,283 | 13 | **87.4%** | 38.6% |
+| Goalkeeper | 587 | 7 | **97.9%** | 97.8% |
 
 ## Sınırlar
 - Sadece güncel sezon (FotMob geçmiş sezonları normal sayfalarda vermiyor); sezon başında profiller

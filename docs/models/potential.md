@@ -13,8 +13,8 @@ Eğitim 2014–2021 (12,188), test 2022–2024 (3,911).
 ## Sonuçlar (test)
 | | LightGBM | Baz: yaşa göre ortanca artış |
 |---|---|---|
-| Spearman sıra korelasyonu | **0.3275** | 0.2131 |
-| log10 MAE | **0.3421** | 0.3475 |
+| Spearman sıra korelasyonu | **0.3277** | 0.2131 |
+| log10 MAE | **0.3425** | 0.3475 |
 | İlk %10 isabeti (gerçekte en çok değerlenen %25'te) | **54.1%** | 40.4% |
 
 Rastgele seçimde "ilk %10 isabeti" %25 olurdu.
@@ -24,4 +24,4 @@ Rastgele seçimde "ilk %10 isabeti" %25 olurdu.
 - Değeri çok düşük (25 bin € altı) oyuncular hariç; alt liglerin en genç oyuncuları bu yüzden eksik kalabilir.
 - Hayatta kalma: 2 yıl sonra değerlemesi olmayan (futbolu bırakan, kayıt dışı lige giden) oyuncular etiketlenemez.
 
-Bugün puanlanan genç oyuncu: 827.
+Bugün puanlanan genç oyuncu: 1,509.

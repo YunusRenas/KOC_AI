@@ -1,6 +1,6 @@
 # Model kartı: Takım Elo'su ve lig gücü
 
-Üretim: 2026-10-19 — `python -m features.league_strength`
+Üretim: 2026-10-23 — `python -m features.league_strength`
 
 ## Ne yapar
 Her kulübün maç sonuçlarından bir güç puanı (Elo) hesaplar. Lig gücü = o sezon ligde en az
@@ -8,7 +8,7 @@ Her kulübün maç sonuçlarından bir güç puanı (Elo) hesaplar. Lig gücü =
 kupası ve Kulüpler Dünya Kupası maçlarıyla bağlanır.
 
 ## Veri
-Kaggle Transfermarkt veri seti, 80,226+ kulüp maçı (2012–2026).
+Kaggle Transfermarkt veri seti, 97,190+ kulüp maçı (2012–2026).
 Kaggle'da olmayan ligler (Avrupa 2. ligleri, küçük Balkan ligleri, G. Amerika'nın çoğu) FotMob
 fikstür toplayıcısıyla eklenecek (Aşama 4.3).
 
@@ -44,30 +44,46 @@ kupa K **10**.
 | 1250 | 10 | 0.9976 |
 
 ## Doğrulama (maç sonucu tahmini, sadece lig maçları)
-Eğitim: ≤2021 sezonları (56,881 maç), test: 2022+ (23,345 maç).
+Eğitim: ≤2021 sezonları (56,881 maç), test: 2022+ (40,309 maç).
 
 | Model | Log-loss (düşük = iyi) | İsabet |
 |---|---|---|
-| Baz (sınıf sıklıkları) | 1.0759 | 43.8% |
-| Elo, kalibrasyonsuz (herkes 1500'den başlar) | 0.9977 | 51.7% |
-| **Elo, kadro değeriyle kalibre** | **0.9964** | **51.9%** |
+| Baz (sınıf sıklıkları) | 1.0785 | 43.8% |
+| Elo, kalibrasyonsuz (herkes 1500'den başlar) | 1.0154 | 49.9% |
+| **Elo, kadro değeriyle kalibre** | **1.0147** | **50.0%** |
 
 ## Güncel lig gücü (takip edilen ligler, Kaggle'daki son sezon)
 | Lig | Sezon | Ortalama Elo | İlk 3 ortalaması | Kulüp |
 |---|---|---|---|---|
-| ENG1 | 2025 | 1762 | 1937 | 20 |
-| ESP1 | 2025 | 1715 | 1910 | 20 |
-| GER1 | 2025 | 1700 | 1910 | 18 |
-| ITA1 | 2025 | 1661 | 1820 | 20 |
-| FRA1 | 2025 | 1600 | 1792 | 18 |
-| BRA1 | 2025 | 1557 | 1684 | 20 |
-| GRE1 | 2025 | 1549 | 1742 | 14 |
-| CRO1 | 2025 | 1521 | 1657 | 10 |
-| TUR1 | 2025 | 1515 | 1689 | 18 |
-| ARG1 | 2025 | 1497 | 1618 | 30 |
-| ROU1 | 2025 | 1471 | 1604 | 16 |
-| SRB1 | 2025 | 1430 | 1612 | 16 |
-| COL1 | 2025 | 1419 | 1545 | 20 |
+| ENG1 | 2025 | 1785 | 1963 | 20 |
+| ESP1 | 2025 | 1732 | 1923 | 20 |
+| GER1 | 2025 | 1713 | 1923 | 18 |
+| ITA1 | 2025 | 1677 | 1836 | 20 |
+| FRA1 | 2025 | 1623 | 1809 | 18 |
+| BRA1 | 2025 | 1602 | 1760 | 20 |
+| ESP2 | 2026 | 1568 | 1685 | 22 |
+| GER2 | 2025 | 1565 | 1648 | 18 |
+| ENG2 | 2026 | 1544 | 1675 | 24 |
+| TUR1 | 2025 | 1537 | 1706 | 18 |
+| GRE1 | 2025 | 1535 | 1751 | 16 |
+| ARG1 | 2025 | 1523 | 1647 | 30 |
+| BUL1 | 2026 | 1498 | 1656 | 14 |
+| ITA2 | 2025 | 1496 | 1654 | 20 |
+| CRO1 | 2026 | 1493 | 1569 | 8 |
+| MNE1 | 2026 | 1492 | 1570 | 10 |
+| MKD1 | 2026 | 1490 | 1627 | 10 |
+| ALB1 | 2025 | 1488 | 1532 | 10 |
+| ROU1 | 2026 | 1483 | 1608 | 16 |
+| SVN1 | 2026 | 1483 | 1583 | 10 |
+| ECU1 | 2025 | 1479 | 1638 | 16 |
+| CHI1 | 2025 | 1465 | 1591 | 16 |
+| PAR1 | 2025 | 1457 | 1572 | 12 |
+| URU1 | 2025 | 1455 | 1566 | 16 |
+| BIH1 | 2026 | 1450 | 1558 | 8 |
+| FRA2 | 2025 | 1440 | 1540 | 18 |
+| SRB1 | 2026 | 1435 | 1585 | 14 |
+| COL1 | 2025 | 1422 | 1548 | 22 |
+| TUR2 | 2026 | 1419 | 1499 | 20 |
 
 ## Sınırlar
 - Kaggle'a 2024'te eklenen liglerin (Sırbistan, Hırvatistan, Romanya, Brezilya, Arjantin...)

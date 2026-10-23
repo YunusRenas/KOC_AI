@@ -1,6 +1,6 @@
 {
   "model": "match_model",
-  "trained_at": "2026-10-21T14:53:06.838229+00:00",
+  "trained_at": "2026-10-23T22:44:19.464772+00:00",
   "settings": {
     "xi": 0.002,
     "ceza": 0.005,
@@ -10,63 +10,119 @@
   "validation_season": 2024,
   "metrics": {
     "baseline": {
-      "logloss": 1.0748,
+      "logloss": 1.074,
       "rps": 0.2276,
-      "accuracy": 0.4374,
-      "matches": 3317
+      "accuracy": 0.4384,
+      "matches": 8387
     },
     "elo_logistic": {
-      "logloss": 0.9988,
-      "rps": 0.2018,
-      "accuracy": 0.5131,
-      "matches": 3317
+      "logloss": 1.018,
+      "rps": 0.2084,
+      "accuracy": 0.4916,
+      "matches": 8387
     },
     "elo_poisson": {
-      "logloss": 1.0005,
-      "rps": 0.2019,
-      "accuracy": 0.5113,
-      "matches": 3317
+      "logloss": 1.0187,
+      "rps": 0.2084,
+      "accuracy": 0.4912,
+      "matches": 8387
     },
     "dixon_coles": {
-      "logloss": 1.0023,
-      "rps": 0.2025,
-      "accuracy": 0.5116,
-      "matches": 3317
+      "logloss": 1.0242,
+      "rps": 0.2102,
+      "accuracy": 0.4863,
+      "matches": 8387
     },
     "blend": {
-      "logloss": 0.997,
-      "rps": 0.2012,
-      "accuracy": 0.5173,
-      "matches": 3317
+      "logloss": 1.0178,
+      "rps": 0.2084,
+      "accuracy": 0.4923,
+      "matches": 8387
     }
   },
   "per_league": {
-    "ARG1": {
+    "ALB1": {
       "blend": {
-        "logloss": 1.0536,
-        "rps": 0.2094,
-        "accuracy": 0.4333,
-        "matches": 240
+        "logloss": 1.0789,
+        "rps": 0.2214,
+        "accuracy": 0.4355,
+        "matches": 186
       },
       "elo_logistic": {
-        "logloss": 1.0471,
-        "rps": 0.2062,
-        "accuracy": 0.4333,
-        "matches": 240
+        "logloss": 1.0846,
+        "rps": 0.2226,
+        "accuracy": 0.4301,
+        "matches": 186
+      }
+    },
+    "ARG1": {
+      "blend": {
+        "logloss": 1.0589,
+        "rps": 0.2158,
+        "accuracy": 0.4489,
+        "matches": 450
+      },
+      "elo_logistic": {
+        "logloss": 1.0574,
+        "rps": 0.215,
+        "accuracy": 0.4467,
+        "matches": 450
+      }
+    },
+    "BIH1": {
+      "blend": {
+        "logloss": 0.9573,
+        "rps": 0.1873,
+        "accuracy": 0.5556,
+        "matches": 180
+      },
+      "elo_logistic": {
+        "logloss": 0.9522,
+        "rps": 0.1869,
+        "accuracy": 0.5556,
+        "matches": 180
       }
     },
     "BRA1": {
       "blend": {
-        "logloss": 1.0251,
-        "rps": 0.2087,
-        "accuracy": 0.5311,
-        "matches": 177
+        "logloss": 1.0072,
+        "rps": 0.1999,
+        "accuracy": 0.521,
+        "matches": 309
       },
       "elo_logistic": {
-        "logloss": 1.0222,
-        "rps": 0.2095,
-        "accuracy": 0.5311,
-        "matches": 177
+        "logloss": 1.0007,
+        "rps": 0.1994,
+        "accuracy": 0.5113,
+        "matches": 309
+      }
+    },
+    "BUL1": {
+      "blend": {
+        "logloss": 1.008,
+        "rps": 0.2008,
+        "accuracy": 0.4726,
+        "matches": 292
+      },
+      "elo_logistic": {
+        "logloss": 1.0043,
+        "rps": 0.2003,
+        "accuracy": 0.4589,
+        "matches": 292
+      }
+    },
+    "CHI1": {
+      "blend": {
+        "logloss": 1.0387,
+        "rps": 0.2272,
+        "accuracy": 0.4656,
+        "matches": 189
+      },
+      "elo_logistic": {
+        "logloss": 1.0484,
+        "rps": 0.2285,
+        "accuracy": 0.4815,
+        "matches": 189
       }
     },
     "CRO1": {
@@ -77,228 +133,492 @@
         "matches": 180
       },
       "elo_logistic": {
-        "logloss": 1.0004,
-        "rps": 0.2021,
-        "accuracy": 0.5333,
+        "logloss": 1.0006,
+        "rps": 0.2022,
+        "accuracy": 0.5278,
         "matches": 180
+      }
+    },
+    "ECU1": {
+      "blend": {
+        "logloss": 1.013,
+        "rps": 0.2101,
+        "accuracy": 0.5019,
+        "matches": 263
+      },
+      "elo_logistic": {
+        "logloss": 1.0118,
+        "rps": 0.2102,
+        "accuracy": 0.4981,
+        "matches": 263
       }
     },
     "ENG1": {
       "blend": {
-        "logloss": 1.0252,
-        "rps": 0.2083,
-        "accuracy": 0.4868,
+        "logloss": 1.0266,
+        "rps": 0.2087,
+        "accuracy": 0.4895,
         "matches": 380
       },
       "elo_logistic": {
-        "logloss": 1.0296,
-        "rps": 0.2103,
-        "accuracy": 0.4816,
+        "logloss": 1.0332,
+        "rps": 0.2114,
+        "accuracy": 0.4868,
         "matches": 380
+      }
+    },
+    "ENG2": {
+      "blend": {
+        "logloss": 1.0606,
+        "rps": 0.2226,
+        "accuracy": 0.4468,
+        "matches": 555
+      },
+      "elo_logistic": {
+        "logloss": 1.0586,
+        "rps": 0.2223,
+        "accuracy": 0.4432,
+        "matches": 555
       }
     },
     "ESP1": {
       "blend": {
-        "logloss": 0.9792,
-        "rps": 0.2006,
+        "logloss": 0.9801,
+        "rps": 0.2007,
         "accuracy": 0.5342,
         "matches": 380
       },
       "elo_logistic": {
-        "logloss": 0.9843,
+        "logloss": 0.9849,
         "rps": 0.2013,
-        "accuracy": 0.5368,
+        "accuracy": 0.5263,
         "matches": 380
+      }
+    },
+    "ESP2": {
+      "blend": {
+        "logloss": 1.0548,
+        "rps": 0.2237,
+        "accuracy": 0.4573,
+        "matches": 468
+      },
+      "elo_logistic": {
+        "logloss": 1.0497,
+        "rps": 0.2217,
+        "accuracy": 0.4679,
+        "matches": 468
       }
     },
     "FRA1": {
       "blend": {
-        "logloss": 0.9942,
-        "rps": 0.2052,
+        "logloss": 0.9948,
+        "rps": 0.2055,
         "accuracy": 0.5098,
         "matches": 306
       },
       "elo_logistic": {
-        "logloss": 0.9942,
-        "rps": 0.205,
-        "accuracy": 0.5131,
+        "logloss": 0.9956,
+        "rps": 0.2054,
+        "accuracy": 0.5196,
         "matches": 306
+      }
+    },
+    "FRA2": {
+      "blend": {
+        "logloss": 1.082,
+        "rps": 0.22,
+        "accuracy": 0.4145,
+        "matches": 304
+      },
+      "elo_logistic": {
+        "logloss": 1.0821,
+        "rps": 0.2211,
+        "accuracy": 0.4211,
+        "matches": 304
       }
     },
     "GER1": {
       "blend": {
-        "logloss": 0.9693,
-        "rps": 0.1949,
-        "accuracy": 0.5523,
+        "logloss": 0.9694,
+        "rps": 0.195,
+        "accuracy": 0.5556,
         "matches": 306
       },
       "elo_logistic": {
-        "logloss": 0.964,
-        "rps": 0.1941,
-        "accuracy": 0.5523,
+        "logloss": 0.9647,
+        "rps": 0.1944,
+        "accuracy": 0.5458,
+        "matches": 306
+      }
+    },
+    "GER2": {
+      "blend": {
+        "logloss": 1.0506,
+        "rps": 0.2254,
+        "accuracy": 0.451,
+        "matches": 306
+      },
+      "elo_logistic": {
+        "logloss": 1.0598,
+        "rps": 0.2271,
+        "accuracy": 0.4608,
         "matches": 306
       }
     },
     "GRE1": {
       "blend": {
-        "logloss": 0.9371,
-        "rps": 0.183,
-        "accuracy": 0.533,
-        "matches": 182
+        "logloss": 0.9665,
+        "rps": 0.1882,
+        "accuracy": 0.4958,
+        "matches": 236
       },
       "elo_logistic": {
-        "logloss": 0.9401,
-        "rps": 0.1841,
-        "accuracy": 0.522,
-        "matches": 182
+        "logloss": 0.9688,
+        "rps": 0.189,
+        "accuracy": 0.4788,
+        "matches": 236
       }
     },
     "ITA1": {
       "blend": {
-        "logloss": 0.9992,
-        "rps": 0.2025,
-        "accuracy": 0.5316,
+        "logloss": 0.999,
+        "rps": 0.2024,
+        "accuracy": 0.5289,
         "matches": 380
       },
       "elo_logistic": {
-        "logloss": 1.0067,
-        "rps": 0.205,
-        "accuracy": 0.5211,
+        "logloss": 1.0058,
+        "rps": 0.2047,
+        "accuracy": 0.5184,
         "matches": 380
+      }
+    },
+    "ITA2": {
+      "blend": {
+        "logloss": 1.0355,
+        "rps": 0.2035,
+        "accuracy": 0.4769,
+        "matches": 390
+      },
+      "elo_logistic": {
+        "logloss": 1.0309,
+        "rps": 0.2027,
+        "accuracy": 0.4795,
+        "matches": 390
+      }
+    },
+    "MKD1": {
+      "blend": {
+        "logloss": 0.963,
+        "rps": 0.205,
+        "accuracy": 0.5635,
+        "matches": 197
+      },
+      "elo_logistic": {
+        "logloss": 0.9455,
+        "rps": 0.1987,
+        "accuracy": 0.5838,
+        "matches": 197
+      }
+    },
+    "MNE1": {
+      "blend": {
+        "logloss": 1.0671,
+        "rps": 0.2282,
+        "accuracy": 0.45,
+        "matches": 180
+      },
+      "elo_logistic": {
+        "logloss": 1.0629,
+        "rps": 0.2253,
+        "accuracy": 0.45,
+        "matches": 180
+      }
+    },
+    "PAR1": {
+      "blend": {
+        "logloss": 1.0242,
+        "rps": 0.2092,
+        "accuracy": 0.4887,
+        "matches": 221
+      },
+      "elo_logistic": {
+        "logloss": 1.0273,
+        "rps": 0.2099,
+        "accuracy": 0.4842,
+        "matches": 221
       }
     },
     "ROU1": {
       "blend": {
-        "logloss": 1.0061,
-        "rps": 0.2063,
-        "accuracy": 0.5,
-        "matches": 240
+        "logloss": 1.0217,
+        "rps": 0.2091,
+        "accuracy": 0.4858,
+        "matches": 317
       },
       "elo_logistic": {
-        "logloss": 1.0137,
-        "rps": 0.2082,
-        "accuracy": 0.4917,
-        "matches": 240
+        "logloss": 1.0223,
+        "rps": 0.2089,
+        "accuracy": 0.4858,
+        "matches": 317
       }
     },
     "SRB1": {
       "blend": {
-        "logloss": 0.9765,
-        "rps": 0.1948,
-        "accuracy": 0.5458,
-        "matches": 240
+        "logloss": 0.9946,
+        "rps": 0.1947,
+        "accuracy": 0.5304,
+        "matches": 296
       },
       "elo_logistic": {
-        "logloss": 0.9786,
-        "rps": 0.1952,
-        "accuracy": 0.5375,
-        "matches": 240
+        "logloss": 0.9976,
+        "rps": 0.1954,
+        "accuracy": 0.5203,
+        "matches": 296
+      }
+    },
+    "SVN1": {
+      "blend": {
+        "logloss": 0.9412,
+        "rps": 0.2027,
+        "accuracy": 0.5714,
+        "matches": 161
+      },
+      "elo_logistic": {
+        "logloss": 0.9416,
+        "rps": 0.2008,
+        "accuracy": 0.5963,
+        "matches": 161
       }
     },
     "TUR1": {
       "blend": {
-        "logloss": 0.994,
-        "rps": 0.194,
-        "accuracy": 0.5229,
+        "logloss": 0.9967,
+        "rps": 0.195,
+        "accuracy": 0.5131,
         "matches": 306
       },
       "elo_logistic": {
-        "logloss": 0.9944,
-        "rps": 0.1949,
-        "accuracy": 0.5065,
+        "logloss": 0.9951,
+        "rps": 0.1953,
+        "accuracy": 0.5098,
         "matches": 306
+      }
+    },
+    "TUR2": {
+      "blend": {
+        "logloss": 0.9503,
+        "rps": 0.1909,
+        "accuracy": 0.5469,
+        "matches": 384
+      },
+      "elo_logistic": {
+        "logloss": 0.9526,
+        "rps": 0.191,
+        "accuracy": 0.5521,
+        "matches": 384
+      }
+    },
+    "URU1": {
+      "blend": {
+        "logloss": 1.0668,
+        "rps": 0.2283,
+        "accuracy": 0.4415,
+        "matches": 265
+      },
+      "elo_logistic": {
+        "logloss": 1.0757,
+        "rps": 0.2298,
+        "accuracy": 0.4377,
+        "matches": 265
       }
     }
   },
   "elo": {
     "home_goals": [
-      0.2568677880689183,
-      0.7598343812696641
+      0.23895296144659395,
+      0.787230468254369
     ],
     "away_goals": [
-      0.2576231667291436,
-      -0.7627166466148537
+      0.24984687423019597,
+      -0.7748203985369936
     ],
     "home_advantage": 65.0
   },
   "leagues": {
+    "ALB1": {
+      "mu": 0.05378046658142449,
+      "home": 0.19882673833255446,
+      "rho": -0.11,
+      "teams": 12
+    },
     "ARG1": {
-      "mu": -0.20937404833751547,
-      "home": 0.29265915933424935,
-      "rho": -0.2,
+      "mu": -0.09869325706845679,
+      "home": 0.23291951752693815,
+      "rho": -0.09,
       "teams": 32
     },
-    "BRA1": {
-      "mu": 0.016025616078261636,
-      "home": 0.38334932509891906,
+    "BIH1": {
+      "mu": -0.0005696661330092184,
+      "home": 0.3169743209274783,
       "rho": 0.02,
+      "teams": 15
+    },
+    "BRA1": {
+      "mu": 0.0591531655161557,
+      "home": 0.32990332887289975,
+      "rho": -0.06,
       "teams": 24
     },
-    "COL1": {
-      "mu": -0.007170396981210116,
-      "home": 0.31419219818611666,
+    "BUL1": {
+      "mu": 0.027964167939863376,
+      "home": 0.16807616132186945,
       "rho": -0.06,
-      "teams": 20
-    },
-    "CRO1": {
-      "mu": 0.07469897828263533,
-      "home": 0.21597318917397657,
-      "rho": -0.11,
-      "teams": 11
-    },
-    "ENG1": {
-      "mu": 0.21506836381805297,
-      "home": 0.16892580543964075,
-      "rho": -0.1,
-      "teams": 23
-    },
-    "ESP1": {
-      "mu": 0.09878815291755139,
-      "home": 0.29199823998011176,
-      "rho": 0.04,
-      "teams": 23
-    },
-    "FRA1": {
-      "mu": 0.19973347450156495,
-      "home": 0.19495545984310012,
-      "rho": -0.03,
-      "teams": 21
-    },
-    "GER1": {
-      "mu": 0.3292612952284538,
-      "home": 0.16957867811533137,
-      "rho": -0.05,
-      "teams": 20
-    },
-    "GRE1": {
-      "mu": 0.006117320052273451,
-      "home": 0.22617558622243922,
-      "rho": -0.05,
-      "teams": 16
-    },
-    "ITA1": {
-      "mu": 0.1056070924192026,
-      "home": 0.09056618664902014,
-      "rho": 0.0,
-      "teams": 23
-    },
-    "ROU1": {
-      "mu": 0.05204337624160633,
-      "home": 0.21105056253234133,
-      "rho": 0.02,
       "teams": 19
     },
-    "SRB1": {
-      "mu": 0.11004059110908695,
-      "home": 0.19581451707419337,
-      "rho": -0.14,
+    "CHI1": {
+      "mu": 0.14902825908768755,
+      "home": 0.3013274497376036,
+      "rho": 0.1,
+      "teams": 20
+    },
+    "COL1": {
+      "mu": 0.0030314267311383914,
+      "home": 0.3428672145094304,
+      "rho": -0.08,
+      "teams": 22
+    },
+    "CRO1": {
+      "mu": 0.16528413415010446,
+      "home": 0.24921225714231035,
+      "rho": -0.1,
+      "teams": 12
+    },
+    "ECU1": {
+      "mu": 0.0873348927506531,
+      "home": 0.2702300745474418,
+      "rho": -0.01,
+      "teams": 20
+    },
+    "ENG1": {
+      "mu": 0.20618694796812698,
+      "home": 0.17687144464190613,
+      "rho": -0.09,
+      "teams": 25
+    },
+    "ENG2": {
+      "mu": 0.17299119204979993,
+      "home": 0.18706264995289362,
+      "rho": -0.04,
+      "teams": 34
+    },
+    "ESP1": {
+      "mu": 0.134139757575275,
+      "home": 0.2845702565263499,
+      "rho": -0.02,
+      "teams": 26
+    },
+    "ESP2": {
+      "mu": 0.08088833462021246,
+      "home": 0.2497542315424166,
+      "rho": 0.0,
+      "teams": 33
+    },
+    "FRA1": {
+      "mu": 0.21380229529648687,
+      "home": 0.20075773681658496,
+      "rho": -0.01,
+      "teams": 23
+    },
+    "FRA2": {
+      "mu": 0.161435534345995,
+      "home": 0.12771539130359694,
+      "rho": -0.03,
+      "teams": 27
+    },
+    "GER1": {
+      "mu": 0.27922671359527457,
+      "home": 0.23056897850450958,
+      "rho": -0.04,
+      "teams": 23
+    },
+    "GER2": {
+      "mu": 0.2664551907679443,
+      "home": 0.2426099321165549,
+      "rho": -0.04,
+      "teams": 27
+    },
+    "GRE1": {
+      "mu": 0.050319871065456274,
+      "home": 0.2606795751331273,
+      "rho": -0.18,
+      "teams": 20
+    },
+    "ITA1": {
+      "mu": 0.158508004370778,
+      "home": 0.09340390930629129,
+      "rho": 0.01,
+      "teams": 24
+    },
+    "ITA2": {
+      "mu": 0.09719670858868572,
+      "home": 0.2602009384868891,
+      "rho": -0.11,
+      "teams": 32
+    },
+    "MKD1": {
+      "mu": 0.0558234212328298,
+      "home": 0.2392750166299832,
+      "rho": -0.01,
       "teams": 18
     },
+    "MNE1": {
+      "mu": 0.01909117586779152,
+      "home": 0.2834223063291926,
+      "rho": -0.04,
+      "teams": 11
+    },
+    "PAR1": {
+      "mu": 0.07116513999454167,
+      "home": 0.13998909502719423,
+      "rho": -0.08,
+      "teams": 14
+    },
+    "ROU1": {
+      "mu": -0.0045513014281426106,
+      "home": 0.36149506999261344,
+      "rho": 0.01,
+      "teams": 24
+    },
+    "SRB1": {
+      "mu": 0.09787625004307447,
+      "home": 0.24750024265561948,
+      "rho": -0.19,
+      "teams": 24
+    },
+    "SVN1": {
+      "mu": 0.2328263171004245,
+      "home": 0.19166850208201325,
+      "rho": -0.14,
+      "teams": 12
+    },
     "TUR1": {
-      "mu": 0.144394303874501,
-      "home": 0.2417474262461879,
-      "rho": -0.16,
-      "teams": 22
+      "mu": 0.15176731708013197,
+      "home": 0.2576236932462753,
+      "rho": -0.1,
+      "teams": 25
+    },
+    "TUR2": {
+      "mu": 0.16193220326316538,
+      "home": 0.24487217553473356,
+      "rho": -0.1,
+      "teams": 33
+    },
+    "URU1": {
+      "mu": 0.021626115858323476,
+      "home": 0.19196781422634004,
+      "rho": 0.02,
+      "teams": 21
     }
   }
 }

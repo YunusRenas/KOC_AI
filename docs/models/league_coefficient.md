@@ -1,6 +1,6 @@
 # Model kartı: Transfer tabanlı lig katsayısı
 
-Üretim: 2026-10-19 — `python -m features.league_coefficient`
+Üretim: 2026-10-23 — `python -m features.league_coefficient`
 
 ## Ne yapar
 Lig değiştiren hücum/orta saha oyuncularının (iki sezonda da ≥900 dk) 90 dakika başına
@@ -10,7 +10,7 @@ kullanmaz**; bu yüzden Elo lig gücünü bağımsız olarak doğrulamak için k
 Gözlem: 1,736 lig değişikliği (Kaggle, 2012–2026). Referans: Premier Lig (zorluk 0).
 
 ## Elo ile tutarlılık
-- Spearman sıra korelasyonu (zorluk ↔ Elo lig ortalaması): **ρ = 0.74** (p = 0.002), 14 lig
+- Spearman sıra korelasyonu (zorluk ↔ Elo lig ortalaması): **ρ = 0.73** (p = 0.003), 14 lig
 - **100 Elo daha güçlü lig → aynı oyuncunun üretimi yaklaşık %22 düşer.**
   Bu dönüşüm arayüzde "lig gücüyle düzeltilmiş" istatistikler için kullanılacak.
 
@@ -28,18 +28,18 @@ kullanılırken iki ölçüt birlikte değerlendirilmeli.
 
 | Lig | Zorluk | Üretim çarpanı | Elo ortalaması (son 4 sezon) | Transfer gözlemi |
 |---|---|---|---|---|
-| ENG1 | +0.00 | ×1.00 | 1725 | 482 |
-| ESP1 | -0.14 | ×1.15 | 1713 | 381 |
-| ITA1 | -0.25 | ×1.28 | 1665 | 403 |
-| FRA1 | -0.32 | ×1.38 | 1589 | 442 |
-| GER1 | -0.33 | ×1.39 | 1695 | 283 |
+| ENG1 | +0.00 | ×1.00 | 1734 | 482 |
+| ESP1 | -0.14 | ×1.15 | 1718 | 381 |
+| ITA1 | -0.25 | ×1.28 | 1672 | 403 |
+| FRA1 | -0.32 | ×1.38 | 1599 | 442 |
+| GER1 | -0.33 | ×1.39 | 1702 | 283 |
 | tm:RU1 (takip dışı) | -0.49 | ×1.63 | 1564 | 109 |
-| TUR1 | -0.49 | ×1.64 | 1520 | 336 |
-| tm:PO1 (takip dışı) | -0.50 | ×1.65 | 1558 | 215 |
-| GRE1 | -0.60 | ×1.83 | 1535 | 150 |
-| tm:NL1 (takip dışı) | -0.65 | ×1.92 | 1577 | 218 |
-| tm:BE1 (takip dışı) | -0.67 | ×1.96 | 1531 | 240 |
-| tm:UKR1 (takip dışı) | -0.69 | ×2.00 | 1493 | 57 |
+| TUR1 | -0.49 | ×1.64 | 1529 | 336 |
+| tm:PO1 (takip dışı) | -0.50 | ×1.65 | 1559 | 215 |
+| GRE1 | -0.60 | ×1.83 | 1531 | 150 |
+| tm:NL1 (takip dışı) | -0.65 | ×1.92 | 1578 | 218 |
+| tm:BE1 (takip dışı) | -0.67 | ×1.96 | 1532 | 240 |
+| tm:UKR1 (takip dışı) | -0.69 | ×2.00 | 1494 | 57 |
 | tm:DK1 (takip dışı) | -0.73 | ×2.08 | 1607 | 98 |
 | tm:SC1 (takip dışı) | -0.76 | ×2.14 | 1506 | 58 |
 

@@ -161,3 +161,40 @@ def test_mac_listesi_zaman_damgali_tarihi_gune_cevirir(tmp_path):
     df = mac_listesi(tmp_path)
 
     assert df.date.tolist() == [date(2026, 5, 1)] and type(df.date.iloc[0]) is date
+
+
+def test_deger_elo_eslesmesi_karisik_kulup_kimlikleriyle_calisir():
+    """FotMob'dan gelen 'fm:<id>' kulüpleri puan tablosunu object türüne çevirir; eşleşme yine çalışmalı."""
+    import pandas as pd
+
+    from features.league_strength import _deger_elo_eslesmesi
+
+    degerler = pd.DataFrame({"club_id": [10], "date": [pd.Timestamp("2020-08-01")], "squad_value": [5e7], "players": [25]})
+    uzun = pd.DataFrame({
+        "date": pd.to_datetime(["2020-05-01", "2020-06-01", "2020-07-01"]),
+        "club_id": pd.Series([10, "fm:99", 10], dtype=object),
+        "elo": [1500.0, 1400.0, 1520.0], "mac_no": [1, 1, 2],
+    })
+
+    eslesme = _deger_elo_eslesmesi(degerler, uzun)
+
+    assert eslesme[["club_id", "elo", "mac_no"]].values.tolist() == [[10, 1520.0, 2]]
+
+
+def test_elo_gecmisi_karisik_kulup_kimlikleriyle_yazilir(tmp_path):
+    """Transfermarkt (sayı) ve FotMob ('fm:<id>') kulüpleri aynı dosyaya metin olarak yazılır."""
+    import duckdb
+    import pandas as pd
+
+    from features.league_strength import elo_gecmisi_yaz
+    from ml.match_model import anahtar
+
+    sonuclar = pd.DataFrame({"home_club_id": pd.Series([10, "fm:99"], dtype=object),
+                             "away_club_id": pd.Series(["fm:7", 20], dtype=object), "home_elo_post": [1510.0, 1490.0]})
+    yol = tmp_path / "club_elo_history.parquet"
+
+    elo_gecmisi_yaz(sonuclar, yol)
+
+    geri = pd.read_parquet(yol)
+    assert [anahtar(k) for k in geri.home_club_id] == ["tm:10", "fm:99"]
+    assert duckdb.sql(f"SELECT TRY_CAST(home_club_id AS BIGINT) FROM '{yol.as_posix()}'").fetchall() == [(10,), (None,)]

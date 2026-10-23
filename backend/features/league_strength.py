@@ -230,6 +230,20 @@ def _uzun_puanlar(sonuclar):
     return uzun
 
 
+def _deger_elo_eslesmesi(degerler, uzun):
+    """Her kadro değerine o tarihten önceki son Elo'yu ekler (merge_asof)."""
+
+    # Değeri olan kulüpler Transfermarkt kimlikli; 'fm:<id>' kulüpleri ayıklanır ki anahtar türleri eşleşsin
+    uzun = uzun[[isinstance(k, (int, np.integer)) for k in uzun.club_id]].astype({"club_id": "int64"})
+    degerler = degerler.astype({"club_id": "int64"})
+    # Tarih çözünürlükleri eşit olmalı (merge_asof): ikisini de nanosaniyeye çevir
+    degerler["date"] = pd.to_datetime(degerler["date"]).astype("datetime64[ns]")
+    uzun["date"] = pd.to_datetime(uzun["date"]).astype("datetime64[ns]")
+
+    return pd.merge_asof(degerler.sort_values("date"), uzun.sort_values("date", kind="stable"),
+                         on="date", by="club_id", direction="backward")
+
+
 def deger_elo_iliskisi(sonuclar, son_sezon=EGITIM_SON_SEZON, min_mac=60):
     """Sezon başı (1 Ağustos) kadro değeri ↔ o tarihteki Elo. Dönen: (a, b, n): elo ≈ a + b·log10(değer)."""
 
@@ -245,11 +259,7 @@ def deger_elo_iliskisi(sonuclar, son_sezon=EGITIM_SON_SEZON, min_mac=60):
 
     degerler = kadro_degerleri(istek)
     degerler = degerler[(degerler.players >= MIN_OYUNCU) & (degerler.squad_value > 0)].copy()
-    # Tarih çözünürlükleri eşit olmalı (merge_asof): ikisini de nanosaniyeye çevir
-    degerler["date"] = pd.to_datetime(degerler["date"]).astype("datetime64[ns]")
-    uzun["date"] = uzun["date"].astype("datetime64[ns]")
-
-    eslesme = pd.merge_asof(degerler.sort_values("date"), uzun, on="date", by="club_id", direction="backward")
+    eslesme = _deger_elo_eslesmesi(degerler, uzun)
     eslesme = eslesme[eslesme.mac_no >= min_mac].dropna(subset=["elo"])
 
     x = np.log10(eslesme.squad_value.to_numpy())
@@ -381,9 +391,16 @@ Eğitim: ≤{EGITIM_SON_SEZON} sezonları ({metrik['egitim_mac']:,} maç), test:
     )
 
 
+def elo_gecmisi_yaz(sonuclar, yol):
+    """Kulüp kimlikleri karışık (Transfermarkt sayısı / 'fm:<id>'); Parquet tek tür ister → metin.
+    Okuyanlar bunu bekler: match_model.anahtar() ve player_features'taki TRY_CAST."""
+
+    sonuclar.astype({"home_club_id": str, "away_club_id": str}).to_parquet(yol, index=False)
+
+
 def kaydet(sistem, sonuclar, guc):
     CIKTI.mkdir(parents=True, exist_ok=True)
-    sonuclar.to_parquet(CIKTI / "club_elo_history.parquet", index=False)
+    elo_gecmisi_yaz(sonuclar, CIKTI / "club_elo_history.parquet")
     guc.to_parquet(CIKTI / "league_strength.parquet", index=False)
 
     son_mac = pd.concat([

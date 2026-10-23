@@ -460,7 +460,7 @@ export default {
       colReason: "Reason",
       colNote: "Note",
       guess: "Closest guess",
-      kind: { unclear: "not understood", need_entity: "missing info" },
+      kind: { unclear: "not understood", need_entity: "missing info", out_of_scope: "out of scope" },
       none: "None",
       empty: "No questions yet — open the assistant with Ctrl+K.",
     },

@@ -64,7 +64,7 @@ def istatistik(owner, days):
             cur.execute(
                 f"""
                 SELECT question, created_at, intent, confidence, status FROM core.assistant_log
-                WHERE {_ARALIK} AND status IN ('unclear', 'need_entity')
+                WHERE {_ARALIK} AND status IN ('unclear', 'need_entity', 'out_of_scope')
                 ORDER BY created_at DESC, id DESC LIMIT %(liste)s;
                 """, p)
             anlasilmayan = [{"question": q, "at": at.isoformat(), "intent": i, "confidence": c, "kind": s}

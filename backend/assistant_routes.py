@@ -68,6 +68,8 @@ def ask(govde: Soru):
         c = sor(govde.question, baglam_kur(context))
         cevap, durum, niyet, guven = cevapla(c.to_dict(), dil, normalize(govde.question)), c.status, c.intent, c.confidence
         arac, yeni_baglam = c.tool, donen_baglam(c.context)
+        if niyet == "out_of_scope" and durum == "ok":      # yapamadığımız istek: Veri sağlığında görünsün
+            durum = "out_of_scope"
     except Exception:
         log.exception("asistan sorusu cevaplanamadı: %r", govde.question)
         cevap, durum, niyet, guven, arac = {"text": HATA_METNI[dil]}, "error", None, None, None

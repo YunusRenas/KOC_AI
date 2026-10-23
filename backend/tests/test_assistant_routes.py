@@ -60,3 +60,14 @@ def test_istatistik_ucu(client):
     r = client.get("/api/v2/assistant/stats", params={"days": 7}).json()
     assert r["ok"] and r["days"] == 7 and set(r["summary"]) == {"questions", "understood_pct", "thumbs_up", "thumbs_down", "avg_ms"}
     assert client.get("/api/v2/assistant/stats", params={"days": 0}).status_code == 422
+
+
+def test_kapsam_disi_ayri_durumla_kaydedilir(client, monkeypatch):
+    from assistant.asistan import Cevap
+
+    yazilan = {}
+    monkeypatch.setattr(assistant_routes, "sor", lambda m, b: Cevap("out_of_scope", 0.62, "ok", context={"lang": "tr"}))
+    monkeypatch.setattr(assistant_routes, "kaydet", lambda *a, **k: yazilan.update(a=a) or 1)
+    r = client.post("/api/v2/assistant/ask", json={"question": "ısı haritasını çıkar"}).json()
+    assert r["status"] == "out_of_scope" and r["answer"]["text"]
+    assert yazilan["a"][6] == "out_of_scope"

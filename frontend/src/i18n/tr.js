@@ -450,7 +450,7 @@ export default {
       colReason: "Neden",
       colNote: "Not",
       guess: "En yakın tahmin",
-      kind: { unclear: "anlaşılmadı", need_entity: "eksik bilgi" },
+      kind: { unclear: "anlaşılmadı", need_entity: "eksik bilgi", out_of_scope: "kapsam dışı" },
       none: "Yok",
       empty: "Henüz soru yok — asistanı Ctrl+K ile açabilirsin.",
     },

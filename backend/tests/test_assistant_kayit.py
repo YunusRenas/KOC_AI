@@ -67,3 +67,9 @@ def test_gun_filtresi_ve_liste_siniri(sahip):
 
     s = istatistik(sahip, 30)
     assert s["summary"]["questions"] == 25 and len(s["unclear"]) == 20 and s["unclear"][0]["question"] == "q24"
+
+
+def test_kapsam_disi_anlasilmayanlarda_listelenir(sahip):
+    kaydet(sahip, "ısı haritasını çıkar", "tr", None, "out_of_scope", 0.62, "out_of_scope", None, 20)
+    s = istatistik(sahip, 30)
+    assert [(u["question"], u["kind"]) for u in s["unclear"]] == [("ısı haritasını çıkar", "out_of_scope")]

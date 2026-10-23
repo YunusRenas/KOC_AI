@@ -120,3 +120,14 @@ def test_karsilastirma_sayfasi_iki_oyuncu():
 
 def test_sorudaki_ad_etiketi_yener():
     assert karar("player_injuries", v([77]), "", {"player_id": 123, "player_ids": [1, 2]})[1]["player"] == 77
+
+
+def test_belirsiz_ad_etiketin_oyuncusuna_dusmez():
+    # Muriqi'nin sayfasında "İrfan Can'ın sakatlıkları": iki İrfan Can var → seçenek sorulmalı, Muriqi değil
+    belirsiz = {"entity": "player", "reason": "ambiguous", "query": "irfan can", "candidates": [{"id": 7}, {"id": 8}]}
+    x = v()
+    x.problems = [belirsiz]
+    assert karar("player_injuries", x, "", {"player_id": 123}) == (None, "player")
+    y = v([5])
+    y.problems = [belirsiz]
+    assert karar("compare_players", y, "", {"player_ids": [1, 2], "player_id": 9}) == (None, "two_players")

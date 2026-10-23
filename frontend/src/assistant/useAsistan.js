@@ -3,25 +3,20 @@ import { useTranslation } from "react-i18next";
 
 import { api } from "../api/client";
 import { kendiTakimim } from "../lib/useMyTeam";
+import { EN_FAZLA, gecmisiCoz } from "./gecmis";
 
 // Sohbet bu tarayıcıda saklanır (son 50 mesaj + sohbet bağlamı). Hesaplar gelince (Aşama 10)
 // sunucuya taşınabilir.
 const ANAHTAR = "koc-asistan";
-const EN_FAZLA = 50;
 const EN_UZUN_SORU = 500;
 const BOS = { mesajlar: [], baglam: {} };
 
 function oku() {
   try {
-    const d = JSON.parse(localStorage.getItem(ANAHTAR));
-    const gecerli = d && Array.isArray(d.mesajlar) && d.mesajlar.every((m) => m && typeof m.rol === "string" && m.id);
-    if (gecerli) {
-      return { mesajlar: d.mesajlar.slice(-EN_FAZLA), baglam: d.baglam && typeof d.baglam === "object" ? d.baglam : {} };
-    }
+    return gecmisiCoz(localStorage.getItem(ANAHTAR));
   } catch {
-    /* bozuk kayıt ya da depolama kapalı: boş sohbetle başla */
+    return BOS;                 // depolama kapalı: boş sohbetle başla
   }
-  return BOS;
 }
 
 function yaz(durum) {

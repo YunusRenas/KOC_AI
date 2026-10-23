@@ -11,7 +11,7 @@ const masaustu = () => window.matchMedia("(min-width: 1024px)").matches;
 
 // Sağdan açılan asistan paneli: geniş ekranda sayfanın yanında (~400px), dar ekranda tam ekran.
 // Kapalıyken de bağlı kalır: gönderilmiş bir soru kapatınca kaybolmaz.
-export default function AssistantPanel({ acik, onKapat, sayfa, onEtiketKapat, girdiRef }) {
+export default function AssistantPanel({ acik, onKapat, sayfa, onEtiketKapat, girdiRef, panelRef }) {
   const { t } = useTranslation();
   const { mesajlar, bekliyor, gonder, tekrarDene, yeniSohbet, puanla } = useAsistan({ sayfa });
   const [metin, setMetin] = useState("");
@@ -36,6 +36,7 @@ export default function AssistantPanel({ acik, onKapat, sayfa, onEtiketKapat, gi
 
   return (
     <section
+      ref={panelRef}
       role="dialog"
       aria-label={t("assistant.title")}
       className={clsx(

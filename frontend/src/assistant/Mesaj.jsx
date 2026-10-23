@@ -10,7 +10,7 @@ const oneriDugme =
 // Asistan cevabı (assistant.cevap.cevapla çıktısı): metin, maddeler, sayfa bağlantısı, öneriler, seçenekler
 function Cevap({ mesaj, onSor, onSec, onBaglanti }) {
   const { t } = useTranslation();
-  const { cevap } = mesaj;
+  const cevap = mesaj.cevap ?? {};
 
   return (
     <div className="space-y-2">

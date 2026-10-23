@@ -55,8 +55,14 @@ class Cevap:
         return asdict(self)
 
 
+def _belirsiz_oyuncu(v):
+    return any(p.get("entity") == "player" and p.get("reason") == "ambiguous" for p in v.problems)
+
+
 def _oyuncu_listesi(v, baglam):
     ids = [p["id"] for p in v.players]
+    if _belirsiz_oyuncu(v):                           # soruda ad var ama belirsiz: bağlama düşme, seçenek sorulsun
+        return ids
     if not ids and baglam.get("player_ids"):          # Karşılaştırma sayfasının etiketi: iki oyuncu
         ids = list(baglam["player_ids"])
     elif not ids and baglam.get("player_id"):
@@ -109,9 +115,9 @@ def karar(niyet, v, norm, baglam):
 
     if niyet == "compare_players":
         ids = [p["id"] for p in v.players]
-        if not ids and baglam.get("player_ids"):
+        if not ids and baglam.get("player_ids") and not _belirsiz_oyuncu(v):
             ids = list(baglam["player_ids"])
-        if len(ids) == 1 and baglam.get("player_id") and baglam["player_id"] != ids[0]:
+        if len(ids) == 1 and baglam.get("player_id") and not _belirsiz_oyuncu(v) and baglam["player_id"] != ids[0]:
             ids = [baglam["player_id"], ids[0]]
         if len(ids) < 2:
             return None, "two_players"

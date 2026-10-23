@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { NavLink, Outlet } from "react-router";
 
 import AssistantPanel from "../assistant/AssistantPanel";
+import { escPaneliKapatsin } from "../assistant/kisayol";
 import { useSayfaBaglami } from "../assistant/sayfaBaglami";
 import { dilDegistir } from "../i18n";
 
@@ -81,6 +82,7 @@ function Ayarlar({ tema, degistir }) {
 function useAsistanPaneli() {
   const [acik, setAcik] = useState(false);
   const girdiRef = useRef(null);
+  const panelRef = useRef(null);
   const oncekiOdak = useRef(null);
 
   function ac() {
@@ -98,7 +100,7 @@ function useAsistanPaneli() {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();                       // tarayıcının kendi Ctrl+K aramasını engelle
         acik ? kapat() : ac();
-      } else if (e.key === "Escape" && acik) {
+      } else if (e.key === "Escape" && acik && escPaneliKapatsin(e, document.activeElement, panelRef.current, document.body)) {
         kapat();
       }
     }
@@ -110,7 +112,7 @@ function useAsistanPaneli() {
     if (acik) girdiRef.current?.focus();
   }, [acik]);
 
-  return { acik, ac, kapat, girdiRef };
+  return { acik, ac, kapat, girdiRef, panelRef };
 }
 
 export default function Shell() {
@@ -198,7 +200,7 @@ export default function Shell() {
       </main>
 
       <AssistantPanel acik={asistan.acik} onKapat={asistan.kapat} sayfa={baglam.sayfa} onEtiketKapat={baglam.kapat}
-                      girdiRef={asistan.girdiRef} />
+                      girdiRef={asistan.girdiRef} panelRef={asistan.panelRef} />
 
       {/* Tablet / telefon: alt sekme çubuğu */}
       <nav

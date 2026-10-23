@@ -104,6 +104,7 @@ pas sut isi harita pozisyon ortalama iyi kotu zayif arti eksi yon yuzde miktar o
 hat hatlar arasi delici cevre tarz rahat basari basarili basarisiz neden klasman ozellik saha alan savunma
 hucum orta ceza kanat mevki kadro hoca teknik direktor ic dis ev deplasman forma numara lider sira siralama
 liste listem not
+karsi karsimiza karsimizda karsimizdaki karsisina karsisinda karsilas karsilasma
 merhaba selam gunaydin aksam tesekkur sagol yardim yapabil yardimci
 the a an of in on at for to and or is are was be who what which how many much best top player team club
 match next last season goal assist stat statistic info about compare vs versus similar like instead cheap

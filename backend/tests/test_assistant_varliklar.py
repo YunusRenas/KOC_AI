@@ -118,3 +118,8 @@ def test_varlik_taktik_alanlari(metin, dizilis, konu, kadro):
 def test_kadro_ifadesi_oyuncu_adi_sanilmaz(sahte_dizin):
     v = cikar("which formation should i use with my squad", BUGUN)
     assert v.players == [] and v.problems == [] and v.lineup_request
+
+
+def test_karsimiza_ad_sayilmaz():
+    # "sence bu takım nasıl bir taktikle karşımıza çıkacak": "karşımıza" Karim ile eşleşmemeli
+    assert sozlukte("karsimiza") and sozlukte("karsisinda") and sozlukte("karsi")

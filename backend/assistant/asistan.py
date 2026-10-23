@@ -57,7 +57,9 @@ class Cevap:
 
 def _oyuncu_listesi(v, baglam):
     ids = [p["id"] for p in v.players]
-    if not ids and baglam.get("player_id"):
+    if not ids and baglam.get("player_ids"):          # Karşılaştırma sayfasının etiketi: iki oyuncu
+        ids = list(baglam["player_ids"])
+    elif not ids and baglam.get("player_id"):
         ids = [baglam["player_id"]]
     return ids
 
@@ -107,6 +109,8 @@ def karar(niyet, v, norm, baglam):
 
     if niyet == "compare_players":
         ids = [p["id"] for p in v.players]
+        if not ids and baglam.get("player_ids"):
+            ids = list(baglam["player_ids"])
         if len(ids) == 1 and baglam.get("player_id") and baglam["player_id"] != ids[0]:
             ids = [baglam["player_id"], ids[0]]
         if len(ids) < 2:

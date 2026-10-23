@@ -110,3 +110,13 @@ def test_kart_onerileri_ingilizcede_ingilizce_konu():
 
     yok = calistir("tactics", {"mode": "card", "formation": "4-2-3-1", "query": "goalkeeper", "lang": "en"})
     assert yok["oneriler_kart"] and all(o.isascii() for o in yok["oneriler_kart"])
+
+
+def test_karsilastirma_sayfasi_iki_oyuncu():
+    assert karar("compare_players", v(), "", {"player_ids": [1, 2]}) == ("compare_players", {"players": [1, 2]})
+    assert karar("compare_players", v([5, 6]), "", {"player_ids": [1, 2]}) == ("compare_players", {"players": [5, 6]})
+    assert karar("player_injuries", v(), "", {"player_ids": [1, 2], "player_id": 9})[1]["player"] == 1
+
+
+def test_sorudaki_ad_etiketi_yener():
+    assert karar("player_injuries", v([77]), "", {"player_id": 123, "player_ids": [1, 2]})[1]["player"] == 77

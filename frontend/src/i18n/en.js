@@ -542,4 +542,23 @@ export default {
       rating: "FotMob rating",
     },
   },
+  assistant: {
+    title: "Assistant",
+    open: "Open assistant (Ctrl+K)",
+    close: "Close",
+    newChat: "New chat",
+    placeholder: "Ask a question…",
+    send: "Send",
+    thinking: "Thinking…",
+    you: "You",
+    networkError: "Could not connect.",
+    retry: "Retry",
+    openPage: "Open page →",
+    welcome: "Hi! Ask me about players, opponents and tactics.",
+    shortcut: "Ctrl K",
+    examples: {
+      general: ["Find an under-23 left back up to €5m", "Compare Kerem Aktürkoğlu and Asensio",
+                "Who is our next opponent?"],
+    },
+  },
 };

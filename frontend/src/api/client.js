@@ -103,4 +103,7 @@ export const api = {
   tactics: (id, params, opts) => apiGet(`/api/v2/tactics/${id}`, params, opts),
   tacticsLineup: (own, params, opts) => apiGet(`/api/v2/tactics/lineup/${own}`, params, opts),
   tacticsRules: (opts) => apiGet("/api/v2/tactics/rules", null, opts),
+  assistantAsk: (question, context) => apiPost("/api/v2/assistant/ask", { question, context }),
+  assistantFeedback: (govde) => apiPost("/api/v2/assistant/feedback", govde),
+  assistantStats: (days, opts) => apiGet("/api/v2/assistant/stats", { days }, opts),
 };

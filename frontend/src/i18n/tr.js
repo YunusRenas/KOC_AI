@@ -533,4 +533,23 @@ export default {
       physical_metrics_topspeed: "En yüksek hız", rating: "FotMob reytingi",
     },
   },
+  assistant: {
+    title: "Asistan",
+    open: "Asistanı aç (Ctrl+K)",
+    close: "Kapat",
+    newChat: "Yeni sohbet",
+    placeholder: "Bir soru yaz…",
+    send: "Gönder",
+    thinking: "Düşünüyor…",
+    you: "Sen",
+    networkError: "Bağlantı kurulamadı.",
+    retry: "Tekrar dene",
+    openPage: "Sayfada aç →",
+    welcome: "Merhaba! Oyuncular, rakipler ve taktik hakkında sorabilirsin.",
+    shortcut: "Ctrl K",
+    examples: {
+      general: ["23 yaş altı 5 milyona kadar sol bek bul", "Kerem Aktürkoğlu ile Asensio'yu karşılaştır",
+                "Sıradaki rakibimiz kim?"],
+    },
+  },
 };

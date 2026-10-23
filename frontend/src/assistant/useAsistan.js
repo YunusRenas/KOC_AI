@@ -1,0 +1,87 @@
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { api } from "../api/client";
+import { kendiTakimim } from "../lib/useMyTeam";
+
+// Sohbet bu tarayıcıda saklanır (son 50 mesaj + sohbet bağlamı). Hesaplar gelince (Aşama 10)
+// sunucuya taşınabilir.
+const ANAHTAR = "koc-asistan";
+const EN_FAZLA = 50;
+const EN_UZUN_SORU = 500;
+const BOS = { mesajlar: [], baglam: {} };
+
+function oku() {
+  try {
+    const d = JSON.parse(localStorage.getItem(ANAHTAR));
+    const gecerli = d && Array.isArray(d.mesajlar) && d.mesajlar.every((m) => m && typeof m.rol === "string" && m.id);
+    if (gecerli) {
+      return { mesajlar: d.mesajlar.slice(-EN_FAZLA), baglam: d.baglam && typeof d.baglam === "object" ? d.baglam : {} };
+    }
+  } catch {
+    /* bozuk kayıt ya da depolama kapalı: boş sohbetle başla */
+  }
+  return BOS;
+}
+
+function yaz(durum) {
+  try {
+    localStorage.setItem(ANAHTAR, JSON.stringify(durum));
+  } catch {
+    /* gizli pencerede depolama kapalı olabilir: sohbet yalnız bu oturumda kalır */
+  }
+}
+
+let sayac = 0;
+const yeniId = () => `${Date.now()}-${sayac++}`;
+const ekle = (mesajlar, mesaj) => [...mesajlar, { id: yeniId(), ...mesaj }].slice(-EN_FAZLA);
+
+// mesaj: { id, rol: "kullanici" | "asistan" | "hata", metin?, cevap?, logId?, soru?, resolve? }
+export function useAsistan({ sayfa }) {
+  const { i18n } = useTranslation();
+  const [durum, setDurum] = useState(oku);
+  const [bekliyor, setBekliyor] = useState(false);
+
+  useEffect(() => yaz(durum), [durum]);
+
+  // gorunen: kullanıcı balonunda soru yerine gösterilecek metin (ör. seçilen oyuncunun adı)
+  async function gonder(metin, { resolve, gorunen } = {}) {
+    const soru = metin.trim();
+    if (!soru || soru.length > EN_UZUN_SORU || bekliyor) return;
+
+    setDurum((d) => ({ ...d, mesajlar: ekle(d.mesajlar, { rol: "kullanici", metin: gorunen ?? soru }) }));
+    setBekliyor(true);
+
+    try {
+      const r = await api.assistantAsk(soru, {
+        ...durum.baglam,
+        lang: i18n.language === "en" ? "en" : "tr",
+        my_club_id: kendiTakimim()?.id,
+        page: sayfa ?? undefined,
+        resolve,
+      });
+      setDurum((d) => ({
+        baglam: r.context ?? {},
+        mesajlar: ekle(d.mesajlar, { rol: "asistan", cevap: r.answer, logId: r.log_id, soru }),
+      }));
+    } catch {
+      setDurum((d) => ({ ...d, mesajlar: ekle(d.mesajlar, { rol: "hata", soru, resolve }) }));
+    } finally {
+      setBekliyor(false);
+    }
+  }
+
+  // Son hata mesajını ve onu doğuran soruyu kaldırıp aynı soruyu yeniden gönderir
+  function tekrarDene() {
+    const son = durum.mesajlar.at(-1);
+    if (son?.rol !== "hata") return;
+    setDurum((d) => ({ ...d, mesajlar: d.mesajlar.slice(0, -2) }));
+    gonder(son.soru, { resolve: son.resolve });
+  }
+
+  function yeniSohbet() {
+    setDurum(BOS);
+  }
+
+  return { mesajlar: durum.mesajlar, bekliyor, gonder, tekrarDene, yeniSohbet };
+}

@@ -1,9 +1,10 @@
 import clsx from "clsx";
-import { Activity, BookOpen, Columns3, Compass, History, Moon, Search, Star, Sun, Swords } from "lucide-react";
-import { useState } from "react";
+import { Activity, BookOpen, Columns3, Compass, History, MessageSquare, Moon, Search, Star, Sun, Swords } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink, Outlet } from "react-router";
 
+import AssistantPanel from "../assistant/AssistantPanel";
 import { dilDegistir } from "../i18n";
 
 // alt: telefonda alt sekme çubuğunda görünür; diğerleri telefonda üst şeritte simge olur
@@ -74,9 +75,47 @@ function Ayarlar({ tema, degistir }) {
   );
 }
 
+// Asistan paneli: Ctrl+K (Mac'te ⌘K) aç/kapa, Esc kapatır; açılınca imleç soru kutusuna,
+// kapanınca odak açan düğmeye döner
+function useAsistanPaneli() {
+  const [acik, setAcik] = useState(false);
+  const girdiRef = useRef(null);
+  const oncekiOdak = useRef(null);
+
+  function ac() {
+    oncekiOdak.current = document.activeElement;
+    setAcik(true);
+  }
+
+  function kapat() {
+    setAcik(false);
+    oncekiOdak.current?.focus?.();
+  }
+
+  useEffect(() => {
+    function tus(e) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();                       // tarayıcının kendi Ctrl+K aramasını engelle
+        acik ? kapat() : ac();
+      } else if (e.key === "Escape" && acik) {
+        kapat();
+      }
+    }
+    window.addEventListener("keydown", tus);
+    return () => window.removeEventListener("keydown", tus);
+  });
+
+  useEffect(() => {
+    if (acik) girdiRef.current?.focus();
+  }, [acik]);
+
+  return { acik, ac, kapat, girdiRef };
+}
+
 export default function Shell() {
   const { t } = useTranslation();
   const [tema, degistir] = useTema();
+  const asistan = useAsistanPaneli();
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[13.5rem_1fr]">
@@ -86,6 +125,18 @@ export default function Shell() {
           <Mark className="size-7 text-text" />
           <span className="font-display text-xl font-bold tracking-wide">KOÇ AI</span>
         </div>
+
+        <button
+          type="button"
+          onClick={asistan.acik ? asistan.kapat : asistan.ac}
+          aria-expanded={asistan.acik}
+          title={t("assistant.open")}
+          className="mb-5 flex items-center gap-3 rounded-sm border border-line px-2.5 py-2 text-[15px] text-muted hover:border-accent hover:text-text"
+        >
+          <MessageSquare className="size-4" aria-hidden />
+          {t("assistant.title")}
+          <kbd className="ml-auto font-display text-xs text-muted">{t("assistant.shortcut")}</kbd>
+        </button>
 
         <nav aria-label={t("nav.mainMenu")} className="flex flex-col gap-1">
           {MENU.map(({ to, label, icon: Icon }) => (
@@ -122,6 +173,10 @@ export default function Shell() {
           <span className="font-display text-lg font-bold tracking-wide">KOÇ AI</span>
         </div>
         <div className="flex items-center gap-1">
+          <button type="button" onClick={asistan.ac} aria-label={t("assistant.open")} title={t("assistant.open")}
+                  aria-expanded={asistan.acik} className={ikonDugme}>
+            <MessageSquare className="size-4" aria-hidden />
+          </button>
           {UST_MENU.map(({ to, label, icon: Icon }) => (
             <NavLink key={to} to={to} aria-label={t(label)} title={t(label)}
                      className={({ isActive }) => clsx(ikonDugme, isActive && "text-accent")}>
@@ -135,9 +190,12 @@ export default function Shell() {
         </div>
       </header>
 
-      <main className="min-w-0 px-4 pb-24 pt-5 sm:px-6 lg:px-10 lg:pb-12 lg:pt-8">
+      <main className={clsx("min-w-0 px-4 pb-24 pt-5 sm:px-6 lg:px-10 lg:pb-12 lg:pt-8",
+                            asistan.acik && "lg:pr-[calc(400px+2.5rem)]")}>
         <Outlet />
       </main>
+
+      <AssistantPanel acik={asistan.acik} onKapat={asistan.kapat} sayfa={null} girdiRef={asistan.girdiRef} />
 
       {/* Tablet / telefon: alt sekme çubuğu */}
       <nav

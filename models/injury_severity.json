@@ -1,20 +1,20 @@
 {
   "model": "injury_severity",
-  "trained_at": "2026-10-23T22:40:49.636171+00:00",
+  "trained_at": "2026-10-25T17:34:17.841940+00:00",
   "metrics": {
     "egitim": 21064,
     "test": 21458,
     "secilen": "tablo",
     "dogrulama_mae": {
       "tablo": 27.42,
-      "lgbm": 27.18
+      "lgbm": 27.17
     },
     "tablo_mae_gun": 27.65,
-    "lgbm_mae_gun": 27.18,
+    "lgbm_mae_gun": 27.17,
     "tablo_medae_gun": 11.0,
-    "lgbm_medae_gun": 11.2,
+    "lgbm_medae_gun": 11.25,
     "tablo_siddet_isabeti": 0.532,
-    "lgbm_siddet_isabeti": 0.544
+    "lgbm_siddet_isabeti": 0.5443
   },
   "features": [
     "body_part",

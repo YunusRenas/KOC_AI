@@ -1,6 +1,6 @@
 # Model kartı: Takım Elo'su ve lig gücü
 
-Üretim: 2026-10-23 — `python -m features.league_strength`
+Üretim: 2026-10-25 — `python -m features.league_strength`
 
 ## Ne yapar
 Her kulübün maç sonuçlarından bir güç puanı (Elo) hesaplar. Lig gücü = o sezon ligde en az

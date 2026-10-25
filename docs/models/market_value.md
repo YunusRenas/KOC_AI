@@ -19,30 +19,30 @@ Eğitim 2014–2021 (53,235), test 2022–2025 (27,404).
 ## Sonuçlar (test)
 | | LightGBM | Baz: pozisyon × yaş × lig ortancası |
 |---|---|---|
-| Ortalama log10 hata | **0.2689** | 0.4351 |
-| Ortalama kat hata | **×1.857** | ×2.724 |
-| Ortanca mutlak % hata | **%46.9** | %66.7 |
-| ±%50 içinde | **41.3%** | 25.8% |
+| Ortalama log10 hata | **0.2686** | 0.4351 |
+| Ortalama kat hata | **×1.856** | ×2.723 |
+| Ortanca mutlak % hata | **%46.7** | %66.7 |
+| ±%50 içinde | **41.6%** | 25.8% |
 
 ## Özellik önemi (kazanç)
 | Özellik | Pay |
 |---|---|
-| league_elo | 26.7% |
-| club_elo | 24.0% |
+| league_elo | 26.0% |
+| club_elo | 24.7% |
 | apps_365 | 15.5% |
 | minutes_365 | 8.4% |
-| age | 7.8% |
+| age | 7.9% |
 | minutes_prev_365 | 5.7% |
-| days_since_transfer | 3.7% |
+| days_since_transfer | 3.6% |
 | ga_p90 | 1.9% |
 | ga_p90_prev | 1.8% |
-| days_since_match | 1.7% |
+| days_since_match | 1.8% |
 | sub_position | 0.8% |
-| goals_p90 | 0.5% |
 | height_cm | 0.5% |
+| goals_p90 | 0.5% |
 | cards_p90 | 0.3% |
-| assists_p90 | 0.2% |
 | transfers_3y | 0.2% |
+| assists_p90 | 0.2% |
 | foot | 0.1% |
 | position | 0.1% |
 
@@ -64,4 +64,4 @@ değer" alıyor. Elo, Süper Lig'i transfer tabanlı yöntemden daha düşük de
 - Pozisyona özel ileri istatistikler (xG, pas, ikili) sadece güncel sezon için var; geçmişte
   olmadığı için bu modelde kullanılamıyor.
 
-Bugün puanlanan oyuncu: 8,989.
+Bugün puanlanan oyuncu: 9,021.

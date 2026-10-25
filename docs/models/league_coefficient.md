@@ -1,6 +1,6 @@
 # Model kartı: Transfer tabanlı lig katsayısı
 
-Üretim: 2026-10-23 — `python -m features.league_coefficient`
+Üretim: 2026-10-25 — `python -m features.league_coefficient`
 
 ## Ne yapar
 Lig değiştiren hücum/orta saha oyuncularının (iki sezonda da ≥900 dk) 90 dakika başına

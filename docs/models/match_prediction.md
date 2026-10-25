@@ -1,6 +1,6 @@
 # Model kartı: Maç sonucu tahmini
 
-Üretim: 2026-10-24 — `python -m ml.match_model`
+Üretim: 2026-10-25 — `python -m ml.match_model`
 
 ## Ne yapar
 İki takım için galibiyet/beraberlik/mağlubiyet olasılığı, gol beklentisi ve en olası skorlar.

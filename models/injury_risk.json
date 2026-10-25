@@ -1,6 +1,6 @@
 {
   "model": "injury_risk",
-  "trained_at": "2026-10-23T22:40:36.679433+00:00",
+  "trained_at": "2026-10-25T17:34:04.023329+00:00",
   "selected": "cox",
   "metrics": {
     "cox": {

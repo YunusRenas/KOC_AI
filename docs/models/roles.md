@@ -14,28 +14,27 @@ göre en belirgin iki istatistik. Arayüz bunları seçili dilde birleştirir.
 ### Attack (4 rol, BIC ile)
 | Konum | Öne çıkan | Oyuncu | Örnekler |
 |---|---|---|---|
-| central / advanced | successful_passes, dispossessed | 714 | Brandon Bokangu, Lucas Beltrán, Federico Bonazzoli, Harry Kane, Dayro Moreno |
-| wide / advanced | dribbles_succeeded, assists | 421 | Jack Grealish, Bautista Merlini, Adrián Embarba, Leandro Trossard, Juan Cruz Policella |
-| wide / advanced | touches_opp_box, assists | 319 | Thiago Aguirre, Monju Momuluh, Natanael Guzmán, Xavello Druiventak, Rayan |
-| wide / middle | touches_opp_box, ShotsOnTarget | 130 | Stefan Kutschke, Elvis Patta, Hancel Batalla, Mehdi Léris, Lander Astiazaran |
-### Midfield (5 rol, BIC ile)
+| central / advanced | successful_passes, dispossessed | 714 | Brandon Bokangu, Lucas Beltrán, Harry Kane, Federico Bonazzoli, Dayro Moreno |
+| wide / advanced | dribbles_succeeded, assists | 420 | Jack Grealish, Bautista Merlini, Adrián Embarba, Leandro Trossard, Juan Cruz Policella |
+| wide / advanced | touches_opp_box, assists | 318 | Thiago Aguirre, Monju Momuluh, Natanael Guzmán, Xavello Druiventak, Carlos Eduardo |
+| wide / middle | touches_opp_box, ShotsOnTarget | 132 | Nicolás Maná, Pedro Zarza, Carlos Giménez, Elvis Patta, Wilfrido Báez |
+### Midfield (4 rol, BIC ile)
 | Konum | Öne çıkan | Oyuncu | Örnekler |
 |---|---|---|---|
-| central / middle | matchstats.headers.tackles, interceptions | 859 | Raniele, Iker Muñoz, Óscar Romero, Gabriel Cortez, Yayo |
-| central / middle | poss_won_att_3rd_team_title, recoveries | 686 | Konstantinos Fortounis, Amine Hemia, Mats Pannewig, Koke, Isco |
-| wide / middle | dribbles_succeeded, fouls | 167 | Frank Ronstadt, Léon Bell, Jonathan Silva, Samuele Angori, Francesco Zampano |
-| wide / advanced | chances_created, touches | 47 | Yusuf Yazıcı, Aleksandar Katai, Ignacio Tapia, Silviu Balaure, Stavros Pnevmonidis |
-| central / middle | successful_passes, fouls | 29 | Josué, Raúl Cabral, Martin Ødegaard, Tiago Dantas, Alexis Fariña |
+| central / middle | long_balls_accurate, successful_passes | 885 | Raniele, João Cruz, Matías Fernández, Óscar Romero, Iker Muñoz |
+| central / middle | poss_won_att_3rd_team_title, recoveries | 696 | Kai Klefisch, Filippo Ranocchia, Mathias Rasmussen, Alexandru Maxim, Koke |
+| wide / middle | dribbles_succeeded, shots | 144 | Antonio Sánchez, Cian Ashford, Iker Losada, Aleksa Latkovic, Ervin Bakos |
+| wide / middle | chances_created, touches | 63 | Aleksandar Katai, Yusuf Yazıcı, Ignacio Tapia, Jefferson Savarino, Ignacio Rodríguez |
 ### Defender (7 rol, BIC ile)
 | Konum | Öne çıkan | Oyuncu | Örnekler |
 |---|---|---|---|
-| central / deep | dribbles_succeeded, chances_created | 1218 | Ethan Pinnock, Gonzalo Escudero, Mateus Lusuardi, Nobel Mendy, John Egan |
-| wide / deep | duel_won, matchstats.headers.tackles | 292 | Ayberk Karapo, Orlando Herrera, Juan Iglesias, Alcides Benítez, Jeremy Ngakia |
-| wide / deep | successful_passes_accuracy, successful_passes | 238 | Kenji-Van Boto, Ryan Manning, Allan Linguet, David Raum, Oliver Sonne |
-| wide / deep | recoveries, touches | 180 | Alphonso Davies, Carlos Castro, Alex Freeman, Lucas Soto, Nikola Djuricic |
-| wide / middle | crosses_succeeeded, dribbled_past | 176 | Lasse Rosenboom, José Carabalí, Luis Palacios, Tiago Gonçalves, Tommaso Augello |
-| wide / deep | aerials_won_percent, blocked_shots | 108 | Kerim Çalhanoğlu, Robert Sălceanu, Jordi Osei-Tutu, Calixte Ligue, Mateo Puerta |
-| wide / deep | dribbled_past, crosses_succeeeded | 71 | Michal Karbownik, Viti Rozada, Juan Infante, Mads Pedersen, Ronaldo Junior |
+| central / deep | dribbles_succeeded, chances_created | 1239 | João Pedro Tchoca, Leandro Cabrera, Thiago Silva, Guilherme Garutti, Marlon Medranda |
+| wide / deep | touches, successful_passes | 434 | Vukasin Djurdjevic, Imanol García de Albéniz, Jules Gaudin, Joel Bagan, Aboubaka Soumahoro |
+| wide / middle | crosses_succeeeded, dribbled_past | 175 | José Carabalí, Ulises Coronel, Francisco Báez, Jayden Bogle, Gabriel Gudmundsson |
+| wide / deep | successful_passes, successful_passes_accuracy | 171 | Kyle Walker-Peters, Pedro Velasco, Tomás Asta-Buruaga, Gonzalo Montiel, Mario Situm |
+| wide / deep | matchstats.headers.tackles, duel_won | 123 | Franco Escobar, Maximiliano García, Léider Riascos, Juan Pertuz, Bruno Gutiérrez |
+| wide / deep | blocked_shots, dribbled_past | 111 | Bryan Hernández, Alexandru Țîrlea, Deyovaisio Zeefuik, Ronaldo Junior, Javier Boñar |
+| wide / deep | recoveries, matchstats.headers.tackles | 30 | Ridle Baku, Stick Castro, Lucas Soto, Juan Luis Alfaro, Milos Cvetkovic |
 
 ## Sınırlar
 - Güncel sezon verisine dayanır; sezon başında roller az maçla belirlenir.

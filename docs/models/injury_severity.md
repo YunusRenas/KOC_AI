@@ -13,13 +13,13 @@ doğrulama 2022-07-01 – 2023-07-01 (yöntem seçimi), test ≥ 2023-07-01
 
 ## Yöntem seçimi
 Doğrulama ortalama mutlak hatası: dağılım tablosu 27.42 gün,
-LightGBM 27.18 gün. Seçilen: **Bölge × tür dağılım tablosu** (LightGBM doğrulamada %2'den fazla iyileştirme sağlamadı; daha basit ve belirsizliği gösteren yöntem seçildi).
+LightGBM 27.17 gün. Seçilen: **Bölge × tür dağılım tablosu** (LightGBM doğrulamada %2'den fazla iyileştirme sağlamadı; daha basit ve belirsizliği gösteren yöntem seçildi).
 
 ## Test sonuçları
 | | Dağılım tablosu (bölge × tür ortancası) | LightGBM (+ yaş, geçmiş) |
 |---|---|---|
-| Ortalama mutlak hata (gün) | 27.65 | 27.18 |
-| Ortanca mutlak hata (gün) | 11.0 | 11.2 |
+| Ortalama mutlak hata (gün) | 27.65 | 27.17 |
+| Ortanca mutlak hata (gün) | 11.0 | 11.25 |
 | Doğru şiddet sınıfı (UEFA) | 53.2% | 54.4% |
 
 **Bulgu:** Sakatlık süresini neredeyse tamamen vücut bölgesi ve tür belirliyor; yaş ve sakatlık
@@ -29,13 +29,13 @@ her eğitimde otomatik tekrarlanır.
 ## LightGBM özellik önemi (kazanç)
 | Özellik | Pay |
 |---|---|
-| category | 41.4% |
-| body_part | 18.8% |
+| category | 41.0% |
+| body_part | 19.2% |
 | prior_mean_days | 14.0% |
-| days_since_prev | 6.8% |
+| days_since_prev | 7.1% |
 | age | 6.1% |
-| prior_injuries | 4.5% |
-| height_cm | 4.4% |
+| prior_injuries | 4.6% |
+| height_cm | 4.2% |
 | position | 1.5% |
 | prior_severe | 1.3% |
 | prior_same_part | 1.0% |

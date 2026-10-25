@@ -1,6 +1,6 @@
 {
   "model": "roles",
-  "trained_at": "2026-10-23T22:36:34.189986+00:00",
+  "trained_at": "2026-10-25T14:39:27.811353+00:00",
   "groups": {
     "Attack": [
       {
@@ -19,7 +19,7 @@
           "dribbles_succeeded",
           "assists"
         ],
-        "size": 421
+        "size": 420
       },
       {
         "side": "wide",
@@ -28,7 +28,7 @@
           "touches_opp_box",
           "assists"
         ],
-        "size": 319
+        "size": 318
       },
       {
         "side": "wide",
@@ -37,7 +37,7 @@
           "touches_opp_box",
           "ShotsOnTarget"
         ],
-        "size": 130
+        "size": 132
       }
     ],
     "Midfield": [
@@ -45,10 +45,10 @@
         "side": "central",
         "depth": "middle",
         "traits": [
-          "matchstats.headers.tackles",
-          "interceptions"
+          "long_balls_accurate",
+          "successful_passes"
         ],
-        "size": 859
+        "size": 885
       },
       {
         "side": "central",
@@ -57,34 +57,25 @@
           "poss_won_att_3rd_team_title",
           "recoveries"
         ],
-        "size": 686
+        "size": 696
       },
       {
         "side": "wide",
         "depth": "middle",
         "traits": [
           "dribbles_succeeded",
-          "fouls"
+          "shots"
         ],
-        "size": 167
+        "size": 144
       },
       {
         "side": "wide",
-        "depth": "advanced",
+        "depth": "middle",
         "traits": [
           "chances_created",
           "touches"
         ],
-        "size": 47
-      },
-      {
-        "side": "central",
-        "depth": "middle",
-        "traits": [
-          "successful_passes",
-          "fouls"
-        ],
-        "size": 29
+        "size": 63
       }
     ],
     "Defender": [
@@ -95,34 +86,16 @@
           "dribbles_succeeded",
           "chances_created"
         ],
-        "size": 1218
+        "size": 1239
       },
       {
         "side": "wide",
         "depth": "deep",
         "traits": [
-          "duel_won",
-          "matchstats.headers.tackles"
-        ],
-        "size": 292
-      },
-      {
-        "side": "wide",
-        "depth": "deep",
-        "traits": [
-          "successful_passes_accuracy",
+          "touches",
           "successful_passes"
         ],
-        "size": 238
-      },
-      {
-        "side": "wide",
-        "depth": "deep",
-        "traits": [
-          "recoveries",
-          "touches"
-        ],
-        "size": 180
+        "size": 434
       },
       {
         "side": "wide",
@@ -131,25 +104,43 @@
           "crosses_succeeeded",
           "dribbled_past"
         ],
-        "size": 176
+        "size": 175
       },
       {
         "side": "wide",
         "depth": "deep",
         "traits": [
-          "aerials_won_percent",
-          "blocked_shots"
+          "successful_passes",
+          "successful_passes_accuracy"
         ],
-        "size": 108
+        "size": 171
       },
       {
         "side": "wide",
         "depth": "deep",
         "traits": [
-          "dribbled_past",
-          "crosses_succeeeded"
+          "matchstats.headers.tackles",
+          "duel_won"
         ],
-        "size": 71
+        "size": 123
+      },
+      {
+        "side": "wide",
+        "depth": "deep",
+        "traits": [
+          "blocked_shots",
+          "dribbled_past"
+        ],
+        "size": 111
+      },
+      {
+        "side": "wide",
+        "depth": "deep",
+        "traits": [
+          "recoveries",
+          "matchstats.headers.tackles"
+        ],
+        "size": 30
       }
     ]
   }

@@ -131,9 +131,24 @@ def ozellikler(con, as_of, evren=None):
                    count(*)                                                                   AS injuries_total,
                    max(days_out)                                                              AS longest_injury_days,
                    date_diff('day', max(date_from), any_value(t))                             AS days_since_injury,
-                   bool_or(date_until IS NULL OR date_until >= t)                             AS injured_now
+                   bool_or(date_until IS NULL OR date_until >= t)                             AS injured_now,
+                   -- hastalık hariç: kas sakatlığı ve aynı bölgede tekrar, sakatlık riskinin güçlü işaretleri
+                   count(*) FILTER (WHERE date_from >= t - INTERVAL 1095 DAY
+                                      AND coalesce(category, '') <> 'illness')                AS injuries_3y,
+                   count(*) FILTER (WHERE date_from >= t - INTERVAL 1095 DAY AND category = 'muscle') AS muscle_3y,
+                   date_diff('day', max(date_from) FILTER (WHERE category = 'muscle'), any_value(t)) AS days_since_muscle
             FROM injuries i JOIN evren USING (player_id), prm
             WHERE i.date_from < prm.t GROUP BY i.player_id
+        ),
+        bolge AS (
+            SELECT player_id, max(adet) AS max_same_region_3y
+            FROM (SELECT i.player_id, i.body_part, count(*) AS adet
+                  FROM injuries i JOIN evren USING (player_id), prm
+                  WHERE i.date_from < prm.t AND i.date_from >= prm.t - INTERVAL 1095 DAY
+                    AND i.body_part IS NOT NULL AND i.body_part NOT IN ('general', 'leg')
+                    AND coalesce(i.category, '') <> 'illness'
+                  GROUP BY i.player_id, i.body_part)
+            GROUP BY player_id
         ),
         transfer AS (
             SELECT tr.player_id,
@@ -165,6 +180,11 @@ def ozellikler(con, as_of, evren=None):
                coalesce(s.injuries_total, 0)                              AS injuries_total,
                s.longest_injury_days, s.days_since_injury,
                coalesce(s.injured_now, false)                             AS injured_now,
+               coalesce(s.injuries_3y, 0)                                 AS injuries_3y,
+               coalesce(s.muscle_3y, 0)                                   AS muscle_3y,
+               coalesce(b.max_same_region_3y, 0)                          AS max_same_region_3y,
+               -- hiç kas sakatlığı yoksa 10 yıl: "çok uzun zamandır yok" ile aynı anlam
+               least(coalesce(s.days_since_muscle, 3650), 3650)           AS days_since_muscle,
                coalesce(tr.transfers_3y, 0)                               AS transfers_3y,
                tr.days_since_transfer, tr.last_transfer_fee
         FROM oyuncu o
@@ -175,6 +195,7 @@ def ozellikler(con, as_of, evren=None):
         LEFT JOIN kulup_elo ke USING (player_id)
         LEFT JOIN deger d USING (player_id)
         LEFT JOIN sakatlik s USING (player_id)
+        LEFT JOIN bolge b USING (player_id)
         LEFT JOIN transfer tr USING (player_id)
         ORDER BY o.player_id
         """
@@ -216,7 +237,7 @@ def kaynaklari_bagla(con):
             {"kesim": KAGGLE_KESIM},
         )
         sakatlik = _sql_df(conn,
-            "SELECT p.tm_id AS player_id, i.date_from, i.date_until, i.days_out, i.games_missed "
+            "SELECT p.tm_id AS player_id, i.date_from, i.date_until, i.days_out, i.games_missed, i.body_part, i.category "
             "FROM core.player_injuries i JOIN core.players p ON p.id = i.player_id WHERE p.tm_id IS NOT NULL",
         )
         aktif = _sql_df(conn, "SELECT tm_id FROM core.players WHERE is_active AND tm_id IS NOT NULL")

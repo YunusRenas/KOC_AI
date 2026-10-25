@@ -143,7 +143,7 @@ function Tablo({ oyuncular, cikar }) {
             <Satir etiket={t("player.in2years")} hucreler={oyuncular.map((p) => p.potential && f.euro(p.potential.value_2y_eur))} />
           )}
           <Satir etiket={t("watch.risk12")}
-                 hucreler={risk.map((r) => r != null && f.yuzde(r * 100))}
+                 hucreler={risk.map((r) => r != null && f.olasilik(r))}
                  enIyi={enIyiler(risk, false)} />
 
           <Bolum baslik={t("compare.season")} sutun={n} />

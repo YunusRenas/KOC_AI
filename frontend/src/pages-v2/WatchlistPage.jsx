@@ -110,7 +110,7 @@ function Satir({ o, secili, onSec, secimDolu }) {
         </div>
         <div>
           <dt className="text-xs text-muted">{t("watch.risk12")}</dt>
-          <dd className="num">{o.p_injury_365 != null ? f.yuzde(o.p_injury_365 * 100) : "—"}</dd>
+          <dd className="num">{f.olasilik(o.p_injury_365)}</dd>
         </div>
       </dl>
 

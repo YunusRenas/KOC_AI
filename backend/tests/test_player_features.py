@@ -42,9 +42,12 @@ def con():
         {"player_id": 1, "transfer_date": date(2024, 8, 15), "transfer_fee": 30_000_000.0},  # GELECEK
     ]))
     c.register("injuries", pd.DataFrame([
-        {"player_id": 1, "date_from": date(2024, 6, 20), "date_until": date(2024, 7, 10), "days_out": 20, "games_missed": 2},
-        {"player_id": 1, "date_from": date(2021, 1, 1), "date_until": date(2021, 3, 1), "days_out": 59, "games_missed": 8},
-        {"player_id": 1, "date_from": date(2024, 9, 1), "date_until": date(2024, 12, 1), "days_out": 91, "games_missed": 15},  # GELECEK
+        {"player_id": 1, "date_from": date(2024, 6, 20), "date_until": date(2024, 7, 10), "days_out": 20, "games_missed": 2,
+         "body_part": "knee", "category": "ligament"},
+        {"player_id": 1, "date_from": date(2021, 1, 1), "date_until": date(2021, 3, 1), "days_out": 59, "games_missed": 8,
+         "body_part": "knee", "category": "ligament"},
+        {"player_id": 1, "date_from": date(2024, 9, 1), "date_until": date(2024, 12, 1), "days_out": 91, "games_missed": 15,
+         "body_part": "knee", "category": "ligament"},  # GELECEK
     ]))
     c.register("club_elo", pd.DataFrame([
         {"club_id": 10, "date": date(2024, 5, 1), "elo": 1600.0},
@@ -112,3 +115,40 @@ def test_evren_verilirse_maci_olmayan_oyuncu_da_gelir(con):
     assert set(df.player_id) == {1, 2}
     yok = df[df.player_id == 2].iloc[0]
     assert yok.minutes_365 == 0 and pd.isna(yok.goals_p90)
+
+
+def test_kas_ve_tekrar_ozellikleri(con):
+    con.register("injuries", pd.DataFrame([
+        {"player_id": 1, "date_from": date(2024, 6, 20), "date_until": date(2024, 7, 10), "days_out": 20,
+         "games_missed": 2, "body_part": "hamstring", "category": "muscle"},
+        {"player_id": 1, "date_from": date(2023, 3, 1), "date_until": date(2023, 3, 11), "days_out": 10,
+         "games_missed": 1, "body_part": "hamstring", "category": "muscle"},
+        {"player_id": 1, "date_from": date(2022, 11, 1), "date_until": date(2022, 12, 1), "days_out": 30,
+         "games_missed": 4, "body_part": "knee", "category": "ligament"},
+        {"player_id": 1, "date_from": date(2022, 10, 1), "date_until": date(2022, 10, 6), "days_out": 5,
+         "games_missed": 0, "body_part": "general", "category": "unknown"},      # bölgesi belirsiz
+        {"player_id": 1, "date_from": date(2023, 12, 1), "date_until": date(2023, 12, 8), "days_out": 7,
+         "games_missed": 1, "body_part": None, "category": "illness"},           # hastalık sayılmaz
+        {"player_id": 1, "date_from": date(2021, 1, 1), "date_until": date(2021, 3, 1), "days_out": 59,
+         "games_missed": 8, "body_part": "hamstring", "category": "muscle"},     # 3 yıldan eski
+        {"player_id": 1, "date_from": date(2024, 9, 1), "date_until": date(2024, 12, 1), "days_out": 91,
+         "games_missed": 15, "body_part": "hamstring", "category": "muscle"},    # GELECEK
+    ]))
+
+    s = ozellikler(con, T).iloc[0]
+
+    assert s.injuries_3y == 4
+    assert s.muscle_3y == 2
+    assert s.max_same_region_3y == 2
+    assert s.days_since_muscle == 11
+
+
+def test_kas_sakatligi_hic_yoksa_uzun_sure_sayilir(con):
+    con.register("injuries", pd.DataFrame([
+        {"player_id": 1, "date_from": date(2022, 11, 1), "date_until": date(2022, 12, 1), "days_out": 30,
+         "games_missed": 4, "body_part": "knee", "category": "ligament"},
+    ]))
+
+    s = ozellikler(con, T).iloc[0]
+
+    assert (s.muscle_3y, s.max_same_region_3y, s.days_since_muscle) == (0, 1, 3650)

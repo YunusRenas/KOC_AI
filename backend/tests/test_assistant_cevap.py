@@ -177,3 +177,11 @@ def test_istatistik_cevabi_sezon_golu_yoksa_sadece_dakika():
          "current_season": {"season": "2026/2027", "minutes": 120, "stats": {}}}
 
     assert "Bu sezon (2026/2027) 120 dakika." in cevapla(c("player_stats", r), "tr", "istatistikleri")["text"]
+
+
+def test_sakatlik_olasiligi_yuzde_99_ustunu_kesinmis_gibi_gostermez():
+    r = {"ok": True, "player": OYUNCU, "current_injury": None,
+         "injury_risk": {"p_injury_365": 0.995, "percentile": 99.9}, "injuries": []}
+
+    assert "%99+" in cevapla(c("player_injuries", r), "tr")["text"]
+    assert "99%+" in cevapla(c("player_injuries", r), "en")["text"]

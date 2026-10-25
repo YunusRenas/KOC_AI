@@ -290,14 +290,17 @@ function RiskKarti({ risk }) {
 
   if (!risk) return <Empty>{t("player.risk.none")}</Empty>;
 
-  const yuzde = (p) => f.yuzde(p * 100);
+  const yuzde = (p) => f.olasilik(p);
   const pct = risk.percentile ?? 50;
   const dilim = pct >= 50
     ? t("player.risk.top", { value: Math.max(1, Math.round(100 - pct)) })
     : t("player.risk.bottom", { value: Math.max(1, Math.round(pct)) });
   const artiran = (risk.factors ?? []).filter((x) => x.effect > 0);
   const azaltan = (risk.factors ?? []).filter((x) => x.effect < 0);
-  const etiket = (x) => t(`player.risk.factor.${x.feature}`, { value: f.sayi(x.value), defaultValue: x.feature });
+  // Kas sakatlığı hiç yoksa model 3650 gün (10 yıl) kullanır; koça "3.650 gün" yerine anlamını yaz
+  const etiket = (x) => (x.feature === "days_since_muscle" && x.value >= 3650
+    ? t("player.risk.factor.noMuscle")
+    : t(`player.risk.factor.${x.feature}`, { value: f.sayi(x.value), defaultValue: x.feature }));
 
   return (
     <div>

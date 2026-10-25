@@ -39,8 +39,11 @@ EGITIM_SON = date(2021, 7, 1)
 # Model "sakatlanma riski" yerine "sakatlığın kayda geçme ihtimalini" öğreniyor, yıldızları en
 # riskli gösteriyordu. Çıkarmanın bedeli doğrulamada C-index 0,619 → 0,613 (2020–2021 sezonları).
 # Maruziyet dakika ve maç sayısıyla doğrudan modelde.
+# Kas sakatlığı + aynı bölgede tekrar (2026-10-25): doğrulamada C-index 0,651 → 0,655, testte 0,639 → 0,643;
+# küçük ama iki dönemde tutarlı, ve koça "aynı bölgede tekrarlayan sakatlık" gibi anlaşılır gerekçe verir.
 SAYISAL = ["age", "height_cm", "minutes_365", "minutes_prev_365", "apps_365", "injuries_365", "days_out_365",
-           "days_out_3y", "games_missed_365", "injuries_total", "longest_injury_days", "days_since_injury"]
+           "days_out_3y", "games_missed_365", "injuries_total", "longest_injury_days", "days_since_injury",
+           "injuries_3y", "muscle_3y", "max_same_region_3y", "days_since_muscle"]
 IKILI = ["injured_now", "pos_goalkeeper", "pos_defender", "pos_midfield", "pos_attack"]
 OZELLIKLER = SAYISAL + IKILI
 BAZ_OZELLIKLER = ["age", "days_out_3y"]
@@ -288,6 +291,14 @@ Test olay oranı (365 gün): {sonuc[secilen]['olay_orani']:.1%}.
 {satir("LightGBM", sonuc["lgbm"])}
 
 Seçilen (C-index'e göre): **{secilen}**.
+
+## Plan hedefi (C-index > 0,65) ve neden tutmadı
+2026-10-25 denemesinde kas sakatlığı sayısı, aynı bölgede tekrar, son 3 yıl sakatlık sayısı ve son kas
+sakatlığından geçen gün eklendi: doğrulamada (2020–21) C-index 0,651 → 0,655, testte 0,639 → 0,643.
+Küçük ama iki dönemde tutarlı olduğu ve koça anlaşılır gerekçe verdiği için kabul edildi. Hedefin
+asıl engeli yapısal: oyuncu başına yılda tek anlık görüntü (1 Temmuz) hem örnek sayısını kısıtlıyor hem de
+"son 30 günün maç yükü" gibi güncel bilgileri kullanmayı engelliyor. Çeyreklik anlık görüntü ileride
+denenebilir. Arayüz %99 ve üstünü "%99+" gösterir (model hiçbir zaman kesin değildir).
 
 ## Kalibrasyon (seçilen model, test, ondalık dilimler)
 | Dilim | Tahmin edilen | Gerçekleşen | n |

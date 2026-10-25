@@ -86,6 +86,13 @@ def yuzde(oran, dil):
     return f"{p}%" if dil == "en" else f"%{p}"
 
 
+def olasilik(oran, dil):
+    """Model olasılığı: %99 ve üstü "%99+" (model hiçbir zaman kesin değildir)."""
+    if oran is not None and float(oran) >= 0.99:
+        return "99%+" if dil == "en" else "%99+"
+    return yuzde(oran, dil)
+
+
 def tarih(iso, dil):
     if not iso:
         return "—"
@@ -342,14 +349,14 @@ def _sakatlik(r, e, dil):
         if r.get("current_injury"):
             metin += f" Şu an sakat ({sakatlik_adi(r['current_injury'], dil)})."
         if risk:
-            metin += f" Önümüzdeki 12 ayda sakatlanma olasılığı {yuzde(risk['p_injury_365'], dil)}"
+            metin += f" Önümüzdeki 12 ayda sakatlanma olasılığı {olasilik(risk['p_injury_365'], dil)}"
             metin += f" (aynı pozisyondakilerin {round(risk['percentile'])}. diliminde)." if risk.get("percentile") is not None else "."
     else:
         metin = f"{p['name']} has had {len(son)} injuries in the last 3 years, missing {gun} days and {mac} games."
         if r.get("current_injury"):
             metin += f" Currently injured ({sakatlik_adi(r['current_injury'], dil)})."
         if risk:
-            metin += f" Probability of an injury in the next 12 months: {yuzde(risk['p_injury_365'], dil)}"
+            metin += f" Probability of an injury in the next 12 months: {olasilik(risk['p_injury_365'], dil)}"
             metin += f" ({round(risk['percentile'])}th percentile for the position)." if risk.get("percentile") is not None else "."
     return {"text": metin, "items": satirlar, "link": _oyuncu_link(p)}
 

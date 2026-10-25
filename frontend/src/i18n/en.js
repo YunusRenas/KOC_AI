@@ -343,6 +343,15 @@ export default {
     games_one: "{{count}} game",
     games_other: "{{count}} games",
     olderRecords: "+{{count}} older records",
+    bodyMap: {
+      window: "Period", "3y": "Last 3 years", all: "Whole career", on: "Front", arka: "Back",
+      region_one: "{{region}}: {{count}} injury, {{days}} days", region_other: "{{region}}: {{count}} injuries, {{days}} days",
+      less: "Fewer days", more: "More days",
+      unspecified_one: "Body area not specified: {{count}} record", unspecified_other: "Body area not specified: {{count}} records",
+      none: "No injuries with a known body area in this period.",
+      filtered: "Showing {{region}} injuries",
+      clear: "Show all",
+    },
     risk: {
       title: "Injury risk",
       in180: "Within 6 months",

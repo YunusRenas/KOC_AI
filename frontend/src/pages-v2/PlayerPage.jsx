@@ -1,16 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import { ArrowLeft, Columns3, HeartPulse, Search } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router";
 
 import { api } from "../api/client";
+import { BodyMap } from "../components/bodymap";
 import { PercentileBar, RatingStrip, ValueChart } from "../components/charts";
 import { PositionPitch, ShotMap } from "../components/pitch";
 import { DataLevel, Empty, ErrorBox, Loading, Panel } from "../components/ui";
 import { WatchButton } from "../components/watch";
 import { useDomain, useFormat } from "../i18n";
 import { BUTCELER, FIZIKSEL, POZISYON_ISTATISTIKLERI, yuzde } from "../lib/stats";
+import { bolgeOzeti, bolgesi, pencereBaslangici, pencerede } from "../lib/vucut";
 
 function Bilgi({ etiket, children }) {
   return (
@@ -341,6 +344,8 @@ function Sakatliklar({ injuries, level }) {
   const { t } = useTranslation();
   const f = useFormat();
   const d = useDomain();
+  const [pencere, setPencere] = useState("3y");
+  const [bolge, setBolge] = useState(null);
 
   if (!injuries.length) {
     return (
@@ -354,16 +359,30 @@ function Sakatliklar({ injuries, level }) {
   const ucYil = new Date();
   ucYil.setFullYear(ucYil.getFullYear() - 3);
   const son = injuries.filter((i) => i.date_from && new Date(i.date_from) >= ucYil);
+  const baslangic = pencereBaslangici(pencere);
+  const ozet = bolgeOzeti(injuries, baslangic);
+  // Bölge seçiliyse liste haritayla aynı sayıları göstersin: o bölge + seçili dönem
+  const liste = bolge ? injuries.filter((i) => bolgesi(i) === bolge && pencerede(i, baslangic)) : injuries;
 
   return (
     <div>
+      <BodyMap ozet={ozet} pencere={pencere} secili={bolge} onSec={setBolge}
+               onPencere={(p) => { setPencere(p); setBolge(null); }} />
+      {bolge && (
+        <p className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span>{t("player.bodyMap.filtered", { region: d.bodyPart[bolge] ?? bolge })}</span>
+          <button type="button" onClick={() => setBolge(null)} className="text-xs text-accent hover:underline">
+            {t("player.bodyMap.clear")}
+          </button>
+        </p>
+      )}
       <dl className="mb-3 grid grid-cols-3 gap-4">
         <Bilgi etiket={t("player.injuries3y")}>{son.length}</Bilgi>
         <Bilgi etiket={t("player.daysOut3y")}>{f.sayi(son.reduce((top, i) => top + (i.days_out || 0), 0))}</Bilgi>
         <Bilgi etiket={t("player.gamesMissed3y")}>{son.reduce((top, i) => top + (i.games_missed || 0), 0)}</Bilgi>
       </dl>
       <ol>
-        {injuries.slice(0, 12).map((i, n) => (
+        {liste.slice(0, 12).map((i, n) => (
           <li key={n} className="grid grid-cols-[5.5rem_minmax(0,1fr)_auto] gap-3 border-b border-line py-2 text-sm">
             <span className="text-muted">{f.tarih(i.date_from)}</span>
             <span className="flex min-w-0 items-center gap-2" title={i.injury_raw}>
@@ -378,8 +397,8 @@ function Sakatliklar({ injuries, level }) {
           </li>
         ))}
       </ol>
-      {injuries.length > 12 && (
-        <p className="mt-2 text-xs text-muted">{t("player.olderRecords", { count: injuries.length - 12 })}</p>
+      {liste.length > 12 && (
+        <p className="mt-2 text-xs text-muted">{t("player.olderRecords", { count: liste.length - 12 })}</p>
       )}
       <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted" aria-hidden>
         {Object.entries(SIDDET_RENGI).map(([k, renk]) => (

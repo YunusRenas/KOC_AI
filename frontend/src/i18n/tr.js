@@ -338,6 +338,15 @@ export default {
     days: "{{count}} gün",
     games: "{{count}} maç",
     olderRecords: "+{{count}} eski kayıt",
+    bodyMap: {
+      window: "Dönem", "3y": "Son 3 yıl", all: "Tüm kariyer", on: "Önden", arka: "Arkadan",
+      region: "{{region}}: {{count}} sakatlık, {{days}} gün",
+      less: "Az gün", more: "Çok gün",
+      unspecified: "Bölgesi belirtilmemiş: {{count}} kayıt",
+      none: "Bu dönemde bölgesi bilinen sakatlık yok.",
+      filtered: "{{region}} sakatlıkları gösteriliyor",
+      clear: "Tümünü göster",
+    },
     risk: {
       title: "Sakatlık riski",
       in180: "6 ay içinde",

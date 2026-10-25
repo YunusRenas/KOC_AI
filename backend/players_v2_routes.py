@@ -285,27 +285,71 @@ def get_player_shots(player_id: int):
     }
 
 
+LIG_ELO_FARKI = 100
+DEGER_KATI = 4
+
+
+def ayni_seviyede(hedef, aday):
+    """Benzer oyuncu hedefle aynı seviyede mi: ligi ±100 Elo, değeri ¼–4 kat içinde.
+
+    Benzerlik oyun tarzına bakar, seviyeye bakmaz (Haaland → Kolombiya ligindeki bir forvet).
+    Bilgisi eksik aday elenmez: bilinmeyen, "farklı seviye" demek değildir.
+    """
+
+    he, ae = hedef.get("league_elo"), aday.get("league_elo")
+    if he is not None and ae is not None and abs(he - ae) > LIG_ELO_FARKI:
+        return False
+
+    hv, av = hedef.get("market_value_eur"), aday.get("market_value_eur")
+    if hv and av and not hv / DEGER_KATI <= av <= hv * DEGER_KATI:
+        return False
+
+    return True
+
+
+_SEVIYE_SUTUNLARI = """
+    q.market_value_eur,
+    (SELECT mean_elo FROM core.league_strength ls
+      WHERE ls.league_ref = cl.competition_key ORDER BY season DESC LIMIT 1) AS league_elo
+"""
+
+
 @router.get("/{player_id}/similar")
-def get_similar_players(player_id: int, limit: int = Query(default=10, ge=1, le=50)):
-    """Oyun profiline göre en benzer oyuncular (aynı pozisyon grubu)."""
+def get_similar_players(player_id: int, limit: int = Query(default=10, ge=1, le=50),
+                        level: Literal["same", "all"] = "same"):
+    """Oyun profiline göre en benzer oyuncular (aynı pozisyon grubu).
+
+    level=same: sadece benzer seviyedekiler (lig gücü + piyasa değeri), level=all: hepsi.
+    Kayıtlı en yakın 50 aday süzülür; aynı seviyede az aday kalabilir.
+    """
 
     _oyuncu_var_mi(player_id)
 
-    return {
-        "ok": True,
-        "players": _sorgula(
-            """
-            SELECT q.id, q.name, date_part('year', age(q.date_of_birth))::int AS age, q.position, q.sub_position,
-                   q.market_value_eur, cl.name AS club, c.name AS competition, c.data_level,
-                   s.score, s.rank, v.fair_value_eur, v.confidence
-            FROM core.player_similar s
-            JOIN core.players q ON q.id = s.similar_id
-            LEFT JOIN core.clubs cl ON cl.id = q.current_club_id
-            LEFT JOIN core.competitions c ON c.key = cl.competition_key
-            LEFT JOIN core.player_valuation v ON v.player_id = q.id
-            WHERE s.player_id = %s AND q.is_active
-            ORDER BY s.rank LIMIT %s;
-            """,
-            (player_id, limit),
-        ),
-    }
+    hedef = _sorgula(
+        f"""
+        SELECT {_SEVIYE_SUTUNLARI}
+        FROM core.players q LEFT JOIN core.clubs cl ON cl.id = q.current_club_id
+        WHERE q.id = %s;
+        """,
+        (player_id,),
+    )[0]
+    adaylar = _sorgula(
+        f"""
+        SELECT q.id, q.name, date_part('year', age(q.date_of_birth))::int AS age, q.position, q.sub_position,
+               cl.name AS club, c.name AS competition, c.data_level,
+               s.score, s.rank, v.fair_value_eur, v.confidence,
+               {_SEVIYE_SUTUNLARI}
+        FROM core.player_similar s
+        JOIN core.players q ON q.id = s.similar_id
+        LEFT JOIN core.clubs cl ON cl.id = q.current_club_id
+        LEFT JOIN core.competitions c ON c.key = cl.competition_key
+        LEFT JOIN core.player_valuation v ON v.player_id = q.id
+        WHERE s.player_id = %s AND q.is_active
+        ORDER BY s.rank;
+        """,
+        (player_id,),
+    )
+
+    secilen = [a for a in adaylar if level == "all" or ayni_seviyede(hedef, a)]
+
+    return {"ok": True, "level": level, "candidates": len(adaylar), "players": secilen[:limit]}

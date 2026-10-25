@@ -390,6 +390,12 @@ export default {
     findCheaper: "Benzer ama daha ucuz bul",
     effect: "{{sign}}%{{pct}}",
     similarScore: "%{{pct}} benzer",
+    similarLevel: {
+      label: "Seviye", same: "Benzer seviye", all: "Tüm seviyeler",
+      few: "Benzer seviyede (lig gücü ve değer yakın) sadece {{count}} oyuncu var.",
+      none: "Benzer seviyede (lig gücü ve değer yakın) benzer oyuncu yok.",
+      showAll: "Tüm seviyeleri göster",
+    },
     noSimilar: "Benzerlik profili yok: bu sezon yeterli süre ya da detaylı istatistik yok.",
     transfers: "Transferler",
     noTransfers: "Transfer kaydı yok.",

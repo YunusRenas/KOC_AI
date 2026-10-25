@@ -395,6 +395,13 @@ export default {
     findCheaper: "Find similar but cheaper",
     effect: "{{sign}}{{pct}}%",
     similarScore: "{{pct}}% similar",
+    similarLevel: {
+      label: "Level", same: "Similar level", all: "All levels",
+      few_one: "Only {{count}} player at a similar level (league strength and value).",
+      few_other: "Only {{count}} players at a similar level (league strength and value).",
+      none: "No similar players at a similar level (league strength and value).",
+      showAll: "Show all levels",
+    },
     noSimilar: "No style profile: not enough minutes or detailed stats this season.",
     transfers: "Transfers",
     noTransfers: "No transfer records.",

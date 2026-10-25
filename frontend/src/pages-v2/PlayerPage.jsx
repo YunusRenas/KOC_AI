@@ -250,23 +250,47 @@ function ucuzBagla(p) {
   return `/kesif?${q}`;
 }
 
+const BENZER_SAYISI = 8;
+
 function Benzerler({ p }) {
   const { t } = useTranslation();
   const f = useFormat();
   const d = useDomain();
+  // Benzerlik tarza bakar; "aynı seviye" lig gücü ve piyasa değeri yakın olanları bırakır
+  const [seviye, setSeviye] = useState("same");
   const benzer = useQuery({
-    queryKey: ["player", String(p.id), "similar"],
-    queryFn: ({ signal }) => api.playerSimilar(p.id, { signal }),
+    queryKey: ["player", String(p.id), "similar", seviye],
+    queryFn: ({ signal }) => api.playerSimilar(p.id, seviye, { signal }),
   });
 
   if (benzer.isPending) return <Loading rows={3} />;
   if (benzer.isError) return <ErrorBox error={benzer.error} onRetry={() => benzer.refetch()} />;
-  if (!benzer.data.players.length) return <Empty>{t("player.noSimilar")}</Empty>;
+  if (!benzer.data.candidates) return <Empty>{t("player.noSimilar")}</Empty>;
+
+  const { players } = benzer.data;
+  const az = seviye === "same" && players.length < BENZER_SAYISI && benzer.data.candidates > players.length;
 
   return (
     <div>
+      <div role="radiogroup" aria-label={t("player.similarLevel.label")} className="mb-3 flex flex-wrap gap-2">
+        {["same", "all"].map((s) => (
+          <button key={s} type="button" role="radio" aria-checked={seviye === s} onClick={() => setSeviye(s)}
+                  className={clsx("rounded-sm border px-3 py-1 text-xs",
+                                  seviye === s ? "border-accent text-accent" : "border-line hover:border-line-strong")}>
+            {t(`player.similarLevel.${s}`)}
+          </button>
+        ))}
+      </div>
+      {az && (
+        <p className="mb-2 text-xs text-muted">
+          {players.length ? t("player.similarLevel.few", { count: players.length }) : t("player.similarLevel.none")}{" "}
+          <button type="button" onClick={() => setSeviye("all")} className="text-accent hover:underline">
+            {t("player.similarLevel.showAll")}
+          </button>
+        </p>
+      )}
       <ol>
-        {benzer.data.players.map((o) => (
+        {players.map((o) => (
           <li key={o.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 border-b border-line py-2 text-sm">
             <div className="min-w-0">
               <Link to={`/oyuncular/${o.id}`} className="font-medium hover:text-accent">{o.name}</Link>

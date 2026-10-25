@@ -5,6 +5,7 @@ import pytest
 from ingest.matching import (
     match_clubs,
     match_players,
+    match_players_same_birthday,
     match_players_same_club,
     name_score,
     normalize_name,
@@ -114,3 +115,27 @@ def test_ikinci_tur_ayni_kulupte_dogum_tarihi_kaymasini_tolere_eder():
     sonuc = match_players_same_club(kaynak, hedef)
 
     assert sonuc == {1: (10, 100), 2: (20, 100)}
+
+
+def test_ucuncu_tur_ayni_kulup_ve_ayni_dogum_tarihinde_lakabi_eslestirir():
+    kaynak = [
+        oyuncu(1, "Michael Fuentes", date(1998, 5, 27), 156),    # çift soyadın diğer yarısı
+        oyuncu(2, "Pote", date(1998, 6, 2), 156),                # lakap
+        oyuncu(3, "Kauan Godoy", date(2007, 6, 6), 156),         # hedefte karşılığı yok
+        oyuncu(4, "Ana Ikiz", date(2001, 3, 3), 156),            # ikizler: tek aday değil
+        oyuncu(5, "Bora Ikiz", date(2001, 3, 3), 156),
+        oyuncu(6, "Lucas Silva", date(2000, 1, 1), 999),         # doğum aynı, kulüp farklı
+        oyuncu(7, "Doğumsuz", None, 156),
+    ]
+    hedef = [
+        oyuncu(10, "Michael Vadulli", date(1998, 5, 27), 156),
+        oyuncu(20, "Pedro Gonçalves", date(1998, 6, 2), 156),
+        oyuncu(40, "Ana Ikiz", date(2001, 3, 3), 156),
+        oyuncu(50, "Bora Ikiz", date(2001, 3, 3), 156),
+        oyuncu(60, "Lucas Silva", date(2000, 1, 1), 156),
+        oyuncu(70, "Doğumsuz Biri", None, 156),
+    ]
+
+    sonuc = match_players_same_birthday(kaynak, hedef)
+
+    assert {k: h for k, (h, _) in sonuc.items()} == {1: 10, 2: 20}

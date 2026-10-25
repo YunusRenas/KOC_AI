@@ -82,3 +82,45 @@ def test_ingest_run_istisnada_failed_olarak_kapanir():
         conn.commit()
     finally:
         conn.close()
+
+
+def test_kaynakta_olmayan_oge_hata_sayilmaz():
+    from ingest.runs import IngestRun
+
+    run = IngestRun(run_id=0)
+    run.ok()
+    run.skipped("Teuta: FotMob kadro sunmuyor")
+    run.skipped("Vora: FotMob kadro sunmuyor")
+
+    assert (run.status, run.items_skipped, run.items_failed) == ("ok", 2, 0)
+
+
+def test_hepsi_atlanan_calisma_ok_sayilir():
+    from ingest.runs import IngestRun
+
+    run = IngestRun(run_id=0)
+    run.skipped("Kayserispor: FotMob kadro sunmuyor")
+
+    assert run.status == "ok"
+
+
+@pytest.mark.db
+def test_ingest_run_atlananlari_kaydeder():
+    from db import get_connection
+    from ingest.runs import ingest_run
+
+    with ingest_run("pytest", "atlanan", "X") as run:
+        run.ok()
+        run.skipped("Vora: FotMob kadro sunmuyor")
+
+    conn = get_connection()
+
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT status, items_ok, items_skipped, message FROM core.ingest_runs WHERE id = %s;",
+                        (run.id,))
+            assert cur.fetchone() == ("ok", 1, 1, "atlandı: Vora: FotMob kadro sunmuyor")
+            cur.execute("DELETE FROM core.ingest_runs WHERE source = 'pytest';")
+        conn.commit()
+    finally:
+        conn.close()

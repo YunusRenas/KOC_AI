@@ -10,7 +10,9 @@ class IngestRun:
         self.id = run_id
         self.items_ok = 0
         self.items_failed = 0
+        self.items_skipped = 0
         self.errors = []
+        self.skips = []
 
     def ok(self, adet=1):
         self.items_ok += adet
@@ -21,6 +23,14 @@ class IngestRun:
         # İlk birkaç hatayı mesajda saklamak teşhis için yeterli.
         if len(self.errors) < 5:
             self.errors.append(str(hata)[:300])
+
+    def skipped(self, neden):
+        """Kaynağın hiç sunmadığı öğe: hata sayılmaz, ayrı sayılır."""
+
+        self.items_skipped += 1
+
+        if len(self.skips) < 5:
+            self.skips.append(str(neden)[:300])
 
     @property
     def status(self):
@@ -70,9 +80,15 @@ def _bitir(conn, run, status):
         cursor.execute(
             """
             UPDATE core.ingest_runs
-            SET status = %s, finished_at = now(), items_ok = %s, items_failed = %s, message = %s
+            SET status = %s, finished_at = now(), items_ok = %s, items_failed = %s,
+                items_skipped = %s, message = %s
             WHERE id = %s;
             """,
-            (status, run.items_ok, run.items_failed, " | ".join(run.errors) or None, run.id),
+            (status, run.items_ok, run.items_failed, run.items_skipped, _mesaj(run), run.id),
         )
     conn.commit()
+
+
+def _mesaj(run):
+    parcalar = run.errors + [f"atlandı: {neden}" for neden in run.skips]
+    return " | ".join(parcalar) or None

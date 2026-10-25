@@ -8,8 +8,15 @@ Plan doğrulama maddelerini kontrol eder:
   3. Kaynaklar arası eşleşme oranı (FotMob ↔ Transfermarkt)
   4. Veri tazeliği (son başarılı çalışmalar) ve hatalı çalışmalar
   5. Sakatlık ve sezon istatistiği kapsamı
-Her madde GEÇTİ / UYARI / KALDI olarak işaretlenir.
+Her madde GEÇTİ / UYARI / KALDI olarak işaretlenir; kaynağın hiç sunmadığı veriler
+(ör. FotMob'un kadro yayınlamadığı takımlar) hata değil BİLGİ olarak gösterilir.
+
+Kulüp başı oyuncu ve eşleşme oranı, sadece FotMob'da olan 21 yaş altı oyuncular
+hariç tutularak hesaplanır: FotMob (özellikle Güney Amerika'da) altyapı oyuncularını
+A kadroda gösterir, Transfermarkt göstermez; bunların karşılığının olmaması hata değildir.
 """
+
+from datetime import timedelta
 
 import duckdb
 
@@ -20,10 +27,11 @@ from ingest.paths import PARQUET_DIR
 
 KULUP_BASI_MIN, KULUP_BASI_MAX = 18, 45
 MIN_ESLESME_ORANI = 0.75
+GENC_YAS = 21
 
 
 def _isaret(durum):
-    return {"ok": "GEÇTİ ", "warn": "UYARI ", "fail": "KALDI "}[durum]
+    return {"ok": "GEÇTİ ", "warn": "UYARI ", "fail": "KALDI ", "info": "BİLGİ "}[durum]
 
 
 def lig_kapsami(cur):
@@ -33,6 +41,10 @@ def lig_kapsami(cur):
                count(DISTINCT p.id) FILTER (WHERE p.is_active) AS aktif,
                count(DISTINCT p.id) FILTER (WHERE p.fotmob_id IS NOT NULL) AS fm,
                count(DISTINCT p.id) FILTER (WHERE p.tm_id IS NOT NULL AND p.fotmob_id IS NOT NULL) AS eslesen,
+               count(DISTINCT p.id) FILTER (WHERE p.fotmob_id IS NOT NULL AND p.tm_id IS NULL
+                                              AND p.date_of_birth > current_date - %(genc)s) AS fm_genc,
+               count(DISTINCT p.id) FILTER (WHERE p.fotmob_id IS NOT NULL AND p.tm_id IS NULL AND p.is_active
+                                              AND p.date_of_birth > current_date - %(genc)s) AS fm_genc_aktif,
                count(DISTINCT i.player_id) AS sakatlik_kayitli,
                count(DISTINCT s.player_id) AS istatistikli
         FROM core.competitions c
@@ -41,10 +53,28 @@ def lig_kapsami(cur):
         LEFT JOIN core.player_injuries i ON i.player_id = p.id
         LEFT JOIN core.player_season_stats s ON s.player_id = p.id AND s.source = 'fotmob'
         GROUP BY c.key;
-        """
+        """,
+        {"genc": timedelta(days=round(GENC_YAS * 365.25))},
     )
-    return {r[0]: dict(zip(("kulup", "aktif", "fm", "eslesen", "sakatlik", "istatistik"), r[1:]))
-            for r in cur.fetchall()}
+    alanlar = ("kulup", "aktif", "fm", "eslesen", "fm_genc", "fm_genc_aktif", "sakatlik", "istatistik")
+    return {r[0]: dict(zip(alanlar, r[1:])) for r in cur.fetchall()}
+
+
+def lig_degerlendir(key, k, tm_var):
+    """Bir ligin kapsam sayıları → kulüp başı, eşleşme oranı, uyarılar."""
+
+    kulup_basi = (k["aktif"] - k["fm_genc_aktif"]) / k["kulup"]
+    fm_yetiskin = k["fm"] - k["fm_genc"]
+    oran = k["eslesen"] / fm_yetiskin if fm_yetiskin else None
+    uyarilar = []
+
+    if not KULUP_BASI_MIN <= kulup_basi <= KULUP_BASI_MAX:
+        uyarilar.append(f"{key}: kulüp başına {kulup_basi:.1f} aktif oyuncu")
+
+    if oran is not None and tm_var and oran < MIN_ESLESME_ORANI:
+        uyarilar.append(f"{key}: eşleşme oranı {oran:.0%}")
+
+    return {"kulup_basi": kulup_basi, "oran": oran, "uyarilar": uyarilar}
 
 
 # Kesin emekli, tanınmış oyuncular: hiçbiri aktif görünmemeli
@@ -99,6 +129,26 @@ def tazelik(cur):
     return cur.fetchall()
 
 
+def kaynakta_olmayanlar(cur):
+    """Son çalışmasında kaynağın sunmadığı öğe olan işler (ör. kadrosu yayınlanmayan takımlar)."""
+
+    cur.execute(
+        """
+        SELECT source, job, scope, items_ok, items_skipped
+        FROM (SELECT DISTINCT ON (source, job, scope) *
+              FROM core.ingest_runs ORDER BY source, job, scope, started_at DESC) son
+        WHERE items_skipped > 0
+        ORDER BY source, job, scope;
+        """
+    )
+    return cur.fetchall()
+
+
+def kaynakta_olmayanlar_satiri(satir):
+    source, job, scope, ok, atlanan = satir
+    return f"{source}/{job}/{scope}: {atlanan} öğe kaynakta yok ({ok} ok)"
+
+
 def main():
     conn = get_connection()
     sonuclar = []
@@ -107,7 +157,8 @@ def main():
         with conn.cursor() as cur:
             kapsam = lig_kapsami(cur)
             print("\n== 1. Lig kapsamı ==")
-            print(f"{'lig':<6}{'kulüp':>6}{'aktif':>7}{'k.başı':>8}{'eşleşme':>9}{'sakatlık':>10}{'istat.':>8}")
+            print(f"{'lig':<6}{'kulüp':>6}{'aktif':>7}{'FM-genç':>9}{'k.başı':>8}{'eşleşme':>9}"
+                  f"{'sakatlık':>10}{'istat.':>8}")
 
             for lg in LEAGUES:
                 k = kapsam.get(lg.key, {})
@@ -117,16 +168,14 @@ def main():
                     sonuclar.append(("warn", f"{lg.key}: veri yok"))
                     continue
 
-                kulup_basi = k["aktif"] / k["kulup"]
-                oran = k["eslesen"] / k["fm"] if k["fm"] else None
-                print(f"{lg.key:<6}{k['kulup']:>6}{k['aktif']:>7}{kulup_basi:>8.1f}"
+                d = lig_degerlendir(lg.key, k, tm_var=bool(lg.tm_code))
+                oran = d["oran"]
+                print(f"{lg.key:<6}{k['kulup']:>6}{k['aktif']:>7}{k['fm_genc_aktif']:>9}{d['kulup_basi']:>8.1f}"
                       f"{(f'{oran:.0%}' if oran is not None else '—'):>9}{k['sakatlik']:>10}{k['istatistik']:>8}")
+                sonuclar += [("warn", u) for u in d["uyarilar"]]
 
-                if not KULUP_BASI_MIN <= kulup_basi <= KULUP_BASI_MAX:
-                    sonuclar.append(("warn", f"{lg.key}: kulüp başına {kulup_basi:.1f} aktif oyuncu"))
-
-                if oran is not None and lg.tm_code and oran < MIN_ESLESME_ORANI:
-                    sonuclar.append(("warn", f"{lg.key}: eşleşme oranı {oran:.0%}"))
+            print(f"(FM-genç: sadece FotMob'da olan {GENC_YAS} yaş altı aktif oyuncu; "
+                  "k.başı ve eşleşme bunlar hariç hesaplanır)")
 
             print("\n== 2. Emekli oyuncu kontrolü ==")
             aktif_emekliler, kaggle_eski = emekli_kontrolu(cur)
@@ -150,6 +199,16 @@ def main():
 
             if not sorunlu:
                 print("  yok")
+
+            print("\n== 4. Kaynakta olmayan veriler ==")
+            olmayanlar = kaynakta_olmayanlar(cur)
+
+            for satir in olmayanlar:
+                print(f"  {kaynakta_olmayanlar_satiri(satir)}")
+                sonuclar.append(("info", kaynakta_olmayanlar_satiri(satir)))
+
+            if not olmayanlar:
+                print("  yok")
     finally:
         conn.close()
 
@@ -161,7 +220,8 @@ def main():
 
     kalan = sum(1 for d, _ in sonuclar if d == "fail")
     uyari = sum(1 for d, _ in sonuclar if d == "warn")
-    print(f"\nSonuç: {kalan} kaldı, {uyari} uyarı")
+    bilgi = sum(1 for d, _ in sonuclar if d == "info")
+    print(f"\nSonuç: {kalan} kaldı, {uyari} uyarı, {bilgi} bilgi")
 
 
 if __name__ == "__main__":

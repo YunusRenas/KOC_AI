@@ -9,6 +9,7 @@ from ingest.fotmob.parsers import (
     parse_league_teams,
     parse_player,
     parse_team_squad,
+    team_offers_squad,
 )
 
 
@@ -75,3 +76,9 @@ def test_temel_veri_seviyesindeki_oyuncu_reytingi_bos():
 def test_veri_olmayan_sayfa_parse_error():
     with pytest.raises(ParseError):
         parse_player("<html></html>")
+
+
+def test_kadro_sekmesi_olmayan_takim_kadro_sunmaz():
+    # FotMob bazı küçük liglerde (TUR2, MKD1, ...) kadro sekmesi yayınlamıyor; kadro sayfası HTTP 500 veriyor
+    assert team_offers_squad(sayfa("fm_team_8687.html")) is True
+    assert team_offers_squad(sayfa("fm_team_10182_kadrosuz.html")) is False

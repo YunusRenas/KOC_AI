@@ -19,7 +19,9 @@ import logging
 import sys
 from datetime import datetime, timezone
 
-from ingest.fotmob.parsers import ParseError, parse_league_teams, parse_player, parse_team_squad
+from ingest.fotmob.parsers import (
+    ParseError, parse_league_teams, parse_player, parse_team_squad, team_offers_squad,
+)
 from ingest.http_client import FetchError, PoliteHttpClient
 from ingest.leagues import BY_KEY, LEAGUES
 from ingest.parquet_store import write_snapshot
@@ -56,7 +58,10 @@ def collect_squads(league, client, run):
                 client.get_text(f"{BASE}/teams/{takim['fotmob_id']}/squad/x", max_age=KADRO_MAX_AGE)
             )
         except (FetchError, ParseError) as hata:
-            run.failed(f"{takim['name']}: {hata}")
+            if _kadro_sunulmuyor(takim, client):
+                run.skipped(f"{takim['name']}: FotMob kadro sunmuyor")
+            else:
+                run.failed(f"{takim['name']}: {hata}")
             continue
 
         for oyuncu in oyuncular:
@@ -71,6 +76,21 @@ def collect_squads(league, client, run):
         run.ok()
 
     return satirlar
+
+
+def _kadro_sunulmuyor(takim, client):
+    """Kadro sayfası açılmadığında: FotMob bu takım için kadro sekmesi hiç yayınlamıyor mu?
+
+    Küçük liglerde (TUR2, MKD1, ...) kadro sayfası HTTP 500 verir ama takımın ana sayfası açılır
+    ve orada 'squad' sekmesi yoktur. Bu bir hata değil, kaynağın kapsam sınırıdır.
+    """
+
+    try:
+        return not team_offers_squad(
+            client.get_text(f"{BASE}/teams/{takim['fotmob_id']}/overview/x", max_age=KADRO_MAX_AGE)
+        )
+    except (FetchError, ParseError):
+        return False
 
 
 def collect_players(player_ids, client, run):
@@ -117,7 +137,8 @@ def run_league(key, client, sadece_kadro=False):
         kadro = collect_squads(league, client, run)
         write_snapshot(kadro, "fotmob", "squads", key)
 
-    print(f"{key}: {len(kadro)} oyuncu, {run.items_ok} takım ok, {run.items_failed} hata")
+    print(f"{key}: {len(kadro)} oyuncu, {run.items_ok} takım ok, {run.items_failed} hata, "
+          f"{run.items_skipped} takımın kadrosu FotMob'da yok")
 
     if sadece_kadro:
         return

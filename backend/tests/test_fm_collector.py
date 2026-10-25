@@ -43,6 +43,20 @@ def test_kadro_toplama():
     assert all(s["competition_key"] == "ENG2" for s in satirlar)
 
 
+def test_kadro_sekmesi_olmayan_takim_hata_degil_atlandi_sayilir():
+    istemci = SahteIstemci({
+        "/leagues/48/": sayfa("fm_league_48.html"),
+        # kadro sayfası yok (hata), ana sayfada kadro sekmesi yok → kaynakta yok
+        "/teams/10003/overview/": sayfa("fm_team_10182_kadrosuz.html"),
+    })
+    run = IngestRun(run_id=0)
+
+    satirlar = collect_squads(BY_KEY["ENG2"], istemci, run)
+
+    assert (run.items_ok, run.items_skipped, run.items_failed) == (0, 1, 23)
+    assert satirlar == []
+
+
 def test_oyuncu_toplama_hatali_sayfayi_atlar():
     istemci = SahteIstemci({
         "/players/292462/": sayfa("fm_player_292462.html"),

@@ -78,9 +78,7 @@ def parse_league_teams(html):
 
 # ---------------- takım kadrosu ----------------
 
-def parse_team_squad(html):
-    """Takım kadro sayfası → oyuncu listesi (teknik ekip hariç)."""
-
+def _takim(html):
     props = page_props(html)
     takim = next(
         (v for k, v in (props.get("fallback") or {}).items() if k.startswith("team-")), None
@@ -88,6 +86,20 @@ def parse_team_squad(html):
 
     if takim is None:
         raise ParseError("takım verisi bulunamadı")
+
+    return takim
+
+
+def team_offers_squad(html):
+    """Takım sayfası → FotMob bu takımın kadrosunu yayınlıyor mu ('squad' sekmesi var mı)."""
+
+    return "squad" in (_takim(html).get("tabs") or [])
+
+
+def parse_team_squad(html):
+    """Takım kadro sayfası → oyuncu listesi (teknik ekip hariç)."""
+
+    takim = _takim(html)
 
     takim_id = (takim.get("details") or {}).get("id")
     oyuncular = []

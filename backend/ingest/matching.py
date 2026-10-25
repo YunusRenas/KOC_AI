@@ -5,7 +5,8 @@ Kural:
   - Doğum tarihi bilinmiyorsa isim ≥ ISIM_ESIGI_DOGUMSUZ ve kulüp aynı olmalı
   - Bir aday birden fazla oyuncuya eşleşemez (en yüksek skor kazanır)
 Kulüpler, eşleşen oyuncuların çoğunluk oyuyla eşleştirilir. Sonra ikinci turda
-aynı kulüpte, ismi birebir ve doğum tarihi yakın olanlar eşleşir.
+aynı kulüpte, ismi birebir ve doğum tarihi yakın olanlar eşleşir. Üçüncü turda aynı
+kulüpte doğum tarihi birebir tutan tek aday çiftler (lakap, çift soyadı) eşleşir.
 """
 
 import re
@@ -136,6 +137,40 @@ def match_players_same_club(kaynak, hedef, max_gun_farki=DOGUM_TOLERANS_GUN):
         sonuc[k_id] = (h_id, skor)
         kullanilan_k.add(k_id)
         kullanilan_h.add(h_id)
+
+    return sonuc
+
+
+def match_players_same_birthday(kaynak, hedef):
+    """Üçüncü tur: ilk iki turda eşleşmeyenler için.
+
+    Kaynaklar aynı oyuncuyu bazen bambaşka adla yazar: lakap ('Pote' ↔ 'Pedro Gonçalves'),
+    çift soyadın diğer yarısı ('Michael Fuentes' ↔ 'Michael Vadulli'). Aynı kulüpte doğum
+    tarihi birebir tutan ve iki tarafta da tek aday olan çift, isme bakılmadan eşleşir.
+    Burada 'club' alanları kulüp eşleşmesinden sonra ortak kimliği taşımalıdır.
+    """
+
+    def anahtar(o):
+        if o.get("club") is None or o.get("date_of_birth") is None:
+            return None
+        return o["club"], o["date_of_birth"]
+
+    gruplar = defaultdict(lambda: ([], []))
+
+    for k in kaynak:
+        if anahtar(k) is not None:
+            gruplar[anahtar(k)][0].append(k)
+
+    for h in hedef:
+        if anahtar(h) is not None:
+            gruplar[anahtar(h)][1].append(h)
+
+    sonuc = {}
+
+    for k_liste, h_liste in gruplar.values():
+        if len(k_liste) == 1 and len(h_liste) == 1:
+            k, h = k_liste[0], h_liste[0]
+            sonuc[k["id"]] = (h["id"], name_score(k["name"], h["name"]))
 
     return sonuc
 

@@ -22,7 +22,7 @@ from psycopg2.extras import execute_values
 from db import get_connection
 from features.injury_types import normalize_injury, severity
 from ingest.leagues import BY_KEY, LEAGUES, sync_competitions
-from ingest.matching import match_clubs, match_players, match_players_same_club
+from ingest.matching import match_clubs, match_players, match_players_same_birthday, match_players_same_club
 from ingest.parquet_store import latest_snapshot
 from ingest.runs import ingest_run
 
@@ -166,6 +166,13 @@ def load_fotmob_squad(cur, key, fm, tm, gun):
                     for k in kaynak if k["id"] not in eslesme]
     kalan_hedef = [{**h, "club": tm_kulup[h["id"]]} for h in hedef if h["id"] not in eslesen_tm]
     eslesme.update(match_players_same_club(kalan_kaynak, kalan_hedef))
+
+    # Üçüncü tur: aynı kulüp + aynı doğum tarihi, isimleri farklı yazılmış (lakap, çift soyadı)
+    eslesen_tm = {tm_id for tm_id, _ in eslesme.values()}
+    eslesme.update(match_players_same_birthday(
+        [k for k in kalan_kaynak if k["id"] not in eslesme],
+        [h for h in kalan_hedef if h["id"] not in eslesen_tm],
+    ))
 
     for fm_takim, tm_kulup_id in kulup_eslesme.items():
         cur.execute("UPDATE core.clubs SET fotmob_id = NULL WHERE fotmob_id = %s AND tm_id <> %s;",

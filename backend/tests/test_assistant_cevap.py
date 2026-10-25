@@ -155,3 +155,25 @@ def test_dizilis_cevabi_ingilizce_yuva_kodu():
          "not": {"tr": "Not.", "en": "Note."}}
     assert "Weak slot in 4-2-3-1: CF (no player)" in cevapla(c("tactics", r, intent="tactical_advice"), "en")["text"]
     assert "SF (oyuncu yok)" in cevapla(c("tactics", r, intent="tactical_advice"), "tr")["text"]
+
+
+def test_istatistik_cevabi_bu_sezonun_gol_ve_asistini_soyler():
+    r = {"ok": True, "player": OYUNCU,
+         "last_365": {"matches": 44, "minutes": 3563, "goals": 31, "assists": 11},
+         "current_season": {"season": "2026/2027", "minutes": 406,
+                            "stats": {"goals": {"value": 6.0, "per90": 1.33, "pct90": 92.9},
+                                      "assists": {"value": 3.0, "per90": 0.67, "pct90": 100.0}}}}
+
+    tr = cevapla(c("player_stats", r), "tr", "bu sezon kac golu var")
+    en = cevapla(c("player_stats", r), "en", "how many goals this season")
+
+    assert "Bu sezon (2026/2027) 406 dakikada 6 gol, 3 asist." in tr["text"]
+    assert "This season (2026/2027): 6 goals and 3 assists in 406 minutes." in en["text"]
+
+
+def test_istatistik_cevabi_sezon_golu_yoksa_sadece_dakika():
+    r = {"ok": True, "player": OYUNCU,
+         "last_365": {"matches": 10, "minutes": 800, "goals": 1, "assists": 0},
+         "current_season": {"season": "2026/2027", "minutes": 120, "stats": {}}}
+
+    assert "Bu sezon (2026/2027) 120 dakika." in cevapla(c("player_stats", r), "tr", "istatistikleri")["text"]

@@ -295,10 +295,16 @@ def _istatistik(r, e, dil, soru):
             f" ({round(dilim)}th percentile)" if dilim is not None else ""
         satirlar.append({"label": STAT[dil].get(k, k), "detail": deger_metni + dilim_metni})
 
+    # Sezon toplamı (FotMob): soru "bu sezon kaç gol" olabilir, dakika tek başına cevap değil
+    gol = int((ist.get("goals") or {}).get("value") or 0) if ist.get("goals") else None
+    asist = int((ist.get("assists") or {}).get("value") or 0)
+
     if dil == "tr":
         metin = (f"{p['name']} son 1 yılda {son['matches']} maça çıktı, {son['minutes']} dakika oynadı, "
                  f"{son['goals']} gol ve {son['assists']} asist yaptı.")
-        if sezon:
+        if sezon and gol is not None:
+            metin += f" Bu sezon ({sezon.get('season')}) {sezon.get('minutes') or 0} dakikada {gol} gol, {asist} asist."
+        elif sezon:
             metin += f" Bu sezon ({sezon.get('season')}) {sezon.get('minutes') or 0} dakika."
         if not ist:
             metin += " Bu ligde ayrıntılı istatistik (pas, şut vb.) yok."
@@ -307,7 +313,10 @@ def _istatistik(r, e, dil, soru):
     else:
         metin = (f"{p['name']} played {son['matches']} matches in the last year ({son['minutes']} minutes), "
                  f"with {son['goals']} goals and {son['assists']} assists.")
-        if sezon:
+        if sezon and gol is not None:
+            metin += (f" This season ({sezon.get('season')}): {gol} goals and {asist} assists "
+                      f"in {sezon.get('minutes') or 0} minutes.")
+        elif sezon:
             metin += f" This season ({sezon.get('season')}): {sezon.get('minutes') or 0} minutes."
         if not ist:
             metin += " No detailed stats (passes, shots…) are recorded in this league."

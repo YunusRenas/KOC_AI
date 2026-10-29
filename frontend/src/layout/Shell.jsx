@@ -146,8 +146,12 @@ export default function Shell() {
   const okunmamis = useOkunmamis();
   const brifingEtiket = okunmamis ? t("nav.briefingUnread", { count: okunmamis }) : t("nav.briefing");
 
-  // Hafif güncelleme kadroyu sunucudan okur: tarayıcıdaki takım her açılışta bildirilir
-  useEffect(() => takimiSunucuyaBildir(kendiTakimim()), []);
+  // Hafif güncelleme kadroyu sunucudan okur: tarayıcıdaki takım her açılışta bildirilir.
+  // Takımı seçilmemiş başka bir tarayıcı sunucudakini silmesin; silme yalnız kullanıcı kaldırınca.
+  useEffect(() => {
+    const takim = kendiTakimim();
+    if (takim) takimiSunucuyaBildir(takim);
+  }, []);
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[13.5rem_1fr]">

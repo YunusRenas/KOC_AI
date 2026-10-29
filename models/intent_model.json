@@ -1,6 +1,6 @@
 {
   "model": "intent_model",
-  "trained_at": "2026-10-22T14:38:59.587221+00:00",
+  "trained_at": "2026-10-29T15:45:52.900601+00:00",
   "winner": "ensemble_ml_dl",
   "labels": [
     "player_profile",
@@ -23,79 +23,56 @@
   "threshold": 0.0,
   "metrics": {
     "ml_tfidf_logreg": {
-      "test_accuracy": 0.7411,
-      "test_macro_f1": 0.7201,
-      "threshold": 0.9,
-      "coverage_at_threshold": 0.2656,
-      "precision_at_threshold": 0.9549,
+      "test_accuracy": 0.7047,
+      "test_macro_f1": 0.7046,
+      "threshold": 0.95,
+      "coverage_at_threshold": 0.1979,
+      "precision_at_threshold": 0.9632,
       "dev_accuracy": 1.0,
       "dev_top2": 1.0,
       "dev_errors": [],
-      "cpu_ms_per_query": 4.1
+      "cpu_ms_per_query": 3.98
     },
     "dl_e5_small": {
-      "test_accuracy": 0.8245,
-      "test_macro_f1": 0.8175,
+      "test_accuracy": 0.8104,
+      "test_macro_f1": 0.8061,
       "threshold": 0.0,
       "coverage_at_threshold": 1.0,
-      "precision_at_threshold": 0.8245,
+      "precision_at_threshold": 0.8104,
       "dev_accuracy": 0.9667,
       "dev_top2": 0.9667,
       "dev_errors": [
         {
-          "no": 29,
-          "masked": "OYUNCUADI oyuncusnun isi haritasini cikar",
-          "expected": "out_of_scope",
-          "predicted": "watchlist_remove",
-          "p": 0.983
+          "no": 3,
+          "masked": "23 yas alti fiziksel olarak guclu fizisel ozellikerli yerinde KULUPADI klasmaninda oyunculari balkanlardan sirala",
+          "expected": "find_players",
+          "predicted": "team_analysis",
+          "p": 0.959
         }
       ],
-      "cpu_ms_per_query": 64.54
+      "cpu_ms_per_query": 39.34
     },
     "dl_e5_embed_logreg": {
-      "test_accuracy": 0.8161,
-      "test_macro_f1": 0.8152,
-      "threshold": 0.85,
-      "coverage_at_threshold": 0.4594,
-      "precision_at_threshold": 0.9524,
-      "dev_accuracy": 0.9333,
-      "dev_top2": 0.9667,
-      "dev_errors": [
-        {
-          "no": 12,
-          "masked": "guncel avrupa liglerinde basari sirasinin ilk siralarinda atiyorum ilk 5 sirasinda olan takimlarin dizlisleri oyun felsefeleri ve hangi oyuncularla nasil oynadiklarini bana soyle",
-          "expected": "out_of_scope",
-          "predicted": "tactical_advice",
-          "p": 0.505
-        },
-        {
-          "no": 29,
-          "masked": "OYUNCUADI oyuncusnun isi haritasini cikar",
-          "expected": "out_of_scope",
-          "predicted": "player_profile",
-          "p": 0.273
-        }
-      ],
-      "cpu_ms_per_query": 19.31
+      "test_accuracy": 0.7635,
+      "test_macro_f1": 0.7623,
+      "threshold": 0.9,
+      "coverage_at_threshold": 0.2911,
+      "precision_at_threshold": 0.9642,
+      "dev_accuracy": 1.0,
+      "dev_top2": 1.0,
+      "dev_errors": [],
+      "cpu_ms_per_query": 38.8
     },
     "ensemble_ml_dl": {
-      "test_accuracy": 0.8302,
-      "test_macro_f1": 0.8236,
+      "test_accuracy": 0.8151,
+      "test_macro_f1": 0.8114,
       "threshold": 0.0,
       "coverage_at_threshold": 1.0,
-      "precision_at_threshold": 0.8302,
-      "dev_accuracy": 0.9667,
+      "precision_at_threshold": 0.8151,
+      "dev_accuracy": 1.0,
       "dev_top2": 1.0,
-      "dev_errors": [
-        {
-          "no": 29,
-          "masked": "OYUNCUADI oyuncusnun isi haritasini cikar",
-          "expected": "out_of_scope",
-          "predicted": "watchlist_remove",
-          "p": 0.607
-        }
-      ],
-      "cpu_ms_per_query": 69.4
+      "dev_errors": [],
+      "cpu_ms_per_query": 48.76
     }
   },
   "n_train": 6400,

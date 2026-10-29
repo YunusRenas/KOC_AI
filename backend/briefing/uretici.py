@@ -12,6 +12,7 @@ from psycopg2.extras import execute_values
 
 from briefing.fotograf import fotograf_yaz, fotograflar, onceki_fotograflar
 from briefing.kurallar import olaylar
+from features.injury_types import normalize_injury
 
 
 logger = logging.getLogger(__name__)
@@ -68,6 +69,9 @@ def uret(conn, oyuncu_idleri=None, bugun=None):
         for pid, liste in bulunan.items():
             for o in liste:
                 ayrinti = _kulup_ayrintisi(cur, pid, o, bugun) if o.type == "club_change" else o.details
+                if o.type.startswith("injury_") and "injury_raw" in ayrinti:
+                    bolge, tur = normalize_injury(ayrinti["injury_raw"])
+                    ayrinti = {**ayrinti, "body_part": bolge, "category": tur}
                 satirlar.append((pid, o.type, o.happened_on, json.dumps(ayrinti, ensure_ascii=False),
                                  f"{pid}:{o.dedup_key}"))
 

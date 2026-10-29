@@ -106,4 +106,8 @@ export const api = {
   assistantAsk: (question, context) => apiPost("/api/v2/assistant/ask", { question, context }),
   assistantFeedback: (govde) => apiPost("/api/v2/assistant/feedback", govde),
   assistantStats: (days, opts) => apiGet("/api/v2/assistant/stats", { days }, opts),
+  briefing: (opts) => apiGet("/api/v2/briefing", null, opts),
+  briefingUnread: (opts) => apiGet("/api/v2/briefing/unread", null, opts),
+  briefingRead: (upto) => apiPost("/api/v2/briefing/read", { upto }),
+  briefingMyClub: (clubId) => gonder("PUT", "/api/v2/briefing/my-club", { club_id: clubId ?? null }),
 };

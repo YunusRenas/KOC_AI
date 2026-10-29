@@ -2,7 +2,7 @@ import { createBrowserRouter, Navigate } from "react-router";
 
 import Shell from "./layout/Shell.jsx";
 import {
-  LazyComparePage, LazyDataHealthPage, LazyDiscoverPage, LazyLegacyPage, LazyOpponentPage, LazyPlayerPage,
+  LazyBriefingPage, LazyComparePage, LazyDataHealthPage, LazyDiscoverPage, LazyLegacyPage, LazyOpponentPage, LazyPlayerPage,
   LazyRulesPage, LazyWatchlistPage,
 } from "./lazyPages.jsx";
 import NotFoundPage from "./pages-v2/NotFoundPage.jsx";
@@ -22,6 +22,7 @@ export const router = createBrowserRouter([
       { path: "rakip", element: <LazyOpponentPage /> },
       { path: "kurallar", element: <LazyRulesPage /> },
       { path: "veri", element: <LazyDataHealthPage /> },
+      { path: "brifing", element: <LazyBriefingPage /> },
       { path: "*", element: <NotFoundPage /> },
     ],
   },

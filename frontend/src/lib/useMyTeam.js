@@ -1,5 +1,7 @@
 import { useState } from "react";
 
+import { api } from "../api/client";
+
 const ANAHTAR = "koc-takimim";
 
 // Panel gibi uzun ömürlü bileşenler her kullanımda taze okur (başka sayfada değişmiş olabilir)
@@ -12,8 +14,14 @@ export function kendiTakimim() {
   }
 }
 
+// Sunucu da bilmeli: her sabahki hafif güncelleme kadroyu oradan alır (brifing, 8.6).
+// Hata yutulur; açılışta Shell yeniden gönderir.
+export function takimiSunucuyaBildir(takim) {
+  api.briefingMyClub(takim?.id ?? null).catch(() => {});
+}
+
 // Koçun kendi takımı ({id, name}): bu tarayıcıda hatırlanır. Kullanıcı hesapları gelince
-// (Aşama 10) sunucuya taşınacak.
+// (Aşama 10) tamamen sunucuya taşınacak.
 export function useMyTeam() {
   const [takim, setTakim] = useState(kendiTakimim);
 
@@ -24,6 +32,7 @@ export function useMyTeam() {
       /* depolama kapalı: sadece bu oturumda geçerli */
     }
     setTakim(yeni);
+    takimiSunucuyaBildir(yeni);
   }
 
   return [takim, degistir];

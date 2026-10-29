@@ -1,13 +1,16 @@
 import clsx from "clsx";
-import { Activity, BookOpen, Columns3, Compass, History, MessageSquare, Moon, Search, Star, Sun, Swords } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Activity, Bell, BookOpen, Columns3, Compass, History, MessageSquare, Moon, Search, Star, Sun, Swords } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink, Outlet } from "react-router";
 
+import { api } from "../api/client";
 import AssistantPanel from "../assistant/AssistantPanel";
 import { escPaneliKapatsin } from "../assistant/kisayol";
 import { useSayfaBaglami } from "../assistant/sayfaBaglami";
 import { dilDegistir } from "../i18n";
+import { kendiTakimim, takimiSunucuyaBildir } from "../lib/useMyTeam";
 
 // alt: telefonda alt sekme çubuğunda görünür; diğerleri telefonda üst şeritte simge olur
 const MENU = [
@@ -77,6 +80,26 @@ function Ayarlar({ tema, degistir }) {
   );
 }
 
+// Okunmamış brifing olayları: açılışta, pencereye dönünce ve 5 dakikada bir
+function useOkunmamis() {
+  const sorgu = useQuery({
+    queryKey: ["briefing-unread"],
+    queryFn: ({ signal }) => api.briefingUnread({ signal }),
+    refetchInterval: 5 * 60 * 1000,
+    refetchOnWindowFocus: true,
+  });
+  return sorgu.data?.count ?? 0;
+}
+
+function Rozet({ sayi, className }) {
+  if (!sayi) return null;
+  return (
+    <span aria-hidden className={clsx("num min-w-5 rounded-full bg-accent px-1.5 text-center text-xs font-semibold leading-5 text-accent-ink", className)}>
+      {sayi > 99 ? "99+" : sayi}
+    </span>
+  );
+}
+
 // Asistan paneli: Ctrl+K (Mac'te ⌘K) aç/kapa, Esc kapatır; açılınca imleç soru kutusuna,
 // kapanınca odak açan düğmeye döner
 function useAsistanPaneli() {
@@ -120,6 +143,11 @@ export default function Shell() {
   const [tema, degistir] = useTema();
   const asistan = useAsistanPaneli();
   const baglam = useSayfaBaglami();
+  const okunmamis = useOkunmamis();
+  const brifingEtiket = okunmamis ? t("nav.briefingUnread", { count: okunmamis }) : t("nav.briefing");
+
+  // Hafif güncelleme kadroyu sunucudan okur: tarayıcıdaki takım her açılışta bildirilir
+  useEffect(() => takimiSunucuyaBildir(kendiTakimim()), []);
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[13.5rem_1fr]">
@@ -143,6 +171,22 @@ export default function Shell() {
         </button>
 
         <nav aria-label={t("nav.mainMenu")} className="flex flex-col gap-1">
+          <NavLink
+            to="/brifing"
+            aria-label={brifingEtiket}
+            className={({ isActive }) =>
+              clsx(
+                "mb-2 flex items-center gap-3 rounded-sm px-2.5 py-2 text-[15px]",
+                isActive
+                  ? "bg-accent-soft text-text shadow-[inset_2px_0_0_var(--accent)]"
+                  : "text-muted hover:bg-panel-2 hover:text-text",
+              )
+            }
+          >
+            <Bell className="size-4" aria-hidden />
+            {t("nav.briefing")}
+            <Rozet sayi={okunmamis} className="ml-auto" />
+          </NavLink>
           {MENU.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
@@ -181,6 +225,11 @@ export default function Shell() {
                   aria-expanded={asistan.acik} className={ikonDugme}>
             <MessageSquare className="size-4" aria-hidden />
           </button>
+          <NavLink to="/brifing" aria-label={brifingEtiket} title={brifingEtiket}
+                   className={({ isActive }) => clsx(ikonDugme, "relative", isActive && "text-accent")}>
+            <Bell className="size-4" aria-hidden />
+            <Rozet sayi={okunmamis} className="absolute -right-1 -top-1" />
+          </NavLink>
           {UST_MENU.map(({ to, label, icon: Icon }) => (
             <NavLink key={to} to={to} aria-label={t(label)} title={t(label)}
                      className={({ isActive }) => clsx(ikonDugme, isActive && "text-accent")}>

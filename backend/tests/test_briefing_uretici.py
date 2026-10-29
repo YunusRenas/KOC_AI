@@ -86,7 +86,8 @@ def test_sakatlik_olayi_ve_fotograf_guncellenir(ortam):
     assert rapor["olay"] == 1 and rapor["karsilastirilan"] == 1
     tur, gun, ayrinti, anahtar = olaylari(ortam, pid)[0]
     assert (tur, gun) == ("injury_new", date(2026, 10, 28))
-    assert ayrinti == {"injury_raw": "Knee injury", "until": "2026-11-18"}
+    # Arayüz sakatlığı çevirebilsin diye bölge ve tür eklenir
+    assert ayrinti == {"injury_raw": "Knee injury", "until": "2026-11-18", "body_part": "knee", "category": "unknown"}
     assert anahtar == f"{pid}:injury_new:2026-10-28|Knee injury"
     assert ortam.sql("SELECT injury_key FROM core.player_snapshot WHERE player_id = %s;", (pid,)) == [
         ("2026-10-28|Knee injury",)]

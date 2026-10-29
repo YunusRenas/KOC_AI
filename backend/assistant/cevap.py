@@ -211,8 +211,9 @@ def sakatlik_adi(i, dil):
     if i.get("category") == "illness":
         return "Hastalık" if dil == "tr" else "Illness"
     ham = i.get("injury_raw") or "—"
-    if ham == "unknown injury" and not i.get("body_part"):
-        return "Bilinmeyen sakatlık" if dil == "tr" else "Unknown injury"
+    if not i.get("body_part") or (i.get("body_part") == "general" and i.get("category") == "unknown"):
+        if ham == "unknown injury":
+            return "Bilinmeyen sakatlık" if dil == "tr" else "Unknown injury"
     bolge = BOLGE[dil].get(i.get("body_part"))
     tekrar = i.get("body_part") == "achilles" and i.get("category") == "tendon"
     tur = None if tekrar else SAKATLIK_TURU[dil].get(i.get("category"))
@@ -345,14 +346,24 @@ def _sakatlik(r, e, dil):
                 for i in r["injuries"][:6]]
 
     if dil == "tr":
-        metin = f"{p['name']} son 3 yılda {len(son)} kez sakatlandı; toplam {gun} gün ve {mac} maç kaçırdı."
+        if son:
+            metin = f"{p['name']} son 3 yılda {len(son)} kez sakatlandı; toplam {gun} gün ve {mac} maç kaçırdı."
+        elif r["injuries"]:
+            metin = f"{p['name']} son 3 yılda sakatlanmadı; daha eski sakatlıkları aşağıda."
+        else:
+            metin = f"{p['name']} için kayıtlı sakatlık yok."
         if r.get("current_injury"):
             metin += f" Şu an sakat ({sakatlik_adi(r['current_injury'], dil)})."
         if risk:
             metin += f" Önümüzdeki 12 ayda sakatlanma olasılığı {olasilik(risk['p_injury_365'], dil)}"
             metin += f" (aynı pozisyondakilerin {round(risk['percentile'])}. diliminde)." if risk.get("percentile") is not None else "."
     else:
-        metin = f"{p['name']} has had {len(son)} injuries in the last 3 years, missing {gun} days and {mac} games."
+        if son:
+            metin = f"{p['name']} has had {len(son)} injuries in the last 3 years, missing {gun} days and {mac} games."
+        elif r["injuries"]:
+            metin = f"{p['name']} has had no injuries in the last 3 years; older ones are listed below."
+        else:
+            metin = f"No injuries on record for {p['name']}."
         if r.get("current_injury"):
             metin += f" Currently injured ({sakatlik_adi(r['current_injury'], dil)})."
         if risk:

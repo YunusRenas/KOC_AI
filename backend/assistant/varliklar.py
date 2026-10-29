@@ -315,6 +315,13 @@ def _kulup(aday):
     return None
 
 
+def _tek_kelime_uyar(kok, aday):
+    """Tek kelimelik adda sıkı eşik ve aynı baş harf: yazım hatası baş harfte olmaz.
+    "icardi" → ek sanılıp "icard" → Picard (0,91) olmasın; "osimen" yine Osimhen'i bulsun."""
+
+    return aday.score >= TEK_KELIME_ESIK and any(k[0] == kok[0] for k in normalize(aday.name).split())
+
+
 def _oyuncu(aday, kulup_baglami):
     """(puan, kayıt) ya da (0, belirsizlik) ya da None."""
 
@@ -322,15 +329,16 @@ def _oyuncu(aday, kulup_baglami):
     belirsiz = None
     for kok in _kokler(aday):
         s = oyuncu_bul(kok, kulup_baglami)
-        if s.status == "ok" and (not tek or s.match.score >= TEK_KELIME_ESIK):
+        if s.status == "ok" and (not tek or _tek_kelime_uyar(kok, s.match)):
             return s.match.score, {"id": s.match.id, "name": s.match.name, "club": s.match.club,
                                    "query": aday, "assumed": s.assumed}
-        if (s.status == "ambiguous" and belirsiz is None
-                and (not tek or max(a.score for a in s.candidates) >= TEK_KELIME_ESIK)):
-            belirsiz = s
+        if s.status == "ambiguous" and belirsiz is None:
+            uyanlar = [a for a in s.candidates if not tek or _tek_kelime_uyar(kok, a)]
+            if uyanlar:
+                belirsiz = uyanlar
     if belirsiz is not None:
         return 0.0, {"query": aday, "candidates": [{"id": a.id, "name": a.name, "club": a.club}
-                                                   for a in belirsiz.candidates]}
+                                                   for a in belirsiz]}
     return None
 
 

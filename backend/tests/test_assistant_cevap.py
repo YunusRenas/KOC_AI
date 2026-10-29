@@ -39,6 +39,12 @@ def test_sakatlik_adi_iki_dilli():
                         "tr") == "Aşil tendonu"
     assert sakatlik_adi({"injury_raw": "Flu", "category": "illness"}, "tr") == "Hastalık"
     assert sakatlik_adi({"injury_raw": "Fitness"}, "tr") == "Fitness"     # sınıflandırılamadı → ham metin
+    # Transfermarkt bölgesiz kayıtları "general" + "unknown" olarak gelir (arayüzdeki injuryName ile aynı)
+    assert sakatlik_adi({"injury_raw": "unknown injury", "body_part": "general", "category": "unknown"},
+                        "tr") == "Bilinmeyen sakatlık"
+    assert sakatlik_adi({"injury_raw": "Neck injury", "body_part": "general", "category": "unknown"},
+                        "tr") == "Neck injury"
+    assert sakatlik_adi({"injury_raw": "Knee injury", "body_part": "knee", "category": "unknown"}, "tr") == "Diz"
 
 
 def test_profil_cumlesi_ve_kulupsuz_oyuncu():
@@ -66,6 +72,19 @@ def test_sakatlik_cevabi_son_uc_yil_ve_risk():
     assert "%42" in tr["text"] and "80. diliminde" in tr["text"]
     assert tr["items"][0]["label"].endswith("Arka adale (kas)")
     assert "Hamstring (muscle)" in cevapla(c("player_injuries", r), "en")["items"][0]["label"]
+
+
+def test_sakatlik_cevabi_son_uc_yilda_yoksa_eskileri_belirtir():
+    eski = (date.today() - timedelta(days=5 * 365)).isoformat()
+    r = {"ok": True, "player": OYUNCU, "current_injury": None, "injury_risk": None,
+         "injuries": [{"date_from": eski, "injury_raw": "Knee injury", "body_part": "knee", "days_out": 90,
+                       "games_missed": 15}]}
+    tr = cevapla(c("player_injuries", r), "tr")["text"]
+    assert tr == "Kerem Aktürkoğlu son 3 yılda sakatlanmadı; daha eski sakatlıkları aşağıda."
+    en = cevapla(c("player_injuries", r), "en")["text"]
+    assert en == "Kerem Aktürkoğlu has had no injuries in the last 3 years; older ones are listed below."
+    hic = cevapla(c("player_injuries", {**r, "injuries": []}), "tr")["text"]
+    assert hic == "Kerem Aktürkoğlu için kayıtlı sakatlık yok."
 
 
 def test_karsilastirma_ve_benzer_ekleri():

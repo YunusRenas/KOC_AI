@@ -25,6 +25,7 @@ def sahte_dizin(monkeypatch):
         (6, "Lamine Yamal", 40, "FC Barcelona", 200_000_000),
         (7, "Hakan Atış", 50, "Kocaelispor", 300_000),
         (8, "Lis Behrami", 60, "Ballkani", 200_000),
+        (9, "Hugo Picard", 80, "ESTAC Troyes", 1_000_000),
     ]
     d.oyuncular = [(i, ad, normalize(ad), k, ka, v) for i, ad, k, ka, v in oyuncular]
     d.kulupler = [(10, "Fenerbahçe", {"fenerbahce"}, 300_000_000), (40, "FC Barcelona", {"fc barcelona"}, 900_000_000),
@@ -93,6 +94,14 @@ def test_belirsiz_ad_sorun_olarak_doner(sahte_dizin):
     v = cikar("irfancan kaç maç oynadı", BUGUN)
     assert v.players == [] and v.problems[0]["reason"] == "ambiguous"
     assert {c["id"] for c in v.problems[0]["candidates"]} == {1, 2}
+
+
+def test_tek_kelimede_bas_harfi_tutmayan_benzerlik_ad_sayilmaz(sahte_dizin):
+    # Dizinde Icardi yok; ek sanılıp soyulan "icard", Picard'a 0,91 benzese de baş harf farklı
+    v = cikar("Icardi'nin sakatlıkları ne?", BUGUN)
+    assert v.players == [] and v.problems == []
+    # Baş harf tutan yazım hatası yine bulunur
+    assert [p["id"] for p in cikar("osimenin sakatlıkları ne", BUGUN).players] == [3]
 
 
 def test_izleme_listesi_kelimeleri_ad_degil(sahte_dizin):

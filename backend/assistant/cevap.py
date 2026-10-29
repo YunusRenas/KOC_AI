@@ -39,6 +39,12 @@ def _okunus(ad):
     return ad.replace("I", "ı").replace("İ", "i").lower()
 
 
+def _say(n, tekil, cogul=None):
+    """İngilizce adet: "1 game", "3 games", "2 penalties"."""
+
+    return f"{'?' if n is None else n} {tekil if n == 1 else cogul or tekil + 's'}"
+
+
 def ek(ad, tur):
     """tur: "de" (bulunma), "in" (ilgi), "e" (yönelme), "si" (iyelik: golün %40'ı)."""
 
@@ -270,7 +276,7 @@ def _profil(r, e, dil):
         if "contract" in konu or not konu:
             cumleler.append(f"Contract until {sozlesme}.")
         if "position" in konu and r.get("positions"):
-            cumleler.append("Positions: " + ", ".join(f"{x['label']} ({x['matches']} games)" for x in r["positions"][:4]) + ".")
+            cumleler.append("Positions: " + ", ".join(f"{x['label']} ({_say(x['matches'], 'game')})" for x in r["positions"][:4]) + ".")
         if r.get("current_injury"):
             cumleler.append(f"Currently injured: {sakatlik_adi(r['current_injury'], dil)}.")
     return {"text": " ".join(cumleler), "link": _oyuncu_link(p)}
@@ -319,10 +325,10 @@ def _istatistik(r, e, dil, soru):
         elif istenen and not satirlar:
             metin += " İstediğin istatistik bu ligde kaydedilmiyor."
     else:
-        metin = (f"{p['name']} played {son['matches']} matches in the last year ({son['minutes']} minutes), "
-                 f"with {son['goals']} goals and {son['assists']} assists.")
+        metin = (f"{p['name']} played {_say(son['matches'], 'match', 'matches')} in the last year ({son['minutes']} minutes), "
+                 f"with {_say(son['goals'], 'goal')} and {_say(son['assists'], 'assist')}.")
         if sezon and gol is not None:
-            metin += (f" This season ({sezon.get('season')}): {gol} goals and {asist} assists "
+            metin += (f" This season ({sezon.get('season')}): {_say(gol, 'goal')} and {_say(asist, 'assist')} "
                       f"in {sezon.get('minutes') or 0} minutes.")
         elif sezon:
             metin += f" This season ({sezon.get('season')}): {sezon.get('minutes') or 0} minutes."
@@ -342,7 +348,7 @@ def _sakatlik(r, e, dil):
     risk = r.get("injury_risk")
     satirlar = [{"label": f"{tarih(i['date_from'], dil)}: {sakatlik_adi(i, dil)}",
                  "detail": (f"{i.get('days_out') or '?'} gün, {i.get('games_missed') or 0} maç" if dil == "tr"
-                            else f"{i.get('days_out') or '?'} days, {i.get('games_missed') or 0} games")}
+                            else f"{_say(i.get('days_out'), 'day')}, {_say(i.get('games_missed') or 0, 'game')}")}
                 for i in r["injuries"][:6]]
 
     if dil == "tr":
@@ -359,7 +365,8 @@ def _sakatlik(r, e, dil):
             metin += f" (aynı pozisyondakilerin {round(risk['percentile'])}. diliminde)." if risk.get("percentile") is not None else "."
     else:
         if son:
-            metin = f"{p['name']} has had {len(son)} injuries in the last 3 years, missing {gun} days and {mac} games."
+            metin = (f"{p['name']} has had {_say(len(son), 'injury', 'injuries')} in the last 3 years, "
+                     f"missing {_say(gun, 'day')} and {_say(mac, 'game')}.")
         elif r["injuries"]:
             metin = f"{p['name']} has had no injuries in the last 3 years; older ones are listed below."
         else:
@@ -387,8 +394,8 @@ def _goller(r, e, dil):
         if s["unordered"]:
             metin += f" {s['unordered']} golün dakikası bilinmediği için sırası hesaplanamadı."
     else:
-        metin = (f"{p['name']} scored {s['goals']} goals in the last {gun} days: {s['non_penalty']} non-penalty, "
-                 f"{s['penalty']} penalties. {s['first_team_goal']} were the team's first goal, {s['second_team_goal']} the second. "
+        metin = (f"{p['name']} scored {_say(s['goals'], 'goal')} in the last {gun} days: {s['non_penalty']} non-penalty, "
+                 f"{_say(s['penalty'], 'penalty', 'penalties')}. {s['first_team_goal']} were the team's first goal, {s['second_team_goal']} the second. "
                  f"Score-changing goals: {s['score_changing']} ({s['equalizers']} equalisers, {s['go_ahead']} go-ahead); "
                  f"{s['winners']} winners.")
     satirlar = [{"label": f"{tarih(g['date'], dil)} – {g['opponent']}",
@@ -476,12 +483,12 @@ def _takim(r, e, dil, baslik_onek=""):
         if kilit and ("key_players" in konu or not konu or baslik_onek):
             cumleler.append(f"Öne çıkanlar: {kilit}.")
     else:
-        cumleler.append(f"{baslik_onek}{k['name']}: {s['w']}W-{s['d']}D-{s['l']}L in the last {s['matches']} matches, "
+        cumleler.append(f"{baslik_onek}{k['name']}: {s['w']}W-{s['d']}D-{s['l']}L in the last {_say(s['matches'], 'match', 'matches')}, "
                         f"{s['goals_for']} scored, {s['goals_against']} conceded.")
         if s.get("coach") and ("coach" in konu or not konu or baslik_onek):
             cumleler.append(f"Coach: {s['coach']}.")
         if en_cok and ("formation" in konu or not konu or baslik_onek):
-            cumleler.append(f"Most used formation: {en_cok['formation']} ({en_cok['matches']} matches).")
+            cumleler.append(f"Most used formation: {en_cok['formation']} ({_say(en_cok['matches'], 'match', 'matches')}).")
         if xi and ("probable_xi" in konu or "formation" in konu):
             cumleler.append(f"Probable XI ({xi['formation']}): " + ", ".join(o["name"] for o in xi["players"]) + ".")
         if kilit and ("key_players" in konu or not konu or baslik_onek):
@@ -578,7 +585,7 @@ def _izleme(r, e, dil):
                  euro(o.get("market_value_eur"), dil), "link": f"/oyuncular/{o['id']}"} for o in oyuncular]
     uyarili = sum(1 for o in oyuncular if o["alerts"])
     metin = (f"İzleme listende {len(oyuncular)} oyuncu var; {uyarili} tanesinde dikkat gerektiren durum var."
-             if dil == "tr" else f"{len(oyuncular)} players on your watchlist; {uyarili} need attention.")
+             if dil == "tr" else f"{_say(len(oyuncular), 'player')} on your watchlist; {uyarili} need attention.")
     return {"text": metin, "items": satirlar, "link": "/izleme"}
 
 
@@ -698,6 +705,14 @@ def cevapla(c, dil="tr", soru=""):
                 "choices": [{"query": sorun["query"], "id": a["id"], "label": f"{a['name']} ({a.get('club') or '—'})"}
                             for a in sorun["candidates"]]}
     if durum == "need_entity":
+        bilinmeyen = e.get("unknown_words") or []
+        if c["missing"] == "player" and bilinmeyen:
+            ad = " ".join(bilinmeyen[:3]).title()
+            return {"text": (f"\"{ad}\" adında bir oyuncu bulamadım; takip ettiğimiz 30 ligde oynamıyor olabilir. "
+                             "Adı farklı yazmayı dener misin?" if dil == "tr"
+                             else f"I couldn't find a player called \"{ad}\"; they may not play in the 30 leagues "
+                                  "we track. Could you try another spelling?"),
+                    "suggestions": oneriler}
         return {"text": EKSIK[dil][c["missing"]], "suggestions": oneriler}
     if niyet == "greeting_help":
         return {"text": YARDIM[dil], "suggestions": ORNEKLER[dil]}

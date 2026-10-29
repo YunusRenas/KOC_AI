@@ -26,13 +26,16 @@ def test_kaydet_ve_istatistik(sahip):
     a = kaydet(sahip, "vedat muriqi kaç gol attı", "tr", "player:1", "player_goals", 0.97, "ok", "player_goals", 120)
     kaydet(sahip, "asdfgh", "tr", None, "player_info", 0.31, "unclear", None, 40)
     kaydet(sahip, "sakatlıkları ne", "tr", None, "injury_history", 0.95, "need_entity", None, 60)
+    kaydet(sahip, "hangisi daha iyi", "tr", None, "out_of_scope", 0.5, "out_of_scope", None, 60)
     assert isinstance(a, int)
     s = istatistik(sahip, 30)
     assert s["days"] == 30
-    assert s["summary"] == {"questions": 3, "understood_pct": pytest.approx(2 / 3), "thumbs_up": 0,
-                            "thumbs_down": 0, "avg_ms": 73}
-    assert [(u["question"], u["kind"]) for u in s["unclear"]] == [("sakatlıkları ne", "need_entity"), ("asdfgh", "unclear")]
-    assert s["unclear"][1]["confidence"] == pytest.approx(0.31) and s["unclear"][1]["intent"] == "player_info"
+    # Kapsam dışı da anlaşılmayan sayılır (koç cevap alamadı); eksik ad anlaşılmış sayılır
+    assert s["summary"] == {"questions": 4, "understood_pct": pytest.approx(2 / 4), "thumbs_up": 0,
+                            "thumbs_down": 0, "avg_ms": 70}
+    assert [(u["question"], u["kind"]) for u in s["unclear"]] == [
+        ("hangisi daha iyi", "out_of_scope"), ("sakatlıkları ne", "need_entity"), ("asdfgh", "unclear")]
+    assert s["unclear"][2]["confidence"] == pytest.approx(0.31) and s["unclear"][2]["intent"] == "player_info"
 
 
 def test_geri_bildirim_gunceller_ve_temizler(sahip):

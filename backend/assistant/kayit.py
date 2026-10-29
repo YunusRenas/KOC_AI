@@ -55,7 +55,7 @@ def istatistik(owner, days):
         with conn.cursor() as cur:
             cur.execute(
                 f"""
-                SELECT count(*), count(*) FILTER (WHERE status <> 'unclear'), round(avg(ms)),
+                SELECT count(*), count(*) FILTER (WHERE status NOT IN ('unclear', 'out_of_scope')), round(avg(ms)),
                        count(*) FILTER (WHERE rating = 1), count(*) FILTER (WHERE rating = -1)
                 FROM core.assistant_log WHERE {_ARALIK};
                 """, p)

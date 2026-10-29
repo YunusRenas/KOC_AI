@@ -13,7 +13,8 @@ import threading
 from dataclasses import asdict, dataclass, field
 
 from assistant.araclar import calistir
-from assistant.varliklar import cikar
+from assistant.veri_uret import bilinen_kelimeler
+from assistant.varliklar import _EKLER, KULUP_ETIKETI, OYUNCU_ETIKETI, cikar, ek_soy, sozlukte
 
 
 OYUNCU_NIYETLERI = {"player_profile", "player_stats", "player_injuries", "player_goals",
@@ -24,6 +25,26 @@ _UCUZ = re.compile(r"\b(ucuz\w*|cheap\w*|daha az|uygun fiyat\w*|butce\w*|budget)
 _BIZ = re.compile(r"\b(biz|bizim|takimim\w*|takimimiz\w*|we|us|our)\b")
 
 _tahminci, _kilit = None, threading.Lock()
+
+
+def _bilinen(kelime):
+    return (kelime in (OYUNCU_ETIKETI, KULUP_ETIKETI) or kelime in _EKLER or sozlukte(kelime)
+            or any(k in bilinen_kelimeler() for k in ek_soy(kelime)))
+
+
+def bilinmeyen_kelimeler(maske):
+    """Ne soru sözlüğünde ne eğitim şablonlarında geçen kelimeler: bulunamayan ad adayı ("icardi")."""
+
+    return [k for k in maske.split() if not _bilinen(k)]
+
+
+def anlamsiz(v):
+    """Ad, kulüp, filtre yok ve hiçbir kelime bilinmiyor ("asdfgh"). Niyet modeli her yazıya
+    bir niyet uydurur; bu sorular "anlaşılmadı" sayılır."""
+
+    if v.players or v.clubs or v.problems or v.filters:
+        return False
+    return len(bilinmeyen_kelimeler(v.masked)) == len(v.masked.split())
 
 
 def tahminci():
@@ -175,11 +196,12 @@ def sor(metin, baglam=None):
     niyet, guven = tahmin[0]
 
     varliklar = {"players": v.players, "clubs": v.clubs, "problems": v.problems, "filters": v.filters,
-                 "aspects": v.aspects, "last_n": v.last_n, "minute_from": v.minute_from}
+                 "aspects": v.aspects, "last_n": v.last_n, "minute_from": v.minute_from,
+                 "unknown_words": bilinmeyen_kelimeler(v.masked)}
     cevap = Cevap(niyet, round(guven, 3), "ok", alternatives=[(n, round(p, 3)) for n, p in tahmin[1:]],
                   entities=varliklar, context=baglam)
 
-    if guven < model.esik:
+    if guven < model.esik or anlamsiz(v):
         cevap.status = "unclear"
         return cevap
 

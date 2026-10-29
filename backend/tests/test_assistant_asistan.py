@@ -131,3 +131,26 @@ def test_belirsiz_ad_etiketin_oyuncusuna_dusmez():
     y = v([5])
     y.problems = [belirsiz]
     assert karar("compare_players", y, "", {"player_ids": [1, 2], "player_id": 9}) == (None, "two_players")
+
+
+def test_anlamsiz_yazi_taninan_kelime_yoksa():
+    from assistant.asistan import anlamsiz
+
+    def v(maske, **alan):
+        return Varliklar(masked=maske, **alan)
+
+    assert anlamsiz(v("asdfgh")) and anlamsiz(v("qwerty zxcv"))
+    # Şablonlarda geçen selam/teşekkür ve adsız takip soruları anlamlı
+    for maske in ("merhaba", "naber", "thanks", "hi", "nereli", "hangisi daha iyi", "how old is he", "kac yasinda"):
+        assert not anlamsiz(v(maske)), maske
+    # Ad ya da kulüp yakalandıysa ya da kural bir filtre çıkardıysa anlamsız değil
+    assert not anlamsiz(v("OYUNCUADI"))
+    assert not anlamsiz(v("xyzt", filters={"age_max": 22}))
+
+
+def test_bilinmeyen_kelimeler_ad_adayini_verir():
+    from assistant.asistan import bilinmeyen_kelimeler
+
+    # Kesme işaretinden kalan ek ("nin") ve soru kelimeleri ad adayı değil
+    assert bilinmeyen_kelimeler("icardi nin sakatliklari ne") == ["icardi"]
+    assert bilinmeyen_kelimeler("OYUNCUADI kac yasinda") == []

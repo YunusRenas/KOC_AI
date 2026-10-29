@@ -327,7 +327,12 @@ def _oyuncu(aday, kulup_baglami):
 
     tek = len(aday.split()) == 1
     belirsiz = None
+    son = aday.split()[-1]
     for kok in _kokler(aday):
+        # Adda tek ek soyulur: "barselonanin" → barselona (+nin); "mertensin" → mert (+ensin) olmaz
+        kalan = son[len(kok.split()[-1]):]
+        if kalan and kalan not in _EKLER:
+            continue
         s = oyuncu_bul(kok, kulup_baglami)
         if s.status == "ok" and (not tek or _tek_kelime_uyar(kok, s.match)):
             return s.match.score, {"id": s.match.id, "name": s.match.name, "club": s.match.club,

@@ -2,7 +2,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from assistant.cevap import cevapla, ek, euro, sakatlik_adi, yuzde
+from assistant.cevap import _say, cevapla, ek, euro, sakatlik_adi, yuzde
 
 
 def c(tool, result, intent=None, status="ok", **kw):
@@ -85,6 +85,26 @@ def test_sakatlik_cevabi_son_uc_yilda_yoksa_eskileri_belirtir():
     assert en == "Kerem Aktürkoğlu has had no injuries in the last 3 years; older ones are listed below."
     hic = cevapla(c("player_injuries", {**r, "injuries": []}), "tr")["text"]
     assert hic == "Kerem Aktürkoğlu için kayıtlı sakatlık yok."
+
+
+def test_bulunamayan_ad_cevapta_anilir():
+    c = {"status": "need_entity", "intent": "player_injuries", "missing": "player", "confidence": 0.7,
+         "alternatives": [], "entities": {"unknown_words": ["icardi"]}}
+    assert cevapla(c, "tr")["text"].startswith("\"Icardi\" adında bir oyuncu bulamadım")
+    assert cevapla(c, "en")["text"].startswith("I couldn't find a player called \"Icardi\"")
+    # Bilinmeyen kelime yoksa eski soru
+    assert cevapla({**c, "entities": {}}, "tr")["text"] == "Hangi oyuncuyu kastettiğini anlayamadım; adını yazar mısın?"
+
+
+def test_ingilizce_tekil_cogul():
+    assert _say(1, "game") == "1 game" and _say(3, "game") == "3 games" and _say(0, "goal") == "0 goals"
+    assert _say(2, "penalty", "penalties") == "2 penalties" and _say(None, "game") == "? games"
+    r = {"ok": True, "player": OYUNCU, "current_injury": None, "injury_risk": None,
+         "injuries": [{"date_from": date.today().isoformat(), "injury_raw": "Knee injury", "body_part": "knee",
+                       "category": "unknown", "days_out": 1, "games_missed": 1}]}
+    en = cevapla(c("player_injuries", r), "en")
+    assert "1 injury in the last 3 years, missing 1 day and 1 game." in en["text"]
+    assert en["items"][0]["detail"] == "1 day, 1 game"
 
 
 def test_karsilastirma_ve_benzer_ekleri():

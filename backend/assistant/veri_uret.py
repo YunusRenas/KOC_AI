@@ -13,6 +13,7 @@ Doğrulama sızıntısız olsun diye şablonlar (cümle kalıpları) eğitim/tes
 
 import random
 import re
+from functools import lru_cache
 
 from assistant.varliklar import KULUP_ETIKETI, OYUNCU_ETIKETI, _hazirla, ondalik_geri
 
@@ -207,6 +208,44 @@ NIYETLER = {
     ],
 }
 
+# Adsız takip soruları: oyuncu/takım sayfa etiketinden ya da sohbetin önceki sorusundan gelir
+# ("Kerem'in sakatlıkları?" → "peki kaç yaşında?"; karşılaştırma sayfasında "hangisi daha iyi?")
+ADSIZ = {
+    "player_profile": [
+        "[peki|] kaç yaşında", "[yaşı|boyu] kaç", "hangi takımda oynuyor", "[piyasa değeri|değeri] ne kadar",
+        "sözleşmesi ne zaman bitiyor", "hangi [mevkide|pozisyonda] oynuyor", "nereli", "[sağ|sol] ayaklı mı",
+        "nasıl bir oyuncu", "hakkında bilgi ver", "how old is he", "what is his market value",
+        "where does he play", "when does his contract end",
+    ],
+    "player_stats": [
+        "bu sezon [nasıl gidiyor|kaç gol attı|kaç asist yaptı]", "[istatistiklerini|sayılarını] göster",
+        "kaç maça çıktı", "[son 5 maçta|son 10 maçta] nasıl oynadı", "reytingi kaç", "kaç dakika oynadı",
+        "how many goals this season", "show his stats",
+    ],
+    "player_injuries": [
+        "sakatlık geçmişi", "[sık|çok] sakatlanıyor mu", "en son ne zaman sakatlandı", "şu an sakat mı",
+        "sakatlık riski [ne|yüksek mi]", "injury history", "is he injury prone",
+    ],
+    "player_goals": [
+        "gollerinin kaçı penaltı", "golleri hangi dakikalarda geldi", "kaç golü [kafayla|penaltıdan] attı",
+        "how many of his goals were penalties",
+    ],
+    "compare_players": [
+        "hangisi daha iyi", "[ikisinden|bu ikisinden] hangisi daha [iyi|verimli|uygun]", "kim daha iyi",
+        "artıları [ve|] eksileri [ne|neler]", "ikisini karşılaştır", "aralarındaki fark ne",
+        "which one is better", "pros and cons", "compare them",
+    ],
+    "similar_players": [
+        "benzer oyuncular", "[ona|buna] benzer [ama daha ucuz|] oyuncu [bul|öner]",
+        "yerine kimi [alabiliriz|önerirsin]", "similar players", "find a cheaper alternative",
+    ],
+    "team_analysis": [
+        "hangi dizilişle oynuyor", "nasıl bir taktikle karşımıza çıkacak", "how do they play",
+    ],
+}
+for _niyet, _sablonlar in ADSIZ.items():
+    NIYETLER[_niyet] = NIYETLER[_niyet] + _sablonlar
+
 DOLGU = {
     "YAS": ["23 yaş altı", "21 yaş altı", "u23", "u21", "25 yaşından küçük", "genç", "20 yaş altı", "under 23",
             "30 yaş üstü", "22-26 yaş arası", "19 yaşındaki", "young"],
@@ -257,6 +296,21 @@ ON_DOLGU = ["hocam", "acaba", "bana", "merak ediyorum", "bir bakar mısın", "s�
             "peki", "bir de", "please", "can you tell me", "i want to know"]
 SON_DOLGU = ["lütfen", "acaba", "bana söyle", "detaylı", "kısaca", "detaylı olarak anlat", "bilgi ver",
              "merak ediyorum", "please", "thanks"]
+
+
+@lru_cache(maxsize=1)
+def bilinen_kelimeler():
+    """Şablonlarda, dolgularda ve dolgu değerlerinde geçen bütün kelimeler (normalleştirilmiş).
+    Asistan, bunların ve soru sözlüğünün hiçbirine dokunmayan yazıyı anlamsız sayar ("asdfgh")."""
+
+    parcalar = [s for liste in NIYETLER.values() for s in liste] + ON_DOLGU + SON_DOLGU
+    parcalar += [d for degerler in DOLGU.values() for d in degerler]
+    kelimeler = set()
+    for parca in parcalar:
+        acik = _SECENEK.sub(lambda m: " ".join(m.group(1).split("|")), parca)
+        acik = _YER_TUTUCU.sub(" ", re.sub(r"\{\w+\}", " ", acik))
+        kelimeler.update(_hazirla(acik).split())
+    return frozenset(kelimeler)
 
 
 def ornek(sablon, rng, hata_orani=0.06, dolgu_orani=0.3):

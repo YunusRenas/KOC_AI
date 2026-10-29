@@ -1,7 +1,7 @@
 // Vücut haritası bölge özeti testi (npm test)
 import assert from "node:assert/strict";
 
-import { BOLGELER, bolgeOzeti, pencereBaslangici } from "../src/lib/vucut.js";
+import { BOLGELER, bolgeOzeti, govdeYolu, pencereBaslangici } from "../src/lib/vucut.js";
 
 const kayitlar = [
   { date_from: "2026-02-18", days_out: 12, body_part: "calf", category: "muscle" },
@@ -36,3 +36,10 @@ for (const k of ["knee", "hamstring", "calf", "achilles", "ankle", "groin", "thi
                  "shoulder", "head", "arm", "abdomen", "chest"]) {
   assert.ok(BOLGELER.some((b) => b.anahtar === k), k);
 }
+
+// Silüet tek parça ve simetrik: tepeden başlar, aynalanmış yarıyla aynı noktada kapanır
+const yol = govdeYolu();
+assert.ok(yol.startsWith("M60 5 C") && yol.endsWith(" 60 5 Z"));
+const sayilar = yol.match(/-?\d+(\.\d+)?/g).map(Number);
+const xler = sayilar.filter((_, i) => i % 2 === 0);
+assert.equal(Math.min(...xler) + Math.max(...xler), 120);

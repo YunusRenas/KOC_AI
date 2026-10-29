@@ -1,57 +1,75 @@
 import clsx from "clsx";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useDomain, useFormat } from "../i18n";
-import { BOLGELER, SILUET } from "../lib/vucut";
+import { BOLGELER, CIZGILER, govdeYolu } from "../lib/vucut";
+
+const GOVDE = govdeYolu();
 
 function Sekil({ s, ...props }) {
-  return s.tip === "ellipse"
-    ? <ellipse cx={s.cx} cy={s.cy} rx={s.rx} ry={s.ry} {...props} />
-    : <rect x={s.x} y={s.y} width={s.w} height={s.h} rx={s.r} {...props} />;
+  if (s.tip === "ellipse") return <ellipse cx={s.cx} cy={s.cy} rx={s.rx} ry={s.ry} {...props} />;
+  if (s.tip === "path") return <path d={s.d} {...props} />;
+  return <rect x={s.x} y={s.y} width={s.w} height={s.h} {...props} />;
 }
 
 function Figur({ gorunum, ozet, secili, onSec }) {
   const { t } = useTranslation();
   const f = useFormat();
   const d = useDomain();
+  const id = useId();
+  const [odak, setOdak] = useState(null);
+  const vurgu = odak ?? secili;
+  const vurguBolge = BOLGELER.find((b) => b.gorunum === gorunum && b.anahtar === vurgu);
 
   return (
     <figure className="text-center">
-      <svg viewBox="0 0 120 260" className="mx-auto h-64 w-auto" role="group" aria-label={t(`player.bodyMap.${gorunum}`)}>
-        <g aria-hidden>
-          {SILUET[gorunum].map((s, i) => <Sekil key={i} s={s} fill="var(--line)" opacity={0.45} />)}
+      <svg viewBox="0 0 120 260" className="mx-auto h-72 w-auto" role="group" aria-label={t(`player.bodyMap.${gorunum}`)}>
+        <defs>
+          <clipPath id={`${id}-govde`}><path d={GOVDE} /></clipPath>
+          {vurguBolge && (
+            <clipPath id={`${id}-vurgu`}>{vurguBolge.sekiller.map((s, i) => <Sekil key={i} s={s} />)}</clipPath>
+          )}
+        </defs>
+        <path d={GOVDE} fill="var(--line)" fillOpacity={0.35} aria-hidden />
+        <g clipPath={`url(#${id}-govde)`}>
+          {BOLGELER.filter((b) => b.gorunum === gorunum && ozet.bolgeler[b.anahtar]).map((b) => {
+            const v = ozet.bolgeler[b.anahtar];
+            const ad = d.bodyPart[b.anahtar] ?? b.anahtar;
+            // Koyuluk: bu penceredeki en uzun süre kaybedilen bölgeye göre
+            const koyuluk = ozet.enCokGun ? 0.3 + 0.7 * (v.gun / ozet.enCokGun) : 0.6;
+            const etiket = t("player.bodyMap.region", { region: ad, count: v.adet, days: f.sayi(v.gun) });
+            const sec = () => onSec(secili === b.anahtar ? null : b.anahtar);
+
+            return (
+              <g key={b.anahtar} role="button" tabIndex={0} aria-label={etiket} aria-pressed={secili === b.anahtar}
+                 className="cursor-pointer focus:outline-none"
+                 onClick={sec} onFocus={() => setOdak(b.anahtar)} onBlur={() => setOdak(null)}
+                 onKeyDown={(e) => {
+                   if (e.key === "Enter" || e.key === " ") {
+                     e.preventDefault();
+                     sec();
+                   }
+                 }}>
+                <title>{etiket}</title>
+                {b.sekiller.map((s, i) => <Sekil key={i} s={s} fill="var(--danger)" fillOpacity={koyuluk} />)}
+              </g>
+            );
+          })}
         </g>
-        {BOLGELER.filter((b) => b.gorunum === gorunum).map((b) => {
-          const v = ozet.bolgeler[b.anahtar];
-          const ad = d.bodyPart[b.anahtar] ?? b.anahtar;
-
-          if (!v) {
-            return <g key={b.anahtar} aria-hidden>{b.sekiller.map((s, i) => <Sekil key={i} s={s} fill="none" />)}</g>;
-          }
-
-          // Koyuluk: bu penceredeki en uzun süre kaybedilen bölgeye göre
-          const koyuluk = ozet.enCokGun ? 0.25 + 0.75 * (v.gun / ozet.enCokGun) : 0.6;
-          const etiket = t("player.bodyMap.region", { region: ad, count: v.adet, days: f.sayi(v.gun) });
-          const sec = () => onSec(secili === b.anahtar ? null : b.anahtar);
-
-          return (
-            <g key={b.anahtar} role="button" tabIndex={0} aria-label={etiket} aria-pressed={secili === b.anahtar}
-               className="cursor-pointer focus:outline-none [&:focus-visible>*]:stroke-accent"
-               onClick={sec}
-               onKeyDown={(e) => {
-                 if (e.key === "Enter" || e.key === " ") {
-                   e.preventDefault();
-                   sec();
-                 }
-               }}>
-              <title>{etiket}</title>
-              {b.sekiller.map((s, i) => (
-                <Sekil key={i} s={s} fill="var(--danger)" fillOpacity={koyuluk}
-                       stroke={secili === b.anahtar ? "var(--accent)" : "none"} strokeWidth={2} />
-              ))}
-            </g>
-          );
-        })}
+        <g fill="none" stroke="var(--line-strong)" strokeWidth={0.7} strokeLinecap="round" aria-hidden
+           className="pointer-events-none">
+          {CIZGILER[gorunum].map((c, i) => <path key={i} d={c} />)}
+          <path d={GOVDE} strokeWidth={1} />
+        </g>
+        {vurguBolge && (
+          // Seçili bölgenin çerçevesi: vücut dışındaki kenarlar silüetten, içerideki sınırlar bölge
+          // şeklinden; ikisi de karşı tarafa kırpılır ki çerçeve kapalı ve uzvun biçiminde olsun
+          <g fill="none" stroke="var(--accent)" strokeWidth={1.6} className="pointer-events-none" aria-hidden>
+            <g clipPath={`url(#${id}-vurgu)`}><path d={GOVDE} /></g>
+            <g clipPath={`url(#${id}-govde)`}>{vurguBolge.sekiller.map((s, i) => <Sekil key={i} s={s} />)}</g>
+          </g>
+        )}
       </svg>
       <figcaption className="text-xs text-muted">{t(`player.bodyMap.${gorunum}`)}</figcaption>
     </figure>

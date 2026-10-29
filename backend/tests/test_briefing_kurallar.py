@@ -125,3 +125,10 @@ def test_sure_durumu():
     assert sure_durumu(gunler, {**dk, gunler[6]: 61})[0] == "regular"
     assert sure_durumu(gunler, {g: 90 for g in gunler[:3]})[0] is None             # önceden düzenli değil
     assert sure_durumu(gunler[:6], dk)[0] is None                                   # 8 maçtan az
+
+
+def test_akla_yatkin_olmayan_deger_degisimi_olay_degil():
+    # '€8.0M' → 8 gibi ayrıştırma hataları: 10 kattan büyük sıçrama gerçek değişim sayılmaz
+    assert olaylar(f(), f(market_value_eur=8), B) == []
+    assert olaylar(f(), f(market_value_eur=150_000_000), B) == []
+    assert olaylar(f(), f(market_value_eur=1_000_000), B)[0].details["pct"] == -90

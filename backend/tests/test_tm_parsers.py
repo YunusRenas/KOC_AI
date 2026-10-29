@@ -26,7 +26,9 @@ def sayfa(ad):
 @pytest.mark.parametrize(
     "metin, beklenen",
     [("€1.62m", 1_620_000), ("€500k", 500_000), ("€1.2bn", 1_200_000_000),
-     ("€45.25m", 45_250_000), ("-", None), ("", None)],
+     ("€45.25m", 45_250_000), ("-", None), ("", None),
+     # Transfermarkt bazı sayfalarda birimi büyük harfle yazıyor
+     ("€8.0M", 8_000_000), ("€600K", 600_000), ("€1.2Bn", 1_200_000_000)],
 )
 def test_piyasa_degeri(metin, beklenen):
     assert parse_piyasa_degeri(metin) == beklenen

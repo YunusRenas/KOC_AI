@@ -80,7 +80,19 @@ def collect_squads(league, client, run):
     return satirlar
 
 
-def collect_injuries(player_ids, client, run):
+def collect_club_squad(club_tm_id, club_name, competition_key, client, max_age):
+    """Tek kulübün detaylı kadrosu (günlük hafif güncelleme için) → collect_squads ile aynı satırlar."""
+
+    oyuncular = parse_squad(client.get_text(f"{BASE}/x/kader/verein/{club_tm_id}/plus/1", max_age=max_age))
+
+    if not oyuncular:
+        raise RuntimeError(f"{club_name}: kadro boş geldi")
+
+    return [{**o, "club_tm_id": club_tm_id, "club_name": club_name, "competition_key": competition_key,
+             "scraped_at": _simdi()} for o in oyuncular]
+
+
+def collect_injuries(player_ids, client, run, max_age=SAKATLIK_MAX_AGE):
     """Oyuncu kimlikleri → sakatlık kayıtları. Sayfalamayı takip eder."""
 
     satirlar = []
@@ -89,12 +101,12 @@ def collect_injuries(player_ids, client, run):
         url = f"{BASE}/x/verletzungen/spieler/{tm_id}"
 
         try:
-            html = client.get_text(url, max_age=SAKATLIK_MAX_AGE)
+            html = client.get_text(url, max_age=max_age)
             kayitlar = parse_injuries(html)
 
             for sayfa in range(2, injury_page_count(html) + 1):
                 kayitlar += parse_injuries(
-                    client.get_text(f"{url}/page/{sayfa}", max_age=SAKATLIK_MAX_AGE)
+                    client.get_text(f"{url}/page/{sayfa}", max_age=max_age)
                 )
         except FetchError as hata:
             run.failed(hata)

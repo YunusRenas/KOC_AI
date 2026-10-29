@@ -93,7 +93,7 @@ def _kadro_sunulmuyor(takim, client):
         return False
 
 
-def collect_players(player_ids, client, run):
+def collect_players(player_ids, client, run, max_age=OYUNCU_MAX_AGE):
     """Oyuncu sayfalarını okur → {veri_adı: satır listesi}."""
 
     sonuc = {ad: [] for ad in OYUNCU_VERILERI}
@@ -101,7 +101,7 @@ def collect_players(player_ids, client, run):
     for fotmob_id in player_ids:
         try:
             oyuncu = parse_player(
-                client.get_text(f"{BASE}/players/{fotmob_id}/x", max_age=OYUNCU_MAX_AGE)
+                client.get_text(f"{BASE}/players/{fotmob_id}/x", max_age=max_age)
             )
         except (FetchError, ParseError) as hata:
             run.failed(f"{fotmob_id}: {hata}")

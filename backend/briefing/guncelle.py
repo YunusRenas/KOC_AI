@@ -1,0 +1,133 @@
+"""Günlük hafif güncelleme: yalnız izleme listesi + kendi kadro oyuncuları.
+
+Kullanım:  python -m briefing.guncelle
+
+Transfermarkt'tan oyuncuların kulüp kadro sayfaları ve sakatlık sayfaları, FotMob'dan oyuncu
+sayfaları çekilir; anlık görüntüler lig dosyalarından ayrı 'HAFIF' anahtarıyla yazılır ve
+yüklenir; ardından yalnız başarıyla güncellenen oyuncular için olay üretilir.
+"""
+
+import logging
+from datetime import date
+
+from db import get_connection
+from ingest.fotmob.collector import OYUNCU_VERILERI, collect_players
+from ingest.http_client import FetchError, PoliteHttpClient
+from ingest.loader import HAFIF, load_hafif
+from ingest.parquet_store import write_snapshot
+from ingest.runs import ingest_run
+from ingest.transfermarkt.collector import collect_club_squad, collect_injuries
+
+from briefing.uretici import uret
+
+
+logger = logging.getLogger(__name__)
+
+HAFIF_MAX_AGE = 12 * 3600       # aynı gün içinde ikinci çalıştırma siteye yeniden gitmesin
+
+
+def son_guncelleme(cur, sadece_basarili=False):
+    """En yeni hafif güncelleme kaydı: {"at", "status"} ya da None."""
+
+    kosul = "AND status IN ('ok', 'partial')" if sadece_basarili else ""
+    cur.execute(f"SELECT coalesce(finished_at, started_at), status FROM core.ingest_runs "
+                f"WHERE source = 'hafif' {kosul} ORDER BY started_at DESC LIMIT 1;")
+    satir = cur.fetchone()
+    return {"at": satir[0], "status": satir[1]} if satir else None
+
+
+def hedef_oyuncular(cur, owner):
+    cur.execute(
+        """
+        SELECT p.id, p.tm_id, p.fotmob_id, p.current_club_id, c.tm_id, c.name, c.competition_key
+        FROM core.players p
+        LEFT JOIN core.clubs c ON c.id = p.current_club_id
+        WHERE p.id IN (SELECT player_id FROM core.watchlist WHERE owner = %s)
+           OR (p.is_active AND p.current_club_id = (SELECT my_club_id FROM core.briefing_state WHERE owner = %s));
+        """,
+        (owner, owner),
+    )
+    alanlar = ("id", "tm_id", "fotmob_id", "club_id", "club_tm_id", "club_name", "competition_key")
+    return [dict(zip(alanlar, r)) for r in cur.fetchall()]
+
+
+def topla(hedef, tm_istemci, fm_istemci, run):
+    """Ağdan toplar. Başarılı = kulübünün kadro sayfasında görüldü ve sakatlık sayfası alındı;
+    FotMob hatası yalnız form/süreyi etkiler, başarıyı bozmaz."""
+
+    kadro, gorulen = [], set()
+    kulupler = {(h["club_tm_id"], h["club_name"], h["competition_key"]) for h in hedef if h["club_tm_id"]}
+
+    for tm_id, ad, lig in sorted(kulupler, key=lambda k: k[0]):
+        try:
+            satirlar = collect_club_squad(tm_id, ad, lig, tm_istemci, HAFIF_MAX_AGE)
+        except (FetchError, RuntimeError) as hata:
+            run.failed(f"{ad}: {hata}")
+            continue
+        kadro += satirlar
+        gorulen |= {int(s["tm_id"]) for s in satirlar}
+        run.ok()
+
+    sakatlik, sakatlik_alinan = [], set()
+    for h in hedef:
+        if not h["tm_id"] or h["tm_id"] not in gorulen:
+            continue
+        once = run.items_ok
+        sakatlik += collect_injuries([h["tm_id"]], tm_istemci, run, max_age=HAFIF_MAX_AGE)
+        if run.items_ok > once:
+            sakatlik_alinan.add(h["tm_id"])
+
+    fotmob = {ad: [] for ad in OYUNCU_VERILERI}
+    fm_idleri = [h["fotmob_id"] for h in hedef if h["fotmob_id"]]
+    if fm_idleri:
+        for ad, satirlar in collect_players(fm_idleri, fm_istemci, run, max_age=HAFIF_MAX_AGE).items():
+            fotmob[ad] += satirlar
+
+    basarili = {h["id"] for h in hedef if h["tm_id"] in sakatlik_alinan}
+    return {"kadro": kadro, "sakatlik": sakatlik, "fotmob": fotmob, "basarili": basarili}
+
+
+def anlik_goruntuleri_yaz(veri, gun):
+    yollar = []
+    if veri["kadro"]:
+        yollar.append(write_snapshot(veri["kadro"], "transfermarkt", "squads", HAFIF, gun))
+    if veri["sakatlik"]:
+        yollar.append(write_snapshot(veri["sakatlik"], "transfermarkt", "injuries", HAFIF, gun))
+    for ad, satirlar in veri["fotmob"].items():
+        if satirlar and ad != "profiles":
+            yollar.append(write_snapshot(satirlar, "fotmob", ad, HAFIF, gun))
+    return yollar
+
+
+def hafif_guncelle(owner="local", tm_istemci=None, fm_istemci=None):
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT pg_try_advisory_lock(hashtext('briefing:hafif'));")
+            if not cur.fetchone()[0]:
+                return {"atlandi": "kilit"}
+        try:
+            with conn.cursor() as cur:
+                hedef = hedef_oyuncular(cur, owner)
+            conn.commit()
+            gun = date.today()
+
+            with ingest_run("hafif", "briefing", owner) as run:
+                veri = topla(hedef, tm_istemci or PoliteHttpClient(min_delay=3.0),
+                             fm_istemci or PoliteHttpClient(min_delay=2.0), run)
+                anlik_goruntuleri_yaz(veri, gun)
+
+            load_hafif(conn, gun)
+            rapor = uret(conn, sorted(veri["basarili"]), gun) if veri["basarili"] else {"olay": 0}
+            return {"hedef": len(hedef), "basarili": len(veri["basarili"]), "olay": rapor["olay"]}
+        finally:
+            with conn.cursor() as cur:
+                cur.execute("SELECT pg_advisory_unlock(hashtext('briefing:hafif'));")
+            conn.commit()
+    finally:
+        conn.close()
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    print(hafif_guncelle())

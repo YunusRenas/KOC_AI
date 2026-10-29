@@ -23,11 +23,12 @@ from db import get_connection
 from features.injury_types import normalize_injury, severity
 from ingest.leagues import BY_KEY, LEAGUES, sync_competitions
 from ingest.matching import match_clubs, match_players, match_players_same_birthday, match_players_same_club
-from ingest.parquet_store import latest_snapshot
+from ingest.parquet_store import latest_snapshot, snapshot_path
 from ingest.runs import ingest_run
 
 
 AKTIFLIK_GUN = 45
+HAFIF = "HAFIF"          # günlük hafif güncellemenin anlık görüntü anahtarı (lig dosyalarından ayrı)
 
 POZISYON_GRUBU = {
     "Goalkeeper": "Goalkeeper",
@@ -499,6 +500,41 @@ def load_league(conn, key):
 
         rapor.update(load_fotmob_details(cur, matches, shots, positions, stats))
         refresh_active_flags(cur)
+
+    conn.commit()
+    return rapor
+
+
+def load_hafif(conn, gun):
+    """Günlük hafif güncellemenin o günkü 'HAFIF' anlık görüntülerini yükler (briefing.guncelle).
+
+    Yalnız o güne ait dosyalar okunur: eski bir hafif dosyanın haftalık taramadan sonra yeniden
+    yüklenip yeni veriyi ezmesi önlenir. TM kadro satırları kulübün kendi ligiyle yüklenir.
+    """
+
+    def oku(source, dataset):
+        yol = snapshot_path(source, dataset, HAFIF, gun)
+        return pd.read_parquet(yol) if yol.exists() else None
+
+    tm, injuries = oku("transfermarkt", "squads"), oku("transfermarkt", "injuries")
+    stats, matches = oku("fotmob", "season_stats"), oku("fotmob", "matches")
+    shots, positions = oku("fotmob", "shots"), oku("fotmob", "positions")
+    rapor = {}
+
+    with conn.cursor() as cur:
+        cur.execute("SELECT pg_advisory_xact_lock(hashtext('loader:core'));")
+
+        if tm is not None and len(tm):
+            rapor["tm_oyuncu"] = sum(load_tm_squad(cur, key, grup, gun)
+                                     for key, grup in tm.groupby("competition_key") if key in BY_KEY)
+
+        if injuries is not None and len(injuries):
+            rapor["sakatlik"] = load_injuries(cur, injuries)
+
+        if stats is not None and len(stats):
+            rapor["sezon_istatistik"] = load_season_stats(cur, stats)
+
+        rapor.update(load_fotmob_details(cur, matches, shots, positions, stats))
 
     conn.commit()
     return rapor

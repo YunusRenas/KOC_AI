@@ -40,15 +40,18 @@ def parse_tarih(metin):
 
 
 def parse_piyasa_degeri(metin):
-    """'€1.62m' → 1620000, '€500k' → 500000, '€1.2bn' → 1200000000, '-' → None."""
+    """'€1.62m' → 1620000, '€500k' → 500000, '€1.2bn' → 1200000000, '-' → None.
 
-    eslesme = re.search(r"€\s*([\d.,]+)\s*(bn|m|k|Th\.)?", metin or "")
+    Birim bazı sayfalarda büyük harfle gelir ('€8.0M'); büyük/küçük harf ayırt edilmez.
+    """
+
+    eslesme = re.search(r"€\s*([\d.,]+)\s*(bn|m|k|th\.)?", metin or "", re.IGNORECASE)
 
     if not eslesme:
         return None
 
     sayi = float(eslesme.group(1).replace(",", "."))
-    carpan = {"bn": 1e9, "m": 1e6, "k": 1e3, "Th.": 1e3}.get(eslesme.group(2), 1)
+    carpan = {"bn": 1e9, "m": 1e6, "k": 1e3, "th.": 1e3}.get((eslesme.group(2) or "").lower(), 1)
 
     return int(round(sayi * carpan))
 

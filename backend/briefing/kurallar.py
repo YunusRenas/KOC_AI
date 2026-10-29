@@ -12,6 +12,7 @@ from datetime import date
 UZAMA_GUN = 7               # sakatlık dönüşü en az bu kadar ileri kayarsa "uzadı"
 SOZLESME_GUN = 183          # sözleşmenin bitmesine bundan az kaldığında bir kez uyarılır
 DEGER_ORAN = 0.10           # piyasa değeri en az bu oranda değişirse
+DEGER_KAT = 10              # bundan büyük sıçrama ayrıştırma hatası sayılır ('€8.0M' → 8)
 FORM_ESIK = 0.6             # son 5 maç reyting ortalaması − sezon ortalaması
 FORM_EN_AZ_MAC = 8          # sezonda 45+ dk oynanmış en az bu kadar maç
 FORM_DAKIKA = 45
@@ -110,9 +111,10 @@ def _deger(eski, yeni, bugun):
     if not eski.market_value_eur or not yeni.market_value_eur:
         return []
 
-    oran = yeni.market_value_eur / eski.market_value_eur - 1
+    kat = yeni.market_value_eur / eski.market_value_eur
+    oran = kat - 1
 
-    if abs(oran) < DEGER_ORAN - 1e-9:
+    if abs(oran) < DEGER_ORAN - 1e-9 or not 1 / DEGER_KAT - 1e-9 <= kat <= DEGER_KAT + 1e-9:
         return []
 
     return [Olay("value_change", bugun,

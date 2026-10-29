@@ -120,7 +120,21 @@ def haftalik(league_keys=None, kaynaklar=("tm", "fm")):
 
         _guvenli("maç verisi yükleme", match_loader.calistir)
 
+    # Brifing olayları (8.6): tüm oyuncuların fotoğrafı yenisiyle karşılaştırılır
+    _guvenli("olay üretici", _olay_uret)
+
     logger.info("Haftalık zincir tamamlandı (%s)", ", ".join(kaynaklar))
+
+
+def _olay_uret():
+    from briefing.uretici import uret
+
+    conn = get_connection()
+
+    try:
+        logger.info("Olay üretici: %s", uret(conn))
+    finally:
+        conn.close()
 
 
 def gunluk(league_keys=None):

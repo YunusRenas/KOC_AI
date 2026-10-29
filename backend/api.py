@@ -47,6 +47,7 @@ from recommend_routes import router as recommend_router
 from watchlist_routes import router as watchlist_router
 from opponent_routes import router as opponent_router
 from taktik_routes import router as taktik_router
+from briefing import zamanlayici as brifing_zamanlayici
 from assistant_routes import onyukle as asistan_onyukle, router as assistant_router
 
 # ============================================================
@@ -57,7 +58,9 @@ from assistant_routes import onyukle as asistan_onyukle, router as assistant_rou
 @asynccontextmanager
 async def _yasam_dongusu(_app):
     asistan_onyukle()               # niyet modeli arka planda: ilk soru beklemesin
+    zamanlayici = brifing_zamanlayici.baslat()      # her sabah 06:00 hafif güncelleme (8.6)
     yield
+    brifing_zamanlayici.durdur(zamanlayici)
 
 
 app = FastAPI(

@@ -1,0 +1,96 @@
+"""API ile birlikte çalışan zamanlayıcı: her sabah 06:00 hafif güncelleme.
+
+API açılırken bugünkü güncelleme kaçırıldıysa (bilgisayar 06:00'da kapalıydı) bir dakika sonra
+bir kez çalıştırır. Pazartesi atlanır (haftalık tarama hepsini günceller); haftalık tarama
+sürüyorsa da atlanır. Ortam değişkeni KOC_BRIFING_ZAMANLAYICI=0 ise hiç başlamaz (testler).
+"""
+
+import functools
+import logging
+import os
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from apscheduler.schedulers.background import BackgroundScheduler
+from apscheduler.triggers.cron import CronTrigger
+from apscheduler.triggers.date import DateTrigger
+
+
+logger = logging.getLogger(__name__)
+
+SAAT_DILIMI = "Europe/Istanbul"
+SABAH = 6
+PAZARTESI = 0
+ACILIS_GECIKMESI = 60          # saniye: API açılışını yavaşlatmasın
+
+
+def calistirilmali_mi(son_basarili, simdi, haftalik_suruyor):
+    if simdi.weekday() == PAZARTESI or simdi.hour < SABAH or haftalik_suruyor:
+        return False
+    bu_sabah = simdi.replace(hour=SABAH, minute=0, second=0, microsecond=0)
+    return son_basarili is None or son_basarili < bu_sabah
+
+
+def guvenli(fonksiyon):
+    """Zamanlanmış iş hata verirse API çökmesin; hata kayda düşsün."""
+
+    @functools.wraps(fonksiyon)
+    def sarmal(*args, **kwargs):
+        try:
+            return fonksiyon(*args, **kwargs)
+        except Exception:
+            logger.exception("Brifing işi başarısız: %s", fonksiyon.__name__)
+            return None
+
+    return sarmal
+
+
+def _haftalik_suruyor(cur):
+    cur.execute(
+        """
+        SELECT EXISTS (SELECT 1 FROM core.ingest_runs
+                       WHERE source IN ('transfermarkt', 'fotmob') AND status = 'running'
+                         AND started_at > now() - interval '24 hours');
+        """
+    )
+    return cur.fetchone()[0]
+
+
+@guvenli
+def gerekirse_guncelle():
+    from briefing.guncelle import hafif_guncelle, son_guncelleme
+    from db import get_connection
+
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            son = son_guncelleme(cur, sadece_basarili=True)
+            suruyor = _haftalik_suruyor(cur)
+    finally:
+        conn.close()
+
+    simdi = datetime.now(ZoneInfo(SAAT_DILIMI))
+    if not calistirilmali_mi(son["at"] if son else None, simdi, suruyor):
+        return None
+
+    rapor = hafif_guncelle()
+    logger.info("Hafif güncelleme: %s", rapor)
+    return rapor
+
+
+def baslat():
+    if os.environ.get("KOC_BRIFING_ZAMANLAYICI") == "0":
+        return None
+
+    z = BackgroundScheduler(timezone=SAAT_DILIMI)
+    ayar = {"max_instances": 1, "coalesce": True, "misfire_grace_time": 6 * 3600}
+    z.add_job(gerekirse_guncelle, CronTrigger(hour=SABAH, minute=0), id="brifing_sabah", **ayar)
+    acilis = datetime.now(ZoneInfo(SAAT_DILIMI)) + timedelta(seconds=ACILIS_GECIKMESI)
+    z.add_job(gerekirse_guncelle, DateTrigger(run_date=acilis), id="brifing_acilis", **ayar)
+    z.start()
+    return z
+
+
+def durdur(z):
+    if z is not None:
+        z.shutdown(wait=False)

@@ -5,6 +5,8 @@ import pytest
 
 # API açılırken asistan modeli arka planda yüklenmesin (testler yavaşlamasın)
 os.environ.setdefault("KOC_ASISTAN_ONYUKLE", "0")
+# Testlerde brifing zamanlayıcısı ağdan veri çekmesin
+os.environ.setdefault("KOC_BRIFING_ZAMANLAYICI", "0")
 
 
 def _veritabani_var_mi():

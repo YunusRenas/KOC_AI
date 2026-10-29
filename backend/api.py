@@ -48,6 +48,7 @@ from watchlist_routes import router as watchlist_router
 from opponent_routes import router as opponent_router
 from taktik_routes import router as taktik_router
 from briefing import zamanlayici as brifing_zamanlayici
+from briefing_routes import router as briefing_router
 from assistant_routes import onyukle as asistan_onyukle, router as assistant_router
 
 # ============================================================
@@ -88,6 +89,7 @@ app.include_router(watchlist_router)
 app.include_router(opponent_router)
 app.include_router(taktik_router)
 app.include_router(assistant_router)
+app.include_router(briefing_router)
 
 
 app.add_middleware(

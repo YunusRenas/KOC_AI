@@ -27,9 +27,9 @@ HAFIF_MAX_AGE = 12 * 3600       # aynı gün içinde ikinci çalıştırma sitey
 
 
 def son_guncelleme(cur, sadece_basarili=False):
-    """En yeni hafif güncelleme kaydı: {"at", "status"} ya da None."""
+    """En yeni biten hafif güncelleme kaydı: {"at", "status"} ya da None."""
 
-    kosul = "AND status IN ('ok', 'partial')" if sadece_basarili else ""
+    kosul = "AND status IN ('ok', 'partial')" if sadece_basarili else "AND status <> 'running'"
     cur.execute(f"SELECT coalesce(finished_at, started_at), status FROM core.ingest_runs "
                 f"WHERE source = 'hafif' {kosul} ORDER BY started_at DESC LIMIT 1;")
     satir = cur.fetchone()
@@ -87,6 +87,17 @@ def topla(hedef, tm_istemci, fm_istemci, run):
     return {"kadro": kadro, "sakatlik": sakatlik, "fotmob": fotmob, "basarili": basarili}
 
 
+def kayit_eksikleri(run, hedef, basarili, atlanan_turler):
+    """Güncellenemeyen oyuncular ve güvenlik kontrolü kayda düşer (brifing sayfası uyarı gösterir).
+    TM kimliği olmayan oyuncu (yalnız FotMob'da) zaten güncellenemez; sayılmaz."""
+
+    eksik = sum(1 for h in hedef if h["tm_id"] and h["id"] not in basarili)
+    if eksik:
+        run.failed(f"{eksik}/{sum(1 for h in hedef if h['tm_id'])} oyuncu güncellenemedi")
+    if atlanan_turler:
+        run.failed(f"güvenlik kontrolü: {', '.join(atlanan_turler)} olayları yazılmadı")
+
+
 def anlik_goruntuleri_yaz(veri, gun):
     yollar = []
     if veri["kadro"]:
@@ -106,21 +117,36 @@ def hafif_guncelle(owner="local", tm_istemci=None, fm_istemci=None):
             cur.execute("SELECT pg_try_advisory_lock(hashtext('briefing:hafif'));")
             if not cur.fetchone()[0]:
                 return {"atlandi": "kilit"}
+            # Kilit bizdeyse 'running' kalan hafif kayıt yarıda kesilmiş bir süreçten kalmıştır
+            cur.execute(
+                """
+                UPDATE core.ingest_runs
+                SET status = 'aborted', finished_at = now(),
+                    message = COALESCE(message || ' | ', '') || 'süreç yarıda kesildi'
+                WHERE source = 'hafif' AND status = 'running';
+                """
+            )
+        conn.commit()
         try:
             with conn.cursor() as cur:
                 hedef = hedef_oyuncular(cur, owner)
             conn.commit()
             gun = date.today()
 
+            # Yükleme ve olay üretimi de kaydın içinde: hata verirlerse güncelleme 'failed' olur
+            # ve zamanlayıcı aynı gün yeniden dener
             with ingest_run("hafif", "briefing", owner) as run:
                 veri = topla(hedef, tm_istemci or PoliteHttpClient(min_delay=3.0),
                              fm_istemci or PoliteHttpClient(min_delay=2.0), run)
                 anlik_goruntuleri_yaz(veri, gun)
+                load_hafif(conn, gun)
+                rapor = (uret(conn, sorted(veri["basarili"]), gun) if veri["basarili"]
+                         else {"olay": 0, "atlanan_turler": []})
+                kayit_eksikleri(run, hedef, veri["basarili"], rapor["atlanan_turler"])
 
-            load_hafif(conn, gun)
-            rapor = uret(conn, sorted(veri["basarili"]), gun) if veri["basarili"] else {"olay": 0}
             return {"hedef": len(hedef), "basarili": len(veri["basarili"]), "olay": rapor["olay"]}
         finally:
+            conn.rollback()             # yarıda kalan işlem kilidi bırakmayı engellemesin
             with conn.cursor() as cur:
                 cur.execute("SELECT pg_advisory_unlock(hashtext('briefing:hafif'));")
             conn.commit()

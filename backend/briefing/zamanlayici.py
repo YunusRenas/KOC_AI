@@ -1,8 +1,9 @@
-"""API ile birlikte çalışan zamanlayıcı: her sabah 06:00 hafif güncelleme.
+"""API ile birlikte çalışan zamanlayıcı: her sabah 06:30 hafif güncelleme.
 
-API açılırken bugünkü güncelleme kaçırıldıysa (bilgisayar 06:00'da kapalıydı) bir dakika sonra
-bir kez çalıştırır. Pazartesi atlanır (haftalık tarama hepsini günceller); haftalık tarama
-sürüyorsa da atlanır. Ortam değişkeni KOC_BRIFING_ZAMANLAYICI=0 ise hiç başlamaz (testler).
+06:30 (ingest.scheduler'ın 06:00'daki günlük FotMob işiyle çakışmasın); bugün başarılı
+güncelleme yoksa öğlene kadar saatte bir yeniden dener. API açılırken bugünkü güncelleme
+kaçırıldıysa (bilgisayar sabah kapalıydı) bir dakika sonra bir kez çalıştırır. Haftalık tarama
+sürüyorsa atlanır. Ortam değişkeni KOC_BRIFING_ZAMANLAYICI=0 ise hiç başlamaz (testler).
 """
 
 import functools
@@ -19,15 +20,15 @@ from apscheduler.triggers.date import DateTrigger
 logger = logging.getLogger(__name__)
 
 SAAT_DILIMI = "Europe/Istanbul"
-SABAH = 6
-PAZARTESI = 0
+SABAH, SABAH_DAKIKA = 6, 30
+SON_DENEME = 12                # bu saatin 30. dakikası son saatlik deneme
 ACILIS_GECIKMESI = 60          # saniye: API açılışını yavaşlatmasın
 
 
 def calistirilmali_mi(son_basarili, simdi, haftalik_suruyor):
-    if simdi.weekday() == PAZARTESI or simdi.hour < SABAH or haftalik_suruyor:
+    bu_sabah = simdi.replace(hour=SABAH, minute=SABAH_DAKIKA, second=0, microsecond=0)
+    if simdi < bu_sabah or haftalik_suruyor:
         return False
-    bu_sabah = simdi.replace(hour=SABAH, minute=0, second=0, microsecond=0)
     return son_basarili is None or son_basarili < bu_sabah
 
 
@@ -46,11 +47,12 @@ def guvenli(fonksiyon):
 
 
 def _haftalik_suruyor(cur):
+    # FotMob kadro işi günlük taramada da çalışır (06:00); yalnız haftalık taramaya özgü işler sayılır
     cur.execute(
         """
         SELECT EXISTS (SELECT 1 FROM core.ingest_runs
-                       WHERE source IN ('transfermarkt', 'fotmob') AND status = 'running'
-                         AND started_at > now() - interval '24 hours');
+                       WHERE status = 'running' AND started_at > now() - interval '24 hours'
+                         AND (source = 'transfermarkt' OR (source = 'fotmob' AND job <> 'squads')));
         """
     )
     return cur.fetchone()[0]
@@ -84,7 +86,8 @@ def baslat():
 
     z = BackgroundScheduler(timezone=SAAT_DILIMI)
     ayar = {"max_instances": 1, "coalesce": True, "misfire_grace_time": 6 * 3600}
-    z.add_job(gerekirse_guncelle, CronTrigger(hour=SABAH, minute=0), id="brifing_sabah", **ayar)
+    z.add_job(gerekirse_guncelle, CronTrigger(hour=f"{SABAH}-{SON_DENEME}", minute=SABAH_DAKIKA),
+              id="brifing_sabah", **ayar)
     acilis = datetime.now(ZoneInfo(SAAT_DILIMI)) + timedelta(seconds=ACILIS_GECIKMESI)
     z.add_job(gerekirse_guncelle, DateTrigger(run_date=acilis), id="brifing_acilis", **ayar)
     z.start()

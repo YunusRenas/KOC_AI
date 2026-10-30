@@ -93,6 +93,24 @@ def test_sakatlik_olayi_ve_fotograf_guncellenir(ortam):
         ("2026-10-28|Knee injury",)]
 
 
+def test_tahmini_donus_asilinca_duzeltme_ve_gercek_donus(ortam):
+    pid = ortam.oyuncu()
+    sakatlik_ekle(ortam, pid, date(2026, 10, 1), date(2026, 10, 29), ham="Hamstring injury")
+    uret(ortam.conn, [pid], date(2026, 10, 28))
+
+    uret(ortam.conn, [pid], date(2026, 10, 30))       # TM tarihi güncellemedi: "döndü"
+    ortam.sql("UPDATE core.player_injuries SET date_until = %s WHERE player_id = %s;", (date(2026, 11, 15), pid))
+    uret(ortam.conn, [pid], date(2026, 10, 31))       # TM ileri attı: "uzadı"
+    uret(ortam.conn, [pid], date(2026, 11, 16))       # gerçek dönüş
+
+    olaylar_ = [(tur, gun, ayrinti.get("from"), ayrinti.get("to")) for tur, gun, ayrinti, _ in olaylari(ortam, pid)]
+    assert olaylar_ == [
+        ("injury_return", date(2026, 10, 30), None, None),
+        ("injury_extended", date(2026, 10, 31), "2026-10-29", "2026-11-15"),
+        ("injury_return", date(2026, 11, 16), None, None),
+    ]
+
+
 def test_ikinci_calistirma_tekrar_yazmaz(ortam):
     pid = ortam.oyuncu()
     uret(ortam.conn, [pid], B - timedelta(days=1))
@@ -159,3 +177,26 @@ def test_form_ve_sure_fotograftan(ortam):
 
     assert ortam.sql("SELECT form_state, minutes_state FROM core.player_snapshot WHERE player_id = %s;",
                      (pid,)) == [("low", "lost")]
+
+
+def test_sure_milli_mac_karistirmaz(ortam):
+    pid = ortam.oyuncu()
+    kulup = ortam.kulupler[0]
+    ortam.sql("UPDATE core.clubs SET fotmob_id = 990001 WHERE id = %s;", (kulup,))
+    kulup_gunleri = [B - timedelta(days=7 * i) for i in range(8, 0, -1)]     # 8 kulüp maçı
+
+    for i, gun in enumerate(kulup_gunleri):
+        ortam.sql("INSERT INTO core.team_matches (source, match_id, team_ref, club_id, opponent_ref, date, is_home) "
+                  "VALUES ('pytest', %s, 'pt', %s, 'x', %s, true);", (910000 + i, kulup, gun))
+        dakika = 0 if i == 7 else 90                                         # son kulüp maçında yedek
+        ortam.sql("INSERT INTO core.player_matches (player_id, source, match_id, date, minutes, team_ref) "
+                  "VALUES (%s, 'fotmob', %s, %s, %s, 'fotmob:990001');", (pid, 910000 + i, gun, dakika))
+
+    # Son kulüp maçından önce iki milli maçta yedekten girdi
+    for j, gun in enumerate((kulup_gunleri[-1] - timedelta(days=4), kulup_gunleri[-1] - timedelta(days=2))):
+        ortam.sql("INSERT INTO core.player_matches (player_id, source, match_id, date, minutes, team_ref) "
+                  "VALUES (%s, 'fotmob', %s, %s, 15, 'fotmob:8256');", (pid, 920000 + j, gun))
+
+    uret(ortam.conn, [pid], B)
+
+    assert ortam.sql("SELECT minutes_state FROM core.player_snapshot WHERE player_id = %s;", (pid,)) == [("regular",)]

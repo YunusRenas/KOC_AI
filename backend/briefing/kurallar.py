@@ -63,16 +63,25 @@ def _ham(injury_key):
     return injury_key.split("|", 1)[1] if injury_key and "|" in injury_key else injury_key
 
 
-def _sakatlik(eski, yeni, bugun):
+def _sakatlik(eski, yeni, bugun, donen):
     if yeni.injury_key and yeni.injury_key != eski.injury_key:
+        # Tahmini dönüş tarihi geçince "döndü" denmişti, TM tarihi ileri attı: sakatlık uzadı
+        if yeni.injury_key in donen:
+            return [Olay("injury_extended", bugun,
+                         {"from": donen[yeni.injury_key], "to": _iso(yeni.injury_until),
+                          "injury_raw": _ham(yeni.injury_key)},
+                         f"injury_extended:{yeni.injury_key}:{_iso(yeni.injury_until)}")]
         return [Olay("injury_new", yeni.injury_from or bugun,
                      {"injury_raw": _ham(yeni.injury_key), "until": _iso(yeni.injury_until)},
                      f"injury_new:{yeni.injury_key}")]
 
     if eski.injury_key and not yeni.injury_key:
         gun = (bugun - eski.injury_from).days if eski.injury_from else None
-        return [Olay("injury_return", bugun, {"days": gun, "injury_raw": _ham(eski.injury_key)},
-                     f"injury_return:{eski.injury_key}")]
+        # Aynı sakatlık yeniden açılıp kapanabilir: dönüş günü anahtarda
+        return [Olay("injury_return", bugun,
+                     {"days": gun, "injury_raw": _ham(eski.injury_key), "key": eski.injury_key,
+                      "until": _iso(eski.injury_until)},
+                     f"injury_return:{eski.injury_key}:{_iso(bugun)}")]
 
     if (eski.injury_key and eski.injury_key == yeni.injury_key and eski.injury_until and yeni.injury_until
             and (yeni.injury_until - eski.injury_until).days >= UZAMA_GUN):
@@ -136,9 +145,11 @@ def _form_sure(eski, yeni, bugun):
     return sonuc
 
 
-def olaylar(eski, yeni, bugun):
-    return _sakatlik(eski, yeni, bugun) + _kulup_sozlesme(eski, yeni, bugun) + _deger(eski, yeni, bugun) \
-        + _form_sure(eski, yeni, bugun)
+def olaylar(eski, yeni, bugun, donen=None):
+    """donen: bu oyuncu için daha önce "döndü" yazılmış sakatlıklar {injury_key: o anki tahmini dönüş ISO}."""
+
+    return _sakatlik(eski, yeni, bugun, donen or {}) + _kulup_sozlesme(eski, yeni, bugun) \
+        + _deger(eski, yeni, bugun) + _form_sure(eski, yeni, bugun)
 
 
 def form_durumu(maclar):

@@ -43,8 +43,21 @@ def test_onceki_sakatliktan_farkli_yeni_sakatlik():
 def test_donus_ve_sure():
     eski = f(injury_key="2026-09-29|Hamstring", injury_from=date(2026, 9, 29), injury_until=date(2026, 10, 25))
     o = olaylar(eski, f(), B)
-    assert [(x.type, x.dedup_key) for x in o] == [("injury_return", "injury_return:2026-09-29|Hamstring")]
-    assert o[0].details == {"days": 31, "injury_raw": "Hamstring"}
+    assert [(x.type, x.dedup_key) for x in o] == [("injury_return", "injury_return:2026-09-29|Hamstring:2026-10-30")]
+    assert o[0].details == {"days": 31, "injury_raw": "Hamstring", "key": "2026-09-29|Hamstring",
+                            "until": "2026-10-25"}
+
+
+def test_donuldu_sanilan_sakatlik_yeniden_acilinca_uzadi():
+    # TM'nin tahmini dönüşü (29.10) geçti, "döndü" yazıldı; ertesi gün TM 15.11'e attı
+    yeni = f(injury_key="2026-10-01|Hamstring", injury_from=date(2026, 10, 1), injury_until=date(2026, 11, 15))
+    o = olaylar(f(), yeni, B, {"2026-10-01|Hamstring": "2026-10-29"})
+    assert [(x.type, x.dedup_key) for x in o] == [
+        ("injury_extended", "injury_extended:2026-10-01|Hamstring:2026-11-15")]
+    assert o[0].details == {"from": "2026-10-29", "to": "2026-11-15", "injury_raw": "Hamstring"}
+
+    # Başka bir sakatlığın dönüşü bunu etkilemez
+    assert turler(f(), yeni) == ["injury_new"]
 
 
 def test_uzama_esigi():

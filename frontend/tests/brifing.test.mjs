@@ -22,7 +22,13 @@ assert.equal(olayAnahtari(olay(1, "club_change", { fee_eur: 4000000 })), "briefi
 assert.equal(olayAnahtari(olay(1, "club_change", { fee_eur: null })), "briefing.event.club_change");
 assert.equal(olayAnahtari(olay(1, "value_change", { pct: 15 })), "briefing.event.value_up");
 assert.equal(olayAnahtari(olay(1, "value_change", { pct: -12 })), "briefing.event.value_down");
-for (const tur of ["injury_extended", "contract_extended", "contract_expiring", "inactive", "form_up", "form_down",
+assert.equal(olayAnahtari(olay(1, "injury_extended", { from: "2026-10-29", to: "2026-11-15" })),
+             "briefing.event.injury_extended");
+assert.equal(olayAnahtari(olay(1, "injury_extended", { from: null, to: "2026-11-15" })),
+             "briefing.event.injury_extended_noFrom");
+assert.equal(olayAnahtari(olay(1, "injury_extended", { from: "2026-10-29", to: null })),
+             "briefing.event.injury_extended_noDate");
+for (const tur of ["contract_extended", "contract_expiring", "inactive", "form_up", "form_down",
                    "minutes_lost"]) {
   assert.equal(olayAnahtari(olay(1, tur)), `briefing.event.${tur}`);
 }
@@ -37,4 +43,10 @@ for (const anahtar of ANAHTARLAR) {
   assert.equal(typeof bul(tr, anahtar), "string", `tr: ${anahtar}`);
   assert.equal(typeof bul(en, anahtar), "string", `en: ${anahtar}`);
 }
-assert.equal(ANAHTARLAR.length, 15);
+assert.equal(ANAHTARLAR.length, 17);
+
+// Kısmi / başarısız güncelleme uyarıları ve Veri Sağlığı etiketleri iki dilde
+for (const anahtar of ["briefing.refreshFailed", "briefing.refreshPartial", "data.source.hafif", "data.job.briefing"]) {
+  assert.equal(typeof bul(tr, anahtar), "string", `tr: ${anahtar}`);
+  assert.equal(typeof bul(en, anahtar), "string", `en: ${anahtar}`);
+}

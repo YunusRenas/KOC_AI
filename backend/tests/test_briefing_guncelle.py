@@ -106,3 +106,53 @@ def test_hedef_birlesimi_tekil():
     finally:
         conn.rollback()
         conn.close()
+
+
+def test_eksikler_kayda_duser():
+    run = IngestRun(0)
+    hedefler = [hedef(1, 1), hedef(2, 2), hedef(3, None)]
+    guncelle.kayit_eksikleri(run, hedefler, {1}, [])
+    assert run.errors == ["1/2 oyuncu güncellenemedi"]
+
+    run = IngestRun(0)
+    run.ok()
+    guncelle.kayit_eksikleri(run, hedefler, {1, 2}, ["inactive"])
+    assert run.status == "partial" and "inactive" in run.errors[0]
+
+    run = IngestRun(0)
+    guncelle.kayit_eksikleri(run, hedefler, {1, 2}, [])
+    assert run.status == "ok"
+
+
+@pytest.mark.db
+def test_yukleme_hatasi_guncellemeyi_basarisiz_yapar(monkeypatch):
+    from db import get_connection
+
+    owner = f"pytest-{uuid4().hex[:8]}"
+
+    def topla(hedef, tm, fm, run):
+        run.ok()
+        return {"kadro": [], "sakatlik": [], "fotmob": {}, "basarili": {1}}
+
+    def yukle(conn, gun):
+        raise RuntimeError("yükleme patladı")
+
+    monkeypatch.setattr(guncelle, "topla", topla)
+    monkeypatch.setattr(guncelle, "anlik_goruntuleri_yaz", lambda veri, gun: [])
+    monkeypatch.setattr(guncelle, "load_hafif", yukle)
+
+    with pytest.raises(RuntimeError):
+        guncelle.hafif_guncelle(owner, tm_istemci=object(), fm_istemci=object())
+
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT status, message FROM core.ingest_runs WHERE source = 'hafif' AND scope = %s;",
+                        (owner,))
+            satirlar = cur.fetchall()
+            cur.execute("DELETE FROM core.ingest_runs WHERE source = 'hafif' AND scope = %s;", (owner,))
+        conn.commit()
+    finally:
+        conn.close()
+
+    assert len(satirlar) == 1 and satirlar[0][0] == "failed" and "yükleme patladı" in satirlar[0][1]

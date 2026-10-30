@@ -45,6 +45,22 @@ def _kulup_ayrintisi(cur, pid, olay, bugun):
             "to_club": adlar.get(olay.details["to_club_id"]), "fee_eur": transfer[0] if transfer else None}
 
 
+def _donen_sakatliklar(cur, idler):
+    """Daha önce "döndü" yazılmış sakatlıklar: {oyuncu: {injury_key: o anki tahmini dönüş}}."""
+
+    cur.execute(
+        """
+        SELECT player_id, details->>'key', details->>'until' FROM core.player_events
+        WHERE type = 'injury_return' AND details ? 'key' AND player_id = ANY(%s);
+        """,
+        (idler,),
+    )
+    sonuc = {}
+    for pid, anahtar, bitis in cur.fetchall():
+        sonuc.setdefault(pid, {})[anahtar] = bitis
+    return sonuc
+
+
 def uret(conn, oyuncu_idleri=None, bugun=None):
     bugun = bugun or date.today()
 
@@ -53,7 +69,8 @@ def uret(conn, oyuncu_idleri=None, bugun=None):
         yeni = fotograflar(cur, oyuncu_idleri, bugun)
         eski = onceki_fotograflar(cur, list(yeni))
 
-        bulunan = {pid: olaylar(eski[pid], f, bugun) for pid, f in yeni.items() if pid in eski}
+        donen = _donen_sakatliklar(cur, list(eski))
+        bulunan = {pid: olaylar(eski[pid], f, bugun, donen.get(pid)) for pid, f in yeni.items() if pid in eski}
         atlanan = _guvenlik(bulunan, len(bulunan))
 
         if atlanan:

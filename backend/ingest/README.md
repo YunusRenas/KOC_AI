@@ -57,18 +57,25 @@ kalan çalışmalar bir sonraki başlatmada `aborted` olarak kapatılır.
 
 ## Günlük hafif güncelleme ve brifing (Aşama 8.6)
 
-API açıkken (`briefing/zamanlayici.py`) her sabah 06:00'da yalnız izleme listesi ve kendi
-kadro oyuncuları güncellenir (`python -m briefing.guncelle` ile elle de çalışır): oyuncuların
-kulüp kadro sayfaları + sakatlık sayfaları (Transfermarkt) ve oyuncu sayfaları (FotMob),
-12 saatlik önbellekle. Anlık görüntüler lig dosyalarından ayrı `HAFIF` anahtarıyla yazılır
-(`.../date=YYYY-MM-DD/HAFIF.parquet`) ve `loader.load_hafif` ile yüklenir. Pazartesi atlanır,
-haftalık tarama sürüyorsa da atlanır; bilgisayar 06:00'da kapalıysa API açıldıktan bir dakika
-sonra çalışır. Kayıt `core.ingest_runs` içinde `source = 'hafif'`.
+API açıkken (`briefing/zamanlayici.py`) her sabah 06:30'da (06:00'daki günlük FotMob işiyle
+çakışmasın diye) yalnız izleme listesi ve kendi kadro oyuncuları güncellenir
+(`python -m briefing.guncelle` ile elle de çalışır): oyuncuların kulüp kadro sayfaları +
+sakatlık sayfaları (Transfermarkt) ve oyuncu sayfaları (FotMob), 12 saatlik önbellekle. Anlık
+görüntüler lig dosyalarından ayrı `HAFIF` anahtarıyla yazılır (`.../date=YYYY-MM-DD/HAFIF.parquet`)
+ve `loader.load_hafif` ile yüklenir. Haftalık tarama sürüyorsa atlanır; bugün başarılı
+güncelleme yoksa öğlene kadar saatte bir yeniden dener; bilgisayar sabah kapalıysa API
+açıldıktan bir dakika sonra çalışır. Kayıt `core.ingest_runs` içinde `source = 'hafif'`;
+yükleme ya da olay üretimi hata verirse kayıt `failed`, güncellenemeyen oyuncu varsa `partial`
+olur ve brifing sayfası uyarı gösterir. Kulübünden ayrılan oyuncu kulüp sayfasında görünmediği
+için günlük güncellemede "güncellenemedi" sayılır; kulüp değişikliği ve pasifleşme olayları
+haftalık taramada yazılır.
 
 Ardından olay üretici (`python -m briefing.uretici`; haftalık zincirin sonunda tüm oyuncular
 için de çalışır) her oyuncunun durum fotoğrafını (`core.player_snapshot`) yenisiyle
 karşılaştırıp `core.player_events`'e olay yazar: sakatlık, dönüş, uzama, kulüp, sözleşme,
-aktiflik, değer, form, süre. İlk kez görülen oyuncu için yalnız fotoğraf alınır. Bir
+aktiflik, değer, form, süre. Süre kuralı yalnız oyuncunun şu anki kulübünün maçlarına bakar
+(milli maçlar karışmaz). Tahmini dönüş tarihi geçince "döndü" yazılan sakatlığı Transfermarkt
+sonradan ileri atarsa "uzadı" yazılır. İlk kez görülen oyuncu için yalnız fotoğraf alınır. Bir
 çalıştırmada oyuncuların %20'sinden fazlası pasifleşir ya da kulüp değiştirirse (kaynak sayfası
 bozuk gelmiş olabilir) o olaylar yazılmaz. Form eşiği `python -m briefing.kalibrasyon` ile
 geçmiş haftalarda denenebilir.

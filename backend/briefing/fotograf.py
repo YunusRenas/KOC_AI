@@ -52,19 +52,26 @@ def _acik_sakatliklar(cur, idler, bugun):
 
 
 def _maclar(cur, idler, bugun):
-    """Bu sezonun FotMob maçları: {oyuncu: [(tarih, dakika, reyting)]}."""
+    """Bu sezonun FotMob maçları: {oyuncu: [(tarih, dakika, reyting, takım)]}."""
 
     cur.execute(
         """
-        SELECT player_id, date, minutes, rating FROM core.player_matches
+        SELECT player_id, date, minutes, rating, team_ref FROM core.player_matches
         WHERE player_id = ANY(%s) AND source = 'fotmob' AND date >= %s AND date <= %s;
         """,
         (idler, sezon_baslangici(bugun), bugun),
     )
     sonuc = defaultdict(list)
-    for pid, gun, dk, reyting in cur.fetchall():
-        sonuc[pid].append((gun, dk or 0, reyting))
+    for pid, gun, dk, reyting, takim in cur.fetchall():
+        sonuc[pid].append((gun, dk or 0, reyting, takim))
     return sonuc
+
+
+def _fotmob_takimlari(cur, kulupler):
+    """Kulüp → FotMob takım kimliği ('fotmob:<id>'; player_matches.team_ref biçimi)."""
+
+    cur.execute("SELECT id, fotmob_id FROM core.clubs WHERE id = ANY(%s) AND fotmob_id IS NOT NULL;", (kulupler,))
+    return {kulup: f"fotmob:{fm}" for kulup, fm in cur.fetchall()}
 
 
 def _takim_gunleri(cur, kulupler, bugun):
@@ -88,18 +95,23 @@ def fotograflar(cur, oyuncu_idleri, bugun):
     idler = [r[0] for r in satirlar]
     sakatlik = _acik_sakatliklar(cur, idler, bugun)
     maclar = _maclar(cur, idler, bugun)
-    takim = _takim_gunleri(cur, list({r[1] for r in satirlar if r[1]}), bugun)
+    kulupler = list({r[1] for r in satirlar if r[1]})
+    takim = _takim_gunleri(cur, kulupler, bugun)
+    fotmob_takimi = _fotmob_takimlari(cur, kulupler)
     sinir = bugun - timedelta(days=OYUNCU_MAC_GUN)
 
     sonuc = {}
     for pid, kulup, bitis, aktif, deger in satirlar:
         acik = sakatlik.get(pid)
         oyuncu_maclari = maclar.get(pid, [])
-        form, son5, sezon = form_durumu(oyuncu_maclari)
+        form, son5, sezon = form_durumu([(g, dk, r) for g, dk, r, _ in oyuncu_maclari])
 
+        # Süre yalnız şu anki kulübün maçlarından: milli takım ve eski kulüp maçları karışmasın
+        # (kulübün FotMob kimliği bilinmiyorsa süzülmez)
         dakikalar = defaultdict(int)
-        for gun, dk, _ in oyuncu_maclari:
-            dakikalar[gun] += dk
+        for gun, dk, _, mac_takimi in oyuncu_maclari:
+            if kulup not in fotmob_takimi or mac_takimi == fotmob_takimi[kulup]:
+                dakikalar[gun] += dk
         gunler = set(takim.get(kulup, [])) | {g for g in dakikalar if g >= sinir}
         sure, son3 = sure_durumu(sorted(gunler), dakikalar)
 
@@ -108,7 +120,7 @@ def fotograflar(cur, oyuncu_idleri, bugun):
             injury_key=f"{acik[0].isoformat()}|{acik[2]}" if acik else None,
             injury_from=acik[0] if acik else None, injury_until=acik[1] if acik else None,
             form_state=form, minutes_state=sure, form_last5=son5, form_season=sezon,
-            last_match_on=max((g for g, _, _ in oyuncu_maclari), default=None), minutes_last3=son3,
+            last_match_on=max((m[0] for m in oyuncu_maclari), default=None), minutes_last3=son3,
         )
     return sonuc
 

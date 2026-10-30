@@ -69,10 +69,12 @@ def okunmamis(cur, owner, gun=GUN):
 
 
 def okundu(conn, owner, upto):
+    # Var olan en büyük olay kimliğini aşamaz: yoksa ileride yazılacak olaylar baştan okunmuş sayılırdı
     with conn.cursor() as cur:
         cur.execute(
             """
-            INSERT INTO core.briefing_state (owner, read_upto) VALUES (%s, %s)
+            INSERT INTO core.briefing_state (owner, read_upto)
+            VALUES (%s, LEAST(%s, (SELECT coalesce(max(id), 0) FROM core.player_events)))
             ON CONFLICT (owner) DO UPDATE
                 SET read_upto = GREATEST(core.briefing_state.read_upto, EXCLUDED.read_upto), updated_at = now()
             RETURNING read_upto;

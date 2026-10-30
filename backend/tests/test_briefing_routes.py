@@ -108,8 +108,9 @@ def test_kulupten_ayrilan_kadroda(ortam):
 
 @pytest.mark.db
 def test_okundu_geri_gitmez(ortam):
-    assert okundu(ortam.conn, ortam.owner, 50) == 50
-    assert okundu(ortam.conn, ortam.owner, 40) == 50
+    eid = ortam.olay(ortam.oyuncu(izle=True), "inactive")
+    assert okundu(ortam.conn, ortam.owner, eid) == eid
+    assert okundu(ortam.conn, ortam.owner, eid - 1) == eid
 
 
 @pytest.mark.db
@@ -155,3 +156,16 @@ class _SahteBaglanti:
 
     def close(self):
         pass
+
+
+@pytest.mark.db
+def test_okundu_gelecekteki_olaylari_kapsamaz(ortam):
+    pid = ortam.oyuncu(izle=True)
+    eid = ortam.olay(pid, "inactive")
+    assert okundu(ortam.conn, ortam.owner, eid + 1_000_000) == eid
+    yeni = ortam.olay(pid, "inactive")
+    assert oku(ortam)[1] == 1 and yeni > eid
+
+
+def test_okundu_cok_buyuk_sayi_reddedilir(client):
+    assert client.post("/api/v2/briefing/read", json={"upto": 2**63}).status_code == 422

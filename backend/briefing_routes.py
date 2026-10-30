@@ -12,7 +12,7 @@ router = APIRouter(prefix="/api/v2/briefing", tags=["Brifing (v2)"])
 
 
 class Okundu(BaseModel):
-    upto: int = Field(ge=0)
+    upto: int = Field(ge=0, le=2**63 - 1)
 
 
 class Kulubum(BaseModel):

@@ -103,8 +103,9 @@ function SonGuncelleme({ son }) {
   if (!son) return <p className="mt-1 text-sm text-muted">{t("briefing.neverRefreshed")}</p>;
   const saat = new Date(son.at).toLocaleTimeString(i18n.language, { hour: "2-digit", minute: "2-digit" });
   const tarih = `${f.tarih(son.at)} ${saat}`;
-  return son.status === "failed"
-    ? <p className="mt-1 text-sm text-warn">{t("briefing.refreshFailed", { date: tarih })}</p>
+  const uyari = { failed: "briefing.refreshFailed", partial: "briefing.refreshPartial" }[son.status];
+  return uyari
+    ? <p className="mt-1 text-sm text-warn">{t(uyari, { date: tarih })}</p>
     : <p className="mt-1 text-sm text-muted">{t("briefing.lastRefresh", { date: tarih })}</p>;
 }
 

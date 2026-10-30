@@ -6,6 +6,8 @@ Girdi:  core.match_player_stats, core.match_player_touches, core.players.positio
 Çıktı:  core.player_match_profile (her ligin en yeni iki sezonu için baştan yazılır)
 """
 
+from datetime import date
+
 import numpy as np
 import pandas as pd
 from psycopg2.extras import Json, execute_values
@@ -184,7 +186,7 @@ def _yuzdelikleri_ekle(profiller):
 def _isi(noktalar):
     """Bir oyuncunun (sezon, lig) maç noktaları [(tarih, mac, xs, ys)] → ızgaralar, ortalamalar, maç sayıları."""
 
-    dolu = sorted((n for n in noktalar if len(n[2]) > 0), key=lambda n: (n[0], n[1]))
+    dolu = sorted((n for n in noktalar if len(n[2]) > 0), key=lambda n: (n[0] is not None and not pd.isna(n[0]), n[0] if n[0] is not None and not pd.isna(n[0]) else date.min, n[1]))
     son = dolu[-SON_MAC_SAYISI:]
 
     def birlestir(maclar):

@@ -195,3 +195,15 @@ def test_transferli_iki_satir(cur):
         assert [r[0] for r in cur.fetchall()] == [LIG, "PYT2"]
     finally:
         cur.connection.rollback()
+
+
+@pytest.mark.db
+def test_tarihsiz_nokta_satiri_hata_vermez(cur):
+    o = _oyuncu(cur, "TS1")
+    _nokta(cur, o, 9600, [10.0], [10.0], tarih="2026-08-01")
+    _nokta(cur, o, 9601, [20.0], [20.0], tarih=None)
+
+    assert ozetle(cur, [LIG]) == 1
+    p = _profiller(cur)[0]
+
+    assert p["heat_matches_season"] == 2 and p["heat_matches_last5"] == 2 and sum(p["heat_season"]) == 2

@@ -6,6 +6,7 @@ from psycopg2.extras import RealDictCursor
 
 from competition_names import competition_name
 from db import get_connection
+from features.match_profile import ESIK_DAKIKA, SATIR, SUTUN
 
 
 # Potansiyel modeli bugünkü değeri girdi olarak kullanır; değer o günden beri 1,5 kattan fazla
@@ -282,6 +283,76 @@ def get_player_shots(player_id: int):
             "FROM core.player_shots WHERE player_id = %s ORDER BY minute;",
             (player_id,),
         ),
+    }
+
+GRUPLAR = {
+    "goalkeeping": ["saves", "saves_inside_box", "goals_prevented", "goals_conceded", "high_claims", "sweeper_actions", "punches"],
+    "passing": ["passes", "passes_final_third", "chances_created", "long_balls", "crosses", "xa"],
+    "attack": ["touches", "touches_opp_box", "dribbles", "total_shots", "xg", "dispossessed"],
+    "defense": ["tackles", "interceptions", "recoveries", "clearances", "blocks", "dribbled_past"],
+    "duels": ["duels_won", "ground_duels", "aerial_duels", "was_fouled", "fouls"],
+}
+GRUP_SIRASI = {"GK": ["goalkeeping", "passing"]}
+GRUP_SIRASI_DIGER = ["passing", "attack", "defense", "duels"]
+
+
+def _isi_haritasi(izgara, ort, mac_sayisi):
+    if not mac_sayisi or not izgara:
+        return None
+
+    return {"grid": izgara, "cols": SUTUN, "rows": SATIR, "avg": ort, "matches": mac_sayisi}
+
+
+@router.get("/{player_id}/match-profile")
+def get_player_match_profile(player_id: int):
+    """Maç istatistikleri özeti (90 dk değeri, yüzdelik) ve ısı haritası; oyuncunun kulübünün liginin son sezonu."""
+
+    _oyuncu_var_mi(player_id)
+
+    satirlar = _sorgula(
+        "SELECT pmp.* FROM core.player_match_profile pmp "
+        "JOIN core.players p ON p.id = pmp.player_id "
+        "LEFT JOIN core.clubs c ON c.id = p.current_club_id "
+        "WHERE pmp.player_id = %s "
+        "ORDER BY CASE WHEN pmp.competition_ref = c.competition_key THEN 0 ELSE 1 END, "
+        "         pmp.season DESC, pmp.minutes DESC LIMIT 1;",
+        (player_id,),
+    )
+
+    if not satirlar:
+        return {
+            "ok": True,
+            "coverage": {"stats": False, "heatmap": False},
+            "season": None, "competition": None, "club_id": None, "position_group": None,
+            "matches": None, "minutes": None, "peer_count": None, "min_minutes": None,
+            "groups": None, "heatmap": None,
+        }
+
+    s = satirlar[0]
+    istatistikler = s["stats"] or {}
+    sira = GRUP_SIRASI.get(s["position_group"], GRUP_SIRASI_DIGER)
+    gruplar = []
+
+    for grup in sira:
+        liste = [
+            {"key": k, "p90": v["p90"], "pct": v.get("pct"), "percentile": v.get("percentile")}
+            for k in GRUPLAR[grup]
+            if (v := istatistikler.get(k)) and v.get("p90") is not None
+        ]
+        if liste:
+            gruplar.append({"key": grup, "stats": liste})
+
+    sezon = _isi_haritasi(s["heat_season"], s["avg_season"], s["heat_matches_season"])
+    son5 = _isi_haritasi(s["heat_last5"], s["avg_last5"], s["heat_matches_last5"])
+
+    return {
+        "ok": True,
+        "coverage": {"stats": bool(gruplar), "heatmap": sezon is not None},
+        "season": s["season"], "competition": s["competition_ref"], "club_id": s["club_id"],
+        "position_group": s["position_group"], "matches": s["matches"], "minutes": s["minutes"],
+        "peer_count": s["peer_count"], "min_minutes": ESIK_DAKIKA,
+        "groups": gruplar,
+        "heatmap": {"season": sezon, "last5": son5} if sezon else None,
     }
 
 

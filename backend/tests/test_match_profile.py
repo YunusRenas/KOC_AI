@@ -148,6 +148,17 @@ def test_kesirli_isabet_ve_yuzde(cur):
 
 
 @pytest.mark.db
+def test_kesirli_yuzde_toplami_bos_maci_saymaz(cur):
+    o = _oyuncu(cur, "K2")
+    _stat(cur, o, 9260, passes_ok=5.0, passes_total=None)
+    _stat(cur, o, 9261, passes_ok=3.0, passes_total=4.0)
+
+    ozetle(cur, [LIG])
+
+    assert _profiller(cur)[0]["stats"]["passes"]["pct"] == 75
+
+
+@pytest.mark.db
 def test_dakikasiz_ve_eslesmeyen_atlanir(cur):
     o = _oyuncu(cur, "D1")
     _stat(cur, o, 9300, tackles=2.0)

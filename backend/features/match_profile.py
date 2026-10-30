@@ -121,6 +121,11 @@ def _istatistik_toplamlari(stats):
         cols[f"{ad}__dak"] = (f"{ad}__dak", "sum")
         cols[f"{ad}__var"] = (f"{ad}__var", "sum")
 
+        if ad in KESIRLI:
+            # Yüzde yalnız toplamı da dolu olan maçlardan: boş toplam isabeti paydasız bırakıp %100'ü aştırmasın
+            yeni[f"{ad}__okd"] = df[_sutunlar(ad)[0]].where(df[_sutunlar(ad)[1]].notna())
+            cols[f"{ad}__okd"] = (f"{ad}__okd", "sum")
+
         for c in _sutunlar(ad):
             cols[c] = (c, "sum")
 
@@ -143,7 +148,7 @@ def _oyuncu_istatistikleri(toplam):
         pct = None
 
         if ad in KESIRLI and toplam[sutunlar[1]] > 0:
-            pct = int(round(toplam[sutunlar[0]] / toplam[sutunlar[1]] * 100))
+            pct = int(round(toplam[f"{ad}__okd"] / toplam[sutunlar[1]] * 100))
 
         sonuc[ad] = {"p90": p90(toplam[sutunlar[0]], toplam[f"{ad}__dak"]), "pct": pct, "percentile": None}
 

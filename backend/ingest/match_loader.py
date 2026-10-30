@@ -186,15 +186,19 @@ def fotmob_tablolari(veri):
             if p["match_id"] not in info.index:
                 continue
             satir = {k: _none(v) for k, v in p.items() if k not in ("team_fotmob_id", "player_fotmob_id")}
-            satir.update(kimlik(p["match_id"]), match_id=int(p["match_id"]), team_ref=f"fm:{int(p['team_fotmob_id'])}",
+            takim_id = _none(p["team_fotmob_id"])
+            satir.update(kimlik(p["match_id"]), match_id=int(p["match_id"]),
+                         team_ref=None if takim_id is None else f"fm:{int(takim_id)}",
                          player_ref=f"fm:{int(p['player_fotmob_id'])}")
             istatistik.append(satir)
             takim_of[(satir["match_id"], satir["player_ref"])] = satir["team_ref"]
 
     dokunuslar = []
 
-    if not veri["touches"].empty:
-        for t in veri["touches"].drop_duplicates(["match_id", "player_fotmob_id"], keep="last").to_dict("records"):
+    touches = veri.get("touches")
+
+    if touches is not None and not touches.empty:
+        for t in touches.drop_duplicates(["match_id", "player_fotmob_id"], keep="last").to_dict("records"):
             if t["match_id"] not in info.index:
                 continue
             ref = f"fm:{int(t['player_fotmob_id'])}"

@@ -26,8 +26,8 @@ for (const k of ISTATISTIK_ANAHTARLARI) {
 for (const g of GRUP_ANAHTARLARI) {
   for (const d of [tr, en]) assert.equal(typeof bul(d, `player.matchProfile.group.${g}`), "string", g);
 }
-for (const k of ["heatTitle", "statsTitle", "season", "last5", "matchesNote", "attackUp", "noHeatmap", "noStats",
-  "peersNote", "minMinutesNote", "accuracy", "heatAria", "tabsLabel", "avgPosition"]) {
+for (const k of ["heatTitle", "statsTitle", "season", "last5", "matchesNote_one", "matchesNote_other", "attackUp", "noHeatmap", "noStats",
+  "peersNote", "minMinutesNote", "noPeers", "previousSeason", "accuracy", "heatAria", "tabsLabel", "avgPosition"]) {
   for (const d of [tr, en]) assert.equal(typeof bul(d, `player.matchProfile.${k}`), "string", k);
 }
 assert.equal(ISTATISTIK_ANAHTARLARI.length, 30);

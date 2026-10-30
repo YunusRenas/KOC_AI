@@ -50,9 +50,10 @@ python migrate.py                                   # veritabanı şemasını g�
 
 ## Maç başı istatistik ve ısı haritası
 
-`fotmob.matches` her maç için iki ek Parquet yazar: `fotmob/match_player_stats` (oyuncu başı
-maç istatistiği) ve `fotmob/match_touches` (oyuncunun sahadaki dokunuş noktaları). Isı haritası
-sayfadaki `heatmapUrl` varsa maç başına bir ek istek atar (önbellek 1 yıl). Varsayılan son 2 sezondur.
+`fotmob.matches` her maç için ek bir Parquet yazar: `fotmob/match_player_stats` (oyuncu başı
+maç istatistiği); ek istek atmaz, maç sayfasındaki `playerStats` okunur. Isı haritası toplanmaz:
+FotMob'un ısı haritası verisi yalnız `/api` ucunda ve `robots.txt` bunu yasaklıyor (bu yüzden
+`match_touches` da yazılmaz). Varsayılan son 2 sezondur.
 
 Sıfır kuralı: FotMob sıfırları yazmaz. Maçta herhangi bir oyuncuda görülen anahtar diğerlerinde
 0 sayılır; kalecilik anahtarları yalnız kalecilerde doldurulur. `rating` ve `minutes` asla

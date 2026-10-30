@@ -400,7 +400,6 @@ def parse_match(html):
         "home_goals": takimlar[0].get("score"),
         "away_goals": takimlar[1].get("score"),
         "finished": bool(genel.get("finished")),
-        "heatmap_path": content.get("heatmapUrl"),
     }
 
     dizilis = content.get("lineup") or {}

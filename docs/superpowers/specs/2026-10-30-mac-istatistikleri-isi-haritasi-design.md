@@ -25,6 +25,8 @@ Kullanıcı kararları (2026-10-30):
 Kapsam dışı (8.7a): rakip/takım düzeyi özetler, taktik kuralları, asistan niyetleri, karşılaştırma sayfası,
 benzer oyuncu modeli, maç maç istatistik tablosu, kupa ve milli maçlar.
 
+> **2026-10-30 karar:** ısı haritası ucu `/api/data/heatmap/...` FotMob `robots.txt` (`Disallow: /api/*`) ve proje kuralı (`/api` uçları kullanılmaz) nedeniyle **toplanmaz**; kullanıcı kararı "başka kaynak araştır". Aşağıdaki ısı haritası toplama/Opta eşleme/`match_touches` anlatımı bu yüzden geçersizdir; panel ısı haritası yerine "Isı haritası verisi şu an yok." notunu gösterir. Izgara/ortalama kodu ve `HeatMap` bileşeni kaynaktan bağımsız olarak durur.
+
 ## 2. Kaynak verisi (2026-10-30 keşfi, önbellekteki 400 maç sayfası)
 
 - **Maç başı oyuncu istatistikleri** maç sayfasının `content.playerStats` bölümünde: oyuncu başına gruplar
@@ -37,7 +39,7 @@ benzer oyuncu modeli, maç maç istatistik tablosu, kupa ve milli maçlar.
 - **Sıfırlar yazılmıyor:** oyuncu bir şeyi hiç denemediyse FotMob o istatistiği sayfaya koymuyor (orta, çalım,
   şut, xG; 800 maçlık taramada bu anahtarlarda hiç 0 değer yok). Kural: **maçta herhangi bir oyuncuda görünen
   anahtar, görünmediği oyuncu için 0**; maçta hiçbir oyuncuda görünmeyen anahtar o lig/maç için boş (null).
-- **Isı haritası** sayfada değil, ayrı uçta: `https://www.fotmob.com/api/data/heatmap/match/{id}/heatmaps?heatmapUrl=…`
+- **Isı haritası** (2026-10-30: robots.txt nedeniyle KULLANILMIYOR, bkz. üstteki karar) sayfada değil, ayrı uçta: `https://www.fotmob.com/api/data/heatmap/match/{id}/heatmaps?heatmapUrl=…`
   (sayfadaki `heatmapUrl` alanı varsa). Cevap `{template, players: {"p<optaId>": "<circle cx= cy= r=/>…"}}`:
   oyuncu başına **topla buluşma noktaları**, saha 105×68. Var olan ligler: büyük 5, ENG2, FRA2, ITA2, GER2,
   ESP2, TUR1, GRE1, ARG1, BRA1, COL1. SRB1, CRO1, TUR2, ECU1, CHI1'de yok.
@@ -64,6 +66,8 @@ Haftalık zincir (mevcut)                                   Tek seferlik (geçen
 ```
 
 ## 4. Toplama (`ingest/fotmob/matches.py`, `parsers.py`)
+
+> **2026-10-30 karar:** ısı haritası ucu `/api/data/heatmap/...` FotMob `robots.txt` (`Disallow: /api/*`) ve proje kuralı (`/api` uçları kullanılmaz) nedeniyle **toplanmaz**; kullanıcı kararı "başka kaynak araştır". Aşağıdaki ısı haritası toplama/Opta eşleme/`match_touches` anlatımı bu yüzden geçersizdir; panel ısı haritası yerine "Isı haritası verisi şu an yok." notunu gösterir. Izgara/ortalama kodu ve `HeatMap` bileşeni kaynaktan bağımsız olarak durur.
 
 - `parse_match` genişler: `playerStats` → satır başına `match_id, team_ref ('fm:<id>'), player_ref ('fm:<id>'),
   opta_id` + eşleme tablosundaki her istatistik (kesirde `*_ok` / `*_total`). Eşleme tek bir sözlükte
@@ -149,7 +153,7 @@ Haftalık zincir (mevcut)                                   Tek seferlik (geçen
 - **Isı haritası paneli:** `components/pitch.jsx` sahası — uygulamadaki diğer sahalar gibi **dikey, hücum
   yukarı** (FotMob x → aşağıdan yukarı, y=0 → solda); ızgara yumuşatılmış renk katmanı olarak çizilir,
   ortalama pozisyon nokta ile; "Bu sezon / Son 5 maç" düğmeleri (tablist, ok tuşları); altında "N maç · lig
-  maçları · hücum yönü ↑". Isı haritası olmayan ligde: "Bu ligde ısı haritası verisi yok".
+  maçları · hücum yönü ↑". Isı haritası verisi yoksa (2026-10-30 kararından beri her zaman): "Isı haritası verisi şu an yok."
 - **Maç istatistikleri paneli:** üstte "Aynı lig ve mevkideki N oyuncuya göre (450+ dk)"; gruplar başlıklı;
   satır = ad, 90 dk değeri, (varsa) isabet yüzdesi, yüzdelik çubuğu + sayı. Çubuk rengi: üst dilim (≥67)
   olumlu, orta nötr, alt (≤33) uyarı tonu. 450 dk altı: çubuk yok, not var.

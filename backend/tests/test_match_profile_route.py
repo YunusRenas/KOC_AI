@@ -14,7 +14,7 @@ def _istatistik(anahtar, p90, pct=None, percentile=None):
 
 
 @contextlib.contextmanager
-def _gecici_oyuncu(position, profiller, kulup_lig="PYT1"):
+def _gecici_oyuncu(position, profiller, kulup_lig="PYT1", ligin_son_sezonu=2026):
     """Geçici kulüp + oyuncu + özet satırları ekler (commit), çıkışta siler."""
 
     conn = get_connection()
@@ -32,6 +32,12 @@ def _gecici_oyuncu(position, profiller, kulup_lig="PYT1"):
                 (kulup_lig,),
             )
             kulup_id = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO core.team_matches (source, match_id, team_ref, opponent_ref, date, season, "
+                "competition_ref, is_home) VALUES ('fotmob', 987600001, 'fm:987600001', 'fm:987600002', "
+                "'2026-08-01', %s, %s, true);",
+                (ligin_son_sezonu, kulup_lig),
+            )
             cur.execute(
                 "INSERT INTO core.players (name, position, current_club_id) "
                 "VALUES ('Pytest Oyuncu', %s, %s) RETURNING id;",
@@ -64,6 +70,7 @@ def _gecici_oyuncu(position, profiller, kulup_lig="PYT1"):
             if kulup_id:
                 cur.execute("DELETE FROM core.clubs WHERE id = %s;", (kulup_id,))
 
+            cur.execute("DELETE FROM core.team_matches WHERE source = 'fotmob' AND competition_ref = %s;", (kulup_lig,))
             cur.execute("DELETE FROM core.competitions WHERE key = %s;", (kulup_lig,))
 
         conn.commit()
@@ -96,12 +103,23 @@ def test_orta_saha_bicim_ve_grup_sirasi(client):
     assert veri["coverage"] == {"stats": True, "heatmap": True}
     assert (veri["season"], veri["competition"], veri["position_group"]) == (2026, "PYT1", "MID")
     assert (veri["matches"], veri["minutes"], veri["peer_count"], veri["min_minutes"]) == (10, 900, 30, 450)
+    assert veri["current"] is True and veri["competition_name"]
     assert [g["key"] for g in veri["groups"]] == ["passing", "defense"]
     assert veri["groups"][0]["stats"] == [{"key": "passes", "p90": 48.3, "pct": 86, "percentile": 88}]
     assert veri["heatmap"]["season"]["cols"] == 21 and veri["heatmap"]["season"]["rows"] == 14
     assert len(veri["heatmap"]["season"]["grid"]) == 294
     assert veri["heatmap"]["season"]["avg"] == {"x": 61.2, "y": 30.4}
     assert veri["heatmap"]["season"]["matches"] == 9
+
+
+@pytest.mark.db
+def test_eski_sezon_satiri_guncel_degil(client):
+    profil = {"sezon": 2025, "lig": "PYT1", "dakika": 900, "stats": _istatistik("passes", 10.0)}
+
+    with _gecici_oyuncu("Midfield", [profil]) as oid:
+        veri = _istek(client, oid)
+
+    assert veri["season"] == 2025 and veri["current"] is False
 
 
 @pytest.mark.db

@@ -9,7 +9,8 @@ Kullanım:  python -m ingest.fotmob.matches                (takip edilen tüm li
            python -m ingest.fotmob.matches TUR1 SRB1 --sezon 2
 
 Çıktı: data_lake/parquet/fotmob/match_<veri>/date=YYYY-MM-DD/<LIG>.parquet
-       veri: info, teams, lineups, events, shots, unavailable, player_stats, touches
+       veri: info, teams, lineups, events, shots, unavailable, player_stats
+       (Isı haritası toplanmaz: FotMob verisi yalnız /api ucunda, robots.txt yasak.)
 """
 
 import logging
@@ -17,7 +18,6 @@ import sys
 from datetime import date
 
 from ingest.fotmob.fixtures import BASE, GUN, collect as fikstur_topla
-from ingest.fotmob.oyuncu_mac import parse_heatmap
 from ingest.fotmob.parsers import ParseError, parse_match
 from ingest.http_client import FetchError, PoliteHttpClient
 from ingest.leagues import BY_KEY, LEAGUES
@@ -27,7 +27,7 @@ from ingest.runs import ingest_run
 
 logger = logging.getLogger(__name__)
 
-VERILER = ("teams", "lineups", "events", "shots", "unavailable", "player_stats", "touches")
+VERILER = ("teams", "lineups", "events", "shots", "unavailable", "player_stats")
 
 SEZON_SAYISI = 2
 
@@ -57,21 +57,6 @@ def collect(key, client, run, sezon_sayisi=SEZON_SAYISI):
         for v in VERILER:
             if v in veri:
                 sonuc[v].extend(veri[v])
-
-        yol = veri["match"].get("heatmap_path")
-
-        if yol:
-            esleme = {r["opta_id"]: r["player_fotmob_id"] for r in veri["player_stats"] if r["opta_id"]}
-
-            try:
-                satirlar, eslesmeyen = parse_heatmap(client.get_text(BASE + yol, max_age=365 * GUN), esleme, m["match_id"])
-            except (FetchError, ParseError) as hata:
-                run.failed(f"{key} maç {m['match_id']} ısı haritası: {hata}")
-            else:
-                sonuc["touches"].extend(satirlar)
-
-                if eslesmeyen:
-                    logger.warning("%s maç %s: %d ısı haritası oyuncusu eşleşmedi", key, m["match_id"], eslesmeyen)
 
         run.ok()
 

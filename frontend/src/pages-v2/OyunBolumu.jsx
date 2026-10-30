@@ -6,11 +6,13 @@ import { useTranslation } from "react-i18next";
 import { api } from "../api/client";
 import { HeatMap } from "../components/pitch";
 import { Empty, ErrorBox, Loading, Panel } from "../components/ui";
-import { useFormat } from "../i18n";
+import { useDomain, useFormat } from "../i18n";
 import { yuzdelikTonu } from "../lib/oyunStili";
 
 const TON_RENGI = { high: "var(--accent)", mid: "var(--muted)", low: "var(--warn)" };
 const DONEMLER = ["season", "last5"];
+
+const sezonEtiketi = (yil) => `${yil}/${String((yil + 1) % 100).padStart(2, "0")}`;
 
 function Donemler({ secili, secenekler, onSec }) {
   const { t } = useTranslation();
@@ -82,10 +84,11 @@ function Satir({ s }) {
   const { t } = useTranslation();
   const f = useFormat();
   const ton = yuzdelikTonu(s.percentile);
+  const etiket = t(`player.matchProfile.stat.${s.key}`);
 
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 py-1.5">
-      <span className="truncate text-sm">{t(`player.matchProfile.stat.${s.key}`)}</span>
+      <span className="truncate text-sm" title={etiket}>{etiket}</span>
       <span className="num text-sm">
         {f.ondalik(s.p90, 2)}
         <span className="ml-1 text-xs text-muted">/{t("player.matchProfile.per90")}</span>
@@ -113,7 +116,9 @@ function Istatistikler({ veri }) {
       <p className="text-xs text-muted">
         {yuzdelikVar
           ? t("player.matchProfile.peersNote", { count: veri.peer_count, min: veri.min_minutes })
-          : t("player.matchProfile.minMinutesNote", { min: veri.min_minutes })}
+          : veri.minutes < veri.min_minutes
+            ? t("player.matchProfile.minMinutesNote", { min: veri.min_minutes })
+            : t("player.matchProfile.noPeers")}
       </p>
       {veri.groups.map((g) => (
         <section key={g.key}>
@@ -133,6 +138,7 @@ export default function OyunBolumu({ playerId }) {
     queryKey: ["player", playerId, "match-profile"],
     queryFn: ({ signal }) => api.playerMatchProfile(playerId, { signal }),
   });
+  const d = useDomain();
   const veri = sorgu.data;
   const yok = veri && !veri.coverage.stats && !veri.coverage.heatmap;
 
@@ -146,6 +152,10 @@ export default function OyunBolumu({ playerId }) {
         <IsiHaritasi veri={veri} />
       </Panel>
       <Panel title={t("player.matchProfile.statsTitle")}>
+        <p className="mb-3 text-xs text-muted">
+          {sezonEtiketi(veri.season)} · {d.competitionName(veri.competition, veri.competition_name)}
+          {!veri.current && <span className="mt-1 block text-warn">{t("player.matchProfile.previousSeason")}</span>}
+        </p>
         {veri.coverage.stats ? <Istatistikler veri={veri} /> : <Empty>{t("player.matchProfile.noStats")}</Empty>}
       </Panel>
     </>

@@ -3,9 +3,6 @@ import inspect
 from pathlib import Path
 
 from ingest.fotmob import matches
-from ingest.fotmob.fixtures import BASE
-from ingest.fotmob.parsers import parse_match
-from ingest.http_client import FetchError
 
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -58,31 +55,17 @@ def _kur(monkeypatch, maclar, sayfalar):
 
 
 TUR_SAYFA = _oku("fm_match_TUR1_5904767.html")
-TUR_ISI = BASE + parse_match(TUR_SAYFA)["match"]["heatmap_path"]
 SRB_SAYFA = _oku("fm_match_SRB1_1000015153.html")
 
 
-def test_isi_haritasi_ve_istatistik_toplanir(monkeypatch):
+def test_istatistik_toplanir_isi_haritasi_istenmez(monkeypatch):
     istemci, run = _kur(monkeypatch, [5904767, 1000015153], {
         matches.mac_adresi(5904767): TUR_SAYFA,
-        TUR_ISI: _oku("fm_heatmap_5904767.json"),
         matches.mac_adresi(1000015153): SRB_SAYFA,
     })
     sonuc = matches.collect("TUR1", istemci, run)
     assert {r["match_id"] for r in sonuc["player_stats"]} == {5904767, 1000015153}
-    assert sonuc["touches"] and {r["match_id"] for r in sonuc["touches"]} == {5904767}
-    assert run.items_failed == 0
-
-
-def test_isi_haritasi_hatasi_maci_dusurmez(monkeypatch):
-    istemci, run = _kur(monkeypatch, [5904767], {
-        matches.mac_adresi(5904767): TUR_SAYFA,
-        TUR_ISI: FetchError(TUR_ISI, "HTTP 404", 404),
-    })
-    sonuc = matches.collect("TUR1", istemci, run)
-    assert run.items_failed == 1
-    assert {r["match_id"] for r in sonuc["player_stats"]} == {5904767}
-    assert sonuc["touches"] == []
+    assert "touches" not in sonuc and run.items_failed == 0
 
 
 def test_istatistiksiz_lig_kaynakta_yok(monkeypatch):

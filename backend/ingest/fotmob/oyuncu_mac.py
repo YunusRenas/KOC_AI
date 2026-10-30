@@ -1,7 +1,4 @@
-"""FotMob maç sayfasındaki oyuncu başına istatistikler (content.playerStats) ve ısı haritası."""
-
-import json
-import re
+"""FotMob maç sayfasındaki oyuncu başına istatistikler (content.playerStats)."""
 
 
 # FotMob stat anahtarı → temel sütun adı
@@ -63,8 +60,6 @@ _KALECILIK = frozenset({
 
 # Sıfır kuralının dışında: yoksa null kalır (puan/dakika için 0 yazmak yanıltıcı olur)
 _SIFIRSIZ = frozenset({"rating", "minutes"})
-
-_NOKTA = re.compile(r'<circle\s+cx="([-\d.]+)"\s+cy="([-\d.]+)"')
 
 
 def _sayi(deger):
@@ -139,35 +134,3 @@ def oyuncu_istatistikleri(content, match_id):
         satirlar.append(satir)
 
     return satirlar
-
-
-def parse_heatmap(metin, opta_esleme, match_id):
-    """Isı haritası yanıtı → ([{match_id, player_fotmob_id, xs, ys}], eşleşmeyen Opta anahtarı sayısı).
-
-    Yanıttaki oyuncu anahtarı "p<optaId>"; noktalar 105x68 saha koordinatında <circle cx cy>.
-    """
-
-    from ingest.fotmob.parsers import ParseError  # parsers bu modülü içe aktarır: yerel içe aktarma döngüyü kırar
-
-    try:
-        oyuncular = json.loads(metin)["players"]
-        satirlar, eslesmeyen = [], 0
-
-        for anahtar, svg in oyuncular.items():
-            oyuncu_id = opta_esleme.get(anahtar[1:])
-
-            if oyuncu_id is None:
-                eslesmeyen += 1
-                continue
-
-            noktalar = _NOKTA.findall(svg)
-            satirlar.append({
-                "match_id": match_id,
-                "player_fotmob_id": oyuncu_id,
-                "xs": [float(x) for x, _ in noktalar],
-                "ys": [float(y) for _, y in noktalar],
-            })
-    except (ValueError, KeyError, TypeError, AttributeError) as hata:
-        raise ParseError(f"ısı haritası okunamadı: {hata}") from hata
-
-    return satirlar, eslesmeyen

@@ -85,6 +85,15 @@ def test_fotmob_tablolari_oyuncu_istatistikleri():
     assert t["touches"] == []
 
 
+def test_fotmob_tablolari_takim_kimligi_bos_olabilir():
+    ham = _ham("TUR1_5904767")
+    ham["player_stats"].loc[0, "team_fotmob_id"] = float("nan")
+    t = fotmob_tablolari(ham)
+
+    assert t["player_stats"][0]["team_ref"] is None
+    assert all(s["team_ref"].startswith("fm:") for s in t["player_stats"][1:])
+
+
 @pytest.mark.db
 def test_yaz_eslesmeyen_oyuncu_null():
     import numpy as np

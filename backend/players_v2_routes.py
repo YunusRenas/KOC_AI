@@ -310,7 +310,10 @@ def get_player_match_profile(player_id: int):
     _oyuncu_var_mi(player_id)
 
     satirlar = _sorgula(
-        "SELECT pmp.* FROM core.player_match_profile pmp "
+        "SELECT pmp.*, coalesce(pmp.season = (SELECT max(tm.season) FROM core.team_matches tm "
+        "                                     WHERE tm.source = 'fotmob' AND tm.competition_ref = pmp.competition_ref), "
+        "                       false) AS guncel "
+        "FROM core.player_match_profile pmp "
         "JOIN core.players p ON p.id = pmp.player_id "
         "LEFT JOIN core.clubs c ON c.id = p.current_club_id "
         "WHERE pmp.player_id = %s "
@@ -323,7 +326,7 @@ def get_player_match_profile(player_id: int):
         return {
             "ok": True,
             "coverage": {"stats": False, "heatmap": False},
-            "season": None, "competition": None, "club_id": None, "position_group": None,
+            "season": None, "competition": None, "competition_name": None, "current": False, "club_id": None, "position_group": None,
             "matches": None, "minutes": None, "peer_count": None, "min_minutes": None,
             "groups": None, "heatmap": None,
         }
@@ -348,7 +351,8 @@ def get_player_match_profile(player_id: int):
     return {
         "ok": True,
         "coverage": {"stats": bool(gruplar), "heatmap": sezon is not None},
-        "season": s["season"], "competition": s["competition_ref"], "club_id": s["club_id"],
+        "season": s["season"], "competition": s["competition_ref"],
+        "competition_name": competition_name(s["competition_ref"]), "current": s["guncel"], "club_id": s["club_id"],
         "position_group": s["position_group"], "matches": s["matches"], "minutes": s["minutes"],
         "peer_count": s["peer_count"], "min_minutes": ESIK_DAKIKA,
         "groups": gruplar,

@@ -89,6 +89,7 @@ export const api = {
   playerHistory: (id, opts) => apiGet(`/api/v2/players/${id}/history`, null, opts),
   playerMatches: (id, opts) => apiGet(`/api/v2/players/${id}/matches`, null, opts),
   playerShots: (id, opts) => apiGet(`/api/v2/players/${id}/shots`, null, opts),
+  playerMatchProfile: (id, opts) => apiGet(`/api/v2/players/${id}/match-profile`, null, opts),
   competitions: (opts) => apiGet("/api/v2/competitions", null, opts),
   dataHealth: (opts) => apiGet("/api/v2/data/health", null, opts),
   playerSimilar: (id, level, opts) => apiGet(`/api/v2/players/${id}/similar`, { limit: 8, level }, opts),

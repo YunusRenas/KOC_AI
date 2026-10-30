@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 
 import { useDomain } from "../i18n";
+import { hucre, nokta } from "../lib/oyunStili";
 
 // Saha çizimleri. Ölçüler metre: 68 × 105. Dikey saha, hücum yönü yukarı.
 
@@ -129,6 +130,34 @@ export function LineupPitch({ players, className }) {
           </g>
         );
       })}
+    </svg>
+  );
+}
+
+// Isı haritası: dikey saha, hücum yukarı. grid düz dizi (satır × cols + sütun); opaklık sayı / en büyük sayı.
+export function HeatMap({ grid, cols, rows, avg, period, count, className }) {
+  const { t } = useTranslation();
+  const enCok = Math.max(1, ...grid);
+  const ort = avg ? nokta(avg) : null;
+
+  return (
+    <svg viewBox="-2 -2 72 109" className={className} role="img" aria-label={t("player.matchProfile.heatAria", { period, count })}>
+      <rect x="-2" y="-2" width="72" height="109" fill="var(--turf)" rx="1" />
+      <defs>
+        <filter id="isiBulanik" x="-5%" y="-5%" width="110%" height="110%">
+          <feGaussianBlur stdDeviation="2.2" />
+        </filter>
+      </defs>
+      <g filter="url(#isiBulanik)">
+        {grid.map((sayi, i) => {
+          if (!sayi) return null;
+          const h = hucre(i, cols, rows);
+
+          return <rect key={i} x={h.x} y={h.y} width={h.w} height={h.h} fill="var(--warn)" opacity={sayi / enCok} />;
+        })}
+      </g>
+      <SahaCizgileri />
+      {ort && <circle cx={ort.cx} cy={ort.cy} r="1.8" fill="var(--text)" stroke="var(--turf)" strokeWidth="0.6" />}
     </svg>
   );
 }

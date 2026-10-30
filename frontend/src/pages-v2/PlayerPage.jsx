@@ -14,6 +14,7 @@ import { WatchButton } from "../components/watch";
 import { useDomain, useFormat } from "../i18n";
 import { BUTCELER, FIZIKSEL, POZISYON_ISTATISTIKLERI, yuzde } from "../lib/stats";
 import { bolgeOzeti, bolgesi, pencereBaslangici, pencerede } from "../lib/vucut";
+import OyunBolumu from "./OyunBolumu";
 
 function Bilgi({ etiket, children }) {
   return (
@@ -550,6 +551,8 @@ export default function PlayerPage() {
           <Panel title={p.current_season ? t("player.thisSeasonYear", { season: p.current_season.season }) : t("player.thisSeason")}>
             <BuSezon p={p} />
           </Panel>
+
+          <OyunBolumu playerId={id} />
 
           <Panel title={t("player.recentMatches")}>
             {maclar.isPending && <Loading rows={2} />}

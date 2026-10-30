@@ -8,6 +8,8 @@ import json
 import re
 from datetime import date
 
+from ingest.fotmob.oyuncu_mac import oyuncu_istatistikleri
+
 
 _NEXT_DATA_RE = re.compile(
     r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>', re.S
@@ -366,7 +368,7 @@ def _degisiklik_dakikasi(performans, tur):
 
 
 def parse_match(html):
-    """Bitmiş maç sayfası → {"match", "teams", "lineups", "events", "shots", "unavailable"}.
+    """Bitmiş maç sayfası → {"match", "teams", "lineups", "events", "shots", "unavailable", "player_stats"}.
 
     Kapsam lige göre değişir: üst liglerde hepsi, orta seviyede şut haritası yok, en
     alt seviyede çoğu zaman sadece goller ve kartlar vardır (kadro listeleri boş döner).
@@ -398,6 +400,7 @@ def parse_match(html):
         "home_goals": takimlar[0].get("score"),
         "away_goals": takimlar[1].get("score"),
         "finished": bool(genel.get("finished")),
+        "heatmap_path": content.get("heatmapUrl"),
     }
 
     dizilis = content.get("lineup") or {}
@@ -511,4 +514,5 @@ def parse_match(html):
         "events": olaylar,
         "shots": sutlar,
         "unavailable": eksikler,
+        "player_stats": oyuncu_istatistikleri(content, mac_id),
     }

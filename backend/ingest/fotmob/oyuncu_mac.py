@@ -1,0 +1,125 @@
+"""FotMob maç sayfasındaki oyuncu başına istatistikler (content.playerStats)."""
+
+# FotMob stat anahtarı → temel sütun adı
+FOTMOB_ISTATISTIK = {
+    "minutes_played": "minutes",
+    "rating_title": "rating",
+    "goals": "goals",
+    "assists": "assists",
+    "total_shots": "total_shots",
+    "expected_goals": "xg",
+    "expected_assists": "xa",
+    "accurate_passes": "passes",
+    "passes_into_final_third": "passes_final_third",
+    "chances_created": "chances_created",
+    "long_balls_accurate": "long_balls",
+    "accurate_crosses": "crosses",
+    "touches": "touches",
+    "touches_opp_box": "touches_opp_box",
+    "dribbles_succeeded": "dribbles",
+    "dispossessed": "dispossessed",
+    "matchstats.headers.tackles": "tackles",
+    "interceptions": "interceptions",
+    "clearances": "clearances",
+    "shot_blocks": "blocks",
+    "recoveries": "recoveries",
+    "dribbled_past": "dribbled_past",
+    "defensive_actions": "defensive_actions",
+    "ground_duels_won": "ground_duels",
+    "aerials_won": "aerial_duels",
+    "duel_won": "duels_won",
+    "duel_lost": "duels_lost",
+    "fouls": "fouls",
+    "was_fouled": "was_fouled",
+    "saves": "saves",
+    "saves_inside_box": "saves_inside_box",
+    "goals_conceded": "goals_conceded",
+    "goals_prevented": "goals_prevented",
+    "expected_goals_on_target_faced": "xgot_faced",
+    "keeper_diving_save": "diving_saves",
+    "keeper_high_claim": "high_claims",
+    "keeper_sweeper": "sweeper_actions",
+    "punches": "punches",
+    "player_throws": "throws",
+}
+
+# Başarılı/toplam şeklinde gelenler: <ad>_ok ve <ad>_total sütunlarına açılır
+KESIRLI = frozenset({"passes", "long_balls", "crosses", "dribbles", "ground_duels", "aerial_duels"})
+
+ISTATISTIK_SUTUNLARI = [
+    s for ad in FOTMOB_ISTATISTIK.values()
+    for s in ((f"{ad}_ok", f"{ad}_total") if ad in KESIRLI else (ad,))
+]
+
+# Sıfır kuralının dışında: kaleci olmayan oyuncuda null kalır
+_KALECILIK = frozenset({
+    "saves", "saves_inside_box", "goals_conceded", "goals_prevented", "xgot_faced",
+    "diving_saves", "high_claims", "sweeper_actions", "punches", "throws",
+})
+
+
+def _sayi(deger):
+    try:
+        return float(deger)
+    except (TypeError, ValueError):
+        return None
+
+
+def _oyuncu_degerleri(oyuncu):
+    """Oyuncunun FotMob stat gruplarından {temel ad: (değer, toplam)}; bilinmeyen anahtarlar atlanır."""
+
+    degerler = {}
+
+    for grup in oyuncu.get("stats") or []:
+        for kalem in (grup.get("stats") or {}).values():
+            ad = FOTMOB_ISTATISTIK.get(kalem.get("key"))
+            stat = kalem.get("stat") or {}
+
+            if ad is not None:
+                degerler[ad] = (_sayi(stat.get("value")), _sayi(stat.get("total")))
+
+    return degerler
+
+
+def oyuncu_istatistikleri(content, match_id):
+    """content.playerStats → oyuncu başına bir satır (istatistiksiz oyuncu atlanır).
+
+    FotMob denemesi olmayan oyuncunun istatistiğini tümden gizler (ortası, şutu, xG'si
+    yok). Bu yüzden maçta bir anahtar herhangi bir oyuncuda varsa eksik oyuncuya 0
+    yazılır; hiçbirinde yoksa (xG'siz lig gibi) null kalır.
+    """
+
+    oyuncular = [
+        (o, _oyuncu_degerleri(o))
+        for o in (content.get("playerStats") or {}).values()
+        if o.get("stats")
+    ]
+    mactaki = {ad for _, d in oyuncular for ad in d}
+    satirlar = []
+
+    for o, degerler in oyuncular:
+        satir = {
+            "match_id": match_id,
+            "team_fotmob_id": o.get("teamId"),
+            "player_fotmob_id": int(o["id"]),
+            "opta_id": str(o["optaId"]) if o.get("optaId") else None,
+            "name": o.get("name"),
+            "is_goalkeeper": bool(o.get("isGoalkeeper")),
+        }
+
+        for ad in FOTMOB_ISTATISTIK.values():
+            if ad in degerler:
+                deger, toplam = degerler[ad]
+            elif ad in mactaki and ad not in _KALECILIK:
+                deger, toplam = 0, 0
+            else:
+                deger, toplam = None, None
+
+            if ad in KESIRLI:
+                satir[f"{ad}_ok"], satir[f"{ad}_total"] = deger, toplam
+            else:
+                satir[ad] = deger
+
+        satirlar.append(satir)
+
+    return satirlar

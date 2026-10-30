@@ -33,7 +33,10 @@ benzer oyuncu modeli, maç maç istatistik tablosu, kupa ve milli maçlar.
   bu anahtarla yapılır, görünen İngilizce etiketle değil. Değer türleri: sayı ya da kesir
   (`{"value": 61, "total": 70, "type": "fractionWithPercentage"}`).
   Var olan ligler: büyük 5, 2. ligler, TUR1/TUR2, SRB1, CRO1, GRE1, ARG1, BRA1, COL1, ECU1, CHI1, PAR1 vb.
-  Yok (bölüm boş): URU1, BUL1, MNE1, ALB1 (örneklemde). Kesin liste görev 1'de çıkarılır.
+  Yok (bölüm boş): URU1, BUL1, MNE1, ALB1 (örneklemde).
+- **Sıfırlar yazılmıyor:** oyuncu bir şeyi hiç denemediyse FotMob o istatistiği sayfaya koymuyor (orta, çalım,
+  şut, xG; 800 maçlık taramada bu anahtarlarda hiç 0 değer yok). Kural: **maçta herhangi bir oyuncuda görünen
+  anahtar, görünmediği oyuncu için 0**; maçta hiçbir oyuncuda görünmeyen anahtar o lig/maç için boş (null).
 - **Isı haritası** sayfada değil, ayrı uçta: `https://www.fotmob.com/api/data/heatmap/match/{id}/heatmaps?heatmapUrl=…`
   (sayfadaki `heatmapUrl` alanı varsa). Cevap `{template, players: {"p<optaId>": "<circle cx= cy= r=/>…"}}`:
   oyuncu başına **topla buluşma noktaları**, saha 105×68. Var olan ligler: büyük 5, ENG2, FRA2, ITA2, GER2,
@@ -68,6 +71,10 @@ Haftalık zincir (mevcut)                                   Tek seferlik (geçen
 - Isı haritası: sayfada `heatmapUrl` varsa uç indirilir (`max_age` 1 yıl; FotMob `min_delay` 2 sn), `<circle>`
   noktaları ayrıştırılır, Opta → FotMob kimliği çevrilir. Eşleşmeyen Opta kimliği atlanır ve sayılır (log).
 - Yeni parquet'ler: `fotmob/match_player_stats`, `fotmob/match_touches` (mevcut `match_<veri>` düzeniyle).
+- **Sezon sayısı:** maç toplayıcısının varsayılanı 1 → **2** sezon (haftalık zincir de 2 sezon toplar). Yükleyici
+  her ligin yalnız son anlık görüntüsünü okuduğu için haftalık çalışma tek sezon yazsaydı geçen sezon silinirdi.
+  Biten maç sayfaları ve ısı haritaları 1 yıl önbellekte olduğundan geçen sezonun haftalık maliyeti lig başına
+  bir fikstür sayfası. Rakip analizi son N maça baktığı için etkilenmez.
 - **Hata durumları:** ısı haritası isteği başarısızsa yalnız o maçın haritası eksik kalır (`run.failed` ile
   kayda düşer), istatistikler yine yazılır. `playerStats` tamamen boş gelen lig `items_skipped` ("kaynakta yok")
   olur; doğrulama raporunda BİLGİ (8.6/019 ile aynı yaklaşım). Isı haritası adresi olmayan maç atlanır, hata
@@ -85,14 +92,19 @@ Haftalık zincir (mevcut)                                   Tek seferlik (geçen
   - **Savunma:** `tackles`, `interceptions`, `clearances`, `blocks`, `recoveries`, `dribbled_past`
   - **İkili:** `ground_duels_ok/_total`, `aerial_duels_ok/_total`, `fouls`, `was_fouled`
   - **Kaleci:** `saves` ve görev 1'de bulunan kalecilik anahtarları
-  Kesin sütun listesi görev 1'in lig × anahtar taramasıyla kesinleşir (bir ligde bile yaygın olmayan anahtar
-  alınmaz); spec'teki gruplar sabittir.
+  Kesin liste (2026-10-30 taraması, 800 maç; en az bir ligde oyuncuların ≥%50'sinde görünen anahtarlar):
+  `minutes, rating, goals, assists, total_shots, xg, xa, passes_ok/_total, passes_final_third, chances_created,
+  long_balls_ok/_total, crosses_ok/_total, touches, touches_opp_box, dribbles_ok/_total, dispossessed, tackles,
+  interceptions, clearances, blocks, recoveries, dribbled_past, defensive_actions, ground_duels_ok/_total,
+  aerial_duels_ok/_total, duels_won, duels_lost, fouls, was_fouled, saves, saves_inside_box, goals_conceded,
+  goals_prevented, xgot_faced, diving_saves, high_claims, sweeper_actions, punches, throws`.
+  Yalnız Premier League'de olan fiziksel metrikler (mesafe, sprint) ve fantezi puanı alınmaz.
 - `core.match_player_touches` — PK `(source, match_id, player_ref)`; `player_id`, `club_id`, `date`, `season`,
   `competition_ref`, `xs REAL[]`, `ys REAL[]` (0–105, 0–68).
 - `core.player_match_profile` — PK `(player_id, season, competition_ref)`; `club_id`, `position_group`
   (GK/DEF/MID/ATT; `core.players.position`'dan), `matches`, `minutes`, `stats JSONB`
   (`{anahtar: {"p90": …, "pct": … (isabet yüzdesi, kesirlilerde), "percentile": … | null}}`),
-  `peer_count`, `heat_season SMALLINT[]` (21×14, satır satır), `heat_last5 SMALLINT[]`, `avg_season`/`avg_last5`
+  `peer_count`, `heat_season INTEGER[]` (21×14, satır satır), `heat_last5 INTEGER[]`, `avg_season`/`avg_last5`
   (`{x, y}` ya da null), `heat_matches_season`, `heat_matches_last5`, `updated_at`.
 - Ham iki tablo `match_loader` her çalıştığında kaynak bazında baştan yazılır (mevcut maç tablolarıyla aynı).
 
@@ -134,9 +146,10 @@ Haftalık zincir (mevcut)                                   Tek seferlik (geçen
 
 ## 8. Arayüz (`pages-v2/OyunBolumu.jsx`, `PlayerPage.jsx`'te "Bu sezon" panelinin altı)
 
-- **Isı haritası paneli:** `components/pitch.jsx` sahası; ızgara yumuşatılmış renk katmanı olarak çizilir,
+- **Isı haritası paneli:** `components/pitch.jsx` sahası — uygulamadaki diğer sahalar gibi **dikey, hücum
+  yukarı** (FotMob x → aşağıdan yukarı, y=0 → solda); ızgara yumuşatılmış renk katmanı olarak çizilir,
   ortalama pozisyon nokta ile; "Bu sezon / Son 5 maç" düğmeleri (tablist, ok tuşları); altında "N maç · lig
-  maçları · hücum yönü →". Isı haritası olmayan ligde: "Bu ligde ısı haritası verisi yok".
+  maçları · hücum yönü ↑". Isı haritası olmayan ligde: "Bu ligde ısı haritası verisi yok".
 - **Maç istatistikleri paneli:** üstte "Aynı lig ve mevkideki N oyuncuya göre (450+ dk)"; gruplar başlıklı;
   satır = ad, 90 dk değeri, (varsa) isabet yüzdesi, yüzdelik çubuğu + sayı. Çubuk rengi: üst dilim (≥67)
   olumlu, orta nötr, alt (≤33) uyarı tonu. 450 dk altı: çubuk yok, not var.

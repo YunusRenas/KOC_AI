@@ -1,4 +1,8 @@
-"""FotMob maç sayfasındaki oyuncu başına istatistikler (content.playerStats)."""
+"""FotMob maç sayfasındaki oyuncu başına istatistikler (content.playerStats) ve ısı haritası."""
+
+import json
+import re
+
 
 # FotMob stat anahtarı → temel sütun adı
 FOTMOB_ISTATISTIK = {
@@ -51,11 +55,16 @@ ISTATISTIK_SUTUNLARI = [
     for s in ((f"{ad}_ok", f"{ad}_total") if ad in KESIRLI else (ad,))
 ]
 
-# Sıfır kuralının dışında: kaleci olmayan oyuncuda null kalır
+# Sıfır kuralı yalnız kalecilerin kendi arasında işler; saha oyuncusunda null kalır
 _KALECILIK = frozenset({
     "saves", "saves_inside_box", "goals_conceded", "goals_prevented", "xgot_faced",
     "diving_saves", "high_claims", "sweeper_actions", "punches", "throws",
 })
+
+# Sıfır kuralının dışında: yoksa null kalır (puan/dakika için 0 yazmak yanıltıcı olur)
+_SIFIRSIZ = frozenset({"rating", "minutes"})
+
+_NOKTA = re.compile(r'<circle\s+cx="([-\d.]+)"\s+cy="([-\d.]+)"')
 
 
 def _sayi(deger):
@@ -86,7 +95,8 @@ def oyuncu_istatistikleri(content, match_id):
 
     FotMob denemesi olmayan oyuncunun istatistiğini tümden gizler (ortası, şutu, xG'si
     yok). Bu yüzden maçta bir anahtar herhangi bir oyuncuda varsa eksik oyuncuya 0
-    yazılır; hiçbirinde yoksa (xG'siz lig gibi) null kalır.
+    yazılır; hiçbirinde yoksa (xG'siz lig gibi) null kalır. Kalecilik sütunlarında kural
+    yalnız kaleciler arasında işler. Puan ve dakika kuralın dışındadır.
     """
 
     oyuncular = [
@@ -95,6 +105,7 @@ def oyuncu_istatistikleri(content, match_id):
         if o.get("stats")
     ]
     mactaki = {ad for _, d in oyuncular for ad in d}
+    kaleci_mactaki = {ad for o, d in oyuncular if o.get("isGoalkeeper") for ad in d}
     satirlar = []
 
     for o, degerler in oyuncular:
@@ -110,7 +121,12 @@ def oyuncu_istatistikleri(content, match_id):
         for ad in FOTMOB_ISTATISTIK.values():
             if ad in degerler:
                 deger, toplam = degerler[ad]
-            elif ad in mactaki and ad not in _KALECILIK:
+            elif ad in _SIFIRSIZ:
+                deger, toplam = None, None
+            elif ad in _KALECILIK:
+                sifir = satir["is_goalkeeper"] and ad in kaleci_mactaki
+                deger, toplam = (0, 0) if sifir else (None, None)
+            elif ad in mactaki:
                 deger, toplam = 0, 0
             else:
                 deger, toplam = None, None
@@ -123,3 +139,35 @@ def oyuncu_istatistikleri(content, match_id):
         satirlar.append(satir)
 
     return satirlar
+
+
+def parse_heatmap(metin, opta_esleme, match_id):
+    """Isı haritası yanıtı → ([{match_id, player_fotmob_id, xs, ys}], eşleşmeyen Opta anahtarı sayısı).
+
+    Yanıttaki oyuncu anahtarı "p<optaId>"; noktalar 105x68 saha koordinatında <circle cx cy>.
+    """
+
+    from ingest.fotmob.parsers import ParseError  # parsers bu modülü içe aktarır: yerel içe aktarma döngüyü kırar
+
+    try:
+        oyuncular = json.loads(metin)["players"]
+        satirlar, eslesmeyen = [], 0
+
+        for anahtar, svg in oyuncular.items():
+            oyuncu_id = opta_esleme.get(anahtar[1:])
+
+            if oyuncu_id is None:
+                eslesmeyen += 1
+                continue
+
+            noktalar = _NOKTA.findall(svg)
+            satirlar.append({
+                "match_id": match_id,
+                "player_fotmob_id": oyuncu_id,
+                "xs": [float(x) for x, _ in noktalar],
+                "ys": [float(y) for _, y in noktalar],
+            })
+    except (ValueError, KeyError, TypeError, AttributeError) as hata:
+        raise ParseError(f"ısı haritası okunamadı: {hata}") from hata
+
+    return satirlar, eslesmeyen

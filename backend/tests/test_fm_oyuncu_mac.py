@@ -1,8 +1,11 @@
 import gzip
+import json
 from pathlib import Path
 
-from ingest.fotmob.oyuncu_mac import oyuncu_istatistikleri
-from ingest.fotmob.parsers import parse_match
+import pytest
+
+from ingest.fotmob.oyuncu_mac import oyuncu_istatistikleri, parse_heatmap
+from ingest.fotmob.parsers import ParseError, parse_match
 
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -50,3 +53,48 @@ def test_bilinmeyen_anahtar_atlanir():
                                                      "Touches": {"key": "touches", "stat": {"value": 40}}}}]}}}
     (r,) = oyuncu_istatistikleri(content, 5)
     assert r["touches"] == 40 and "brand_new" not in r and r["passes_ok"] is None
+
+
+def test_parse_heatmap_opta_eslesmesi():
+    metin = _fixture("fm_heatmap_5904767.json")
+    stats = parse_match(_fixture("fm_match_TUR1_5904767.html"))["player_stats"]
+    esleme = {r["opta_id"]: r["player_fotmob_id"] for r in stats if r["opta_id"]}
+    satirlar, eslesmeyen = parse_heatmap(metin, esleme, 5904767)
+    assert len(satirlar) >= 25 and eslesmeyen == 0
+    assert all(len(r["xs"]) == len(r["ys"]) > 0 for r in satirlar)
+    assert all(0 <= x <= 105 and 0 <= y <= 68 for r in satirlar for x, y in zip(r["xs"], r["ys"]))
+
+
+def test_parse_heatmap_eslesmeyen_sayilir():
+    metin = json.dumps({"players": {"p1": '<circle cx="1" cy="2" r="7.5"/>', "p2": '<circle cx="3" cy="4" r="7.5"/>'}})
+    satirlar, eslesmeyen = parse_heatmap(metin, {"1": 10}, 7)
+    assert satirlar == [{"match_id": 7, "player_fotmob_id": 10, "xs": [1.0], "ys": [2.0]}] and eslesmeyen == 1
+
+
+def test_parse_heatmap_gecersiz_json():
+    with pytest.raises(ParseError):
+        parse_heatmap("<html>", {}, 1)
+
+
+def _kaleci(id_, **stat):
+    return {"id": id_, "teamId": 9, "optaId": str(id_), "name": f"K{id_}", "isGoalkeeper": True,
+            "stats": [{"key": "g", "stats": {k: {"key": k, "stat": {"value": v}} for k, v in stat.items()}}]}
+
+
+def test_kaleciler_arasi_sifir_kurali():
+    saha = {"id": 3, "teamId": 9, "optaId": "3", "name": "S", "isGoalkeeper": False,
+            "stats": [{"key": "g", "stats": {"t": {"key": "touches", "stat": {"value": 30}}}}]}
+    content = {"playerStats": {"1": _kaleci(1, punches=2, saves=3), "2": _kaleci(2, saves=1), "3": saha}}
+    k1, k2, s = oyuncu_istatistikleri(content, 5)
+    assert k1["punches"] == 2 and k2["punches"] == 0 and s["punches"] is None
+    assert k2["throws"] is None and s["saves"] is None
+
+
+def test_puan_ve_dakika_sifir_kuralinin_disinda():
+    a = {"id": 1, "teamId": 9, "optaId": "1", "name": "A", "isGoalkeeper": False,
+         "stats": [{"key": "g", "stats": {"r": {"key": "rating_title", "stat": {"value": 7.1}},
+                                          "m": {"key": "minutes_played", "stat": {"value": 90}}}}]}
+    b = {"id": 2, "teamId": 9, "optaId": "2", "name": "B", "isGoalkeeper": False,
+         "stats": [{"key": "g", "stats": {"t": {"key": "touches", "stat": {"value": 5}}}}]}
+    ra, rb = oyuncu_istatistikleri({"playerStats": {"1": a, "2": b}}, 5)
+    assert ra["rating"] == 7.1 and rb["rating"] is None and rb["minutes"] is None

@@ -26,6 +26,8 @@ def cagrilar(monkeypatch):
     monkeypatch.setattr(pipeline.fotmob_maclar, "run_league", kaydet("fotmob_mac"))
     monkeypatch.setattr(pipeline.match_loader, "calistir", lambda: kayit.append(("mac_yukle", None)))
     monkeypatch.setattr(pipeline, "_yukle", kaydet("yukle"))
+    # Gerçek olay üretici tüm oyuncuları gerçek veritabanında karşılaştırırdı
+    monkeypatch.setattr(pipeline, "_olay_uret", lambda: kayit.append(("olay_uret", None)))
 
     return kayit
 
@@ -64,4 +66,4 @@ def test_mac_detaylari_fiksturden_sonra_yukleme_en_sonda(cagrilar):
     adlar = [c[0] for c in cagrilar]
     assert adlar.index("fikstur") < adlar.index("fotmob_mac") < adlar.index("mac_yukle")
     assert ("fotmob_mac", "KOS1") not in cagrilar          # FotMob Kosova'yı kapsamıyor
-    assert adlar[-1] == "mac_yukle"
+    assert adlar[-2:] == ["mac_yukle", "olay_uret"]        # brifing olayları en sonda

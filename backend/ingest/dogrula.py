@@ -28,6 +28,7 @@ from ingest.paths import PARQUET_DIR
 KULUP_BASI_MIN, KULUP_BASI_MAX = 18, 45
 MIN_ESLESME_ORANI = 0.75
 GENC_YAS = 21
+MIN_ISTATISTIK_ESLESME = 0.8
 
 
 def _isaret(durum):
@@ -149,6 +150,54 @@ def kaynakta_olmayanlar_satiri(satir):
     return f"{source}/{job}/{scope}: {atlanan} öğe kaynakta yok ({ok} ok)"
 
 
+def mac_istatistik_kapsami(cur):
+    """FotMob'lu her lig için en yeni sezonda maç başı istatistik / ısı haritası kapsamı."""
+
+    cur.execute(
+        """
+        WITH son AS (
+            SELECT competition_ref, max(season) AS season
+            FROM core.team_matches WHERE source = 'fotmob' GROUP BY competition_ref
+        ), maclar AS (
+            SELECT t.competition_ref, t.season, t.match_id
+            FROM core.team_matches t JOIN son s USING (competition_ref, season)
+            WHERE t.source = 'fotmob' GROUP BY 1, 2, 3
+        ), ist AS (
+            SELECT m.competition_ref, count(DISTINCT m.match_id) AS istatistik_mac,
+                   count(*) FILTER (WHERE s.player_id IS NOT NULL)::float / count(*) AS eslesme
+            FROM maclar m JOIN core.match_player_stats s
+              ON s.source = 'fotmob' AND s.match_id = m.match_id AND s.season = m.season
+             AND s.competition_ref = m.competition_ref
+            GROUP BY m.competition_ref
+        ), isi AS (
+            SELECT m.competition_ref, count(DISTINCT m.match_id) AS isi_mac
+            FROM maclar m JOIN core.match_player_touches h
+              ON h.source = 'fotmob' AND h.match_id = m.match_id AND h.season = m.season
+             AND h.competition_ref = m.competition_ref
+            GROUP BY m.competition_ref
+        )
+        SELECT l.competition_ref, l.mac, coalesce(i.istatistik_mac, 0), coalesce(h.isi_mac, 0), i.eslesme
+        FROM (SELECT competition_ref, count(*) AS mac FROM maclar GROUP BY competition_ref) l
+        LEFT JOIN ist i USING (competition_ref)
+        LEFT JOIN isi h USING (competition_ref);
+        """
+    )
+    alanlar = ("mac", "istatistik_mac", "isi_mac", "eslesme")
+    sonuc = {r[0]: dict(zip(alanlar, r[1:])) for r in cur.fetchall()}
+    return {lg.key: sonuc.get(lg.key, dict(zip(alanlar, (0, 0, 0, None))))
+            for lg in LEAGUES if lg.fotmob_id}
+
+
+def istatistik_degerlendir(key, k):
+    if k["mac"] and k["istatistik_mac"] == 0:
+        return [("info", f"{key}: maç başı istatistik kaynakta yok")]
+
+    if k["eslesme"] is not None and k["eslesme"] < MIN_ISTATISTIK_ESLESME:
+        return [("warn", f"{key}: maç istatistiği oyuncu eşleşmesi %{k['eslesme'] * 100:.0f}")]
+
+    return []
+
+
 def main():
     conn = get_connection()
     sonuclar = []
@@ -209,6 +258,15 @@ def main():
 
             if not olmayanlar:
                 print("  yok")
+
+            print("\n== 5. Maç başı istatistik ve ısı haritası kapsamı ==")
+            print(f"{'lig':<6}{'maç':>6}{'istat.':>8}{'ısı':>6}{'eşleşme':>9}")
+
+            for key, k in mac_istatistik_kapsami(cur).items():
+                oran = k["eslesme"]
+                print(f"{key:<6}{k['mac']:>6}{k['istatistik_mac']:>8}{k['isi_mac']:>6}"
+                      f"{(f'{oran:.0%}' if oran is not None else '—'):>9}")
+                sonuclar += istatistik_degerlendir(key, k)
     finally:
         conn.close()
 

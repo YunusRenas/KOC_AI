@@ -48,6 +48,20 @@ python -m ingest.dogrula                            # doğrulama raporu
 python migrate.py                                   # veritabanı şemasını güncelle
 ```
 
+## Maç başı istatistik ve ısı haritası
+
+`fotmob.matches` her maç için iki ek Parquet yazar: `fotmob/match_player_stats` (oyuncu başı
+maç istatistiği) ve `fotmob/match_touches` (oyuncunun sahadaki dokunuş noktaları). Isı haritası
+sayfadaki `heatmapUrl` varsa maç başına bir ek istek atar (önbellek 1 yıl). Varsayılan son 2 sezondur.
+
+Sıfır kuralı: FotMob sıfırları yazmaz. Maçta herhangi bir oyuncuda görülen anahtar diğerlerinde
+0 sayılır; kalecilik anahtarları yalnız kalecilerde doldurulur. `rating` ve `minutes` asla
+sıfırla doldurulmaz.
+
+`features.match_profile` adımı haftalık zincirde `match_loader`'dan sonra çalışır: en az 450
+dakika ve pozisyonunda en az 5 akran olan oyuncular için 21x14 ızgara profili üretir.
+`python -m ingest.dogrula` 5. bölümde lig başı kapsamı ve oyuncu eşleşme oranını gösterir.
+
 ## Kaldığı yerden devam
 
 İndirilen her sayfa `data_lake/cache/` altına yazılır. Kadro sayfaları 3-6 gün,

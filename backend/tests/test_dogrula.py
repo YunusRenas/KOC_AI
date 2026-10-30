@@ -1,6 +1,9 @@
 import pytest
 
-from ingest.dogrula import kaynakta_olmayanlar_satiri, lig_degerlendir, lig_kapsami
+from ingest.dogrula import (
+    istatistik_degerlendir, kaynakta_olmayanlar_satiri, lig_degerlendir, lig_kapsami,
+    mac_istatistik_kapsami,
+)
 
 
 def kapsam(**degerler):
@@ -61,3 +64,41 @@ def test_lig_kapsami_oyuncuyu_sakatlik_sayisi_kadar_saymaz():
     assert beklenen, "veritabanında kulüplü oyuncu yok"
     for lig, (aktif, fm, eslesen) in beklenen.items():
         assert (rapor[lig]["aktif"], rapor[lig]["fm"], rapor[lig]["eslesen"]) == (aktif, fm, eslesen), lig
+
+
+def mac_kapsami(**degerler):
+    return {**{"mac": 300, "istatistik_mac": 290, "isi_mac": 280, "eslesme": 0.95}, **degerler}
+
+
+def test_maç_istatistigi_kaynakta_yoksa_bilgi_verir():
+    assert istatistik_degerlendir("BUL1", mac_kapsami(istatistik_mac=0, isi_mac=0, eslesme=None)) == [
+        ("info", "BUL1: maç başı istatistik kaynakta yok")]
+
+
+def test_dusuk_istatistik_eslesmesi_uyarir():
+    assert istatistik_degerlendir("COL1", mac_kapsami(eslesme=0.62)) == [
+        ("warn", "COL1: maç istatistiği oyuncu eşleşmesi %62")]
+
+
+def test_iyi_istatistik_kapsami_sessiz_kalir():
+    assert istatistik_degerlendir("TUR1", mac_kapsami()) == []
+
+
+def test_macsiz_ligde_istatistik_uyarisi_yok():
+    assert istatistik_degerlendir("TUR2", mac_kapsami(mac=0, istatistik_mac=0, isi_mac=0, eslesme=None)) == []
+
+
+@pytest.mark.db
+def test_mac_istatistik_kapsami_lig_basina_sayilari_verir():
+    from db import get_connection
+
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            rapor = mac_istatistik_kapsami(cur)
+    finally:
+        conn.close()
+
+    assert rapor
+    for k in rapor.values():
+        assert set(k) == {"mac", "istatistik_mac", "isi_mac", "eslesme"}

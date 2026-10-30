@@ -12,8 +12,6 @@ import { yuzdelikTonu } from "../lib/oyunStili";
 const TON_RENGI = { high: "var(--accent)", mid: "var(--muted)", low: "var(--warn)" };
 const DONEMLER = ["season", "last5"];
 
-const sezonEtiketi = (yil) => `${yil}/${String((yil + 1) % 100).padStart(2, "0")}`;
-
 function Donemler({ secili, secenekler, onSec }) {
   const { t } = useTranslation();
   const dugmeler = useRef({});
@@ -153,7 +151,7 @@ export default function OyunBolumu({ playerId }) {
       </Panel>
       <Panel title={t("player.matchProfile.statsTitle")}>
         <p className="mb-3 text-xs text-muted">
-          {sezonEtiketi(veri.season)} · {d.competitionName(veri.competition, veri.competition_name)}
+          {veri.season_label} · {d.competitionName(veri.competition, veri.competition_name)}
           {!veri.current && <span className="mt-1 block text-warn">{t("player.matchProfile.previousSeason")}</span>}
         </p>
         {veri.coverage.stats ? <Istatistikler veri={veri} /> : <Empty>{t("player.matchProfile.noStats")}</Empty>}

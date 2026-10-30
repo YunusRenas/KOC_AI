@@ -4,6 +4,7 @@ import json
 import pytest
 
 from db import get_connection
+from players_v2_routes import sezon_etiketi
 
 
 MEVKI = {"Goalkeeper": "GK", "Midfield": "MID"}
@@ -102,6 +103,7 @@ def test_orta_saha_bicim_ve_grup_sirasi(client):
     assert veri["ok"] is True
     assert veri["coverage"] == {"stats": True, "heatmap": True}
     assert (veri["season"], veri["competition"], veri["position_group"]) == (2026, "PYT1", "MID")
+    assert veri["season_label"] == "2026/27"
     assert (veri["matches"], veri["minutes"], veri["peer_count"], veri["min_minutes"]) == (10, 900, 30, 450)
     assert veri["current"] is True and veri["competition_name"]
     assert [g["key"] for g in veri["groups"]] == ["passing", "defense"]
@@ -175,9 +177,20 @@ def test_ozet_yoksa_kapsam_iki_false(client):
 
     assert veri["ok"] is True
     assert veri["coverage"] == {"stats": False, "heatmap": False}
-    assert veri["season"] is None and veri["groups"] is None and veri["heatmap"] is None
+    assert veri["season"] is None and veri["season_label"] is None and veri["groups"] is None and veri["heatmap"] is None
 
 
 @pytest.mark.db
 def test_olmayan_oyuncu_404(client):
     assert client.get("/api/v2/players/2147483000/match-profile").status_code == 404
+
+
+@pytest.mark.parametrize("lig, sezon, beklenen", [
+    ("TUR1", 2026, "2026/27"),
+    ("BRA1", 2025, "2026"),
+    ("ENG1", 2009, "2009/10"),
+    ("XXX9", 2026, "2026/27"),
+    ("TUR1", None, None),
+])
+def test_sezon_etiketi(lig, sezon, beklenen):
+    assert sezon_etiketi(sezon, lig) == beklenen

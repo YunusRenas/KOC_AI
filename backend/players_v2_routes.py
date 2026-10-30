@@ -7,6 +7,7 @@ from psycopg2.extras import RealDictCursor
 from competition_names import competition_name
 from db import get_connection
 from features.match_profile import ESIK_DAKIKA, SATIR, SUTUN
+from ingest.leagues import BY_KEY
 
 
 # Potansiyel modeli bugünkü değeri girdi olarak kullanır; değer o günden beri 1,5 kattan fazla
@@ -303,6 +304,20 @@ def _isi_haritasi(izgara, ort, mac_sayisi):
     return {"grid": izgara, "cols": SUTUN, "rows": SATIR, "avg": ort, "matches": mac_sayisi}
 
 
+def sezon_etiketi(season, competition_ref):
+    """Sezon kimliğini (başlangıç yılı) gösterim etiketine çevirir; Güney Amerika ligleri takvim yılıdır."""
+
+    if season is None:
+        return None
+
+    lig = BY_KEY.get(competition_ref)
+
+    if lig is not None and lig.region == "south_america":
+        return str(season + 1)
+
+    return f"{season}/{(season + 1) % 100:02d}"
+
+
 @router.get("/{player_id}/match-profile")
 def get_player_match_profile(player_id: int):
     """Maç istatistikleri özeti (90 dk değeri, yüzdelik) ve ısı haritası; oyuncunun kulübünün liginin son sezonu."""
@@ -326,7 +341,7 @@ def get_player_match_profile(player_id: int):
         return {
             "ok": True,
             "coverage": {"stats": False, "heatmap": False},
-            "season": None, "competition": None, "competition_name": None, "current": False, "club_id": None, "position_group": None,
+            "season": None, "season_label": None, "competition": None, "competition_name": None, "current": False, "club_id": None, "position_group": None,
             "matches": None, "minutes": None, "peer_count": None, "min_minutes": None,
             "groups": None, "heatmap": None,
         }
@@ -351,7 +366,8 @@ def get_player_match_profile(player_id: int):
     return {
         "ok": True,
         "coverage": {"stats": bool(gruplar), "heatmap": sezon is not None},
-        "season": s["season"], "competition": s["competition_ref"],
+        "season": s["season"], "season_label": sezon_etiketi(s["season"], s["competition_ref"]),
+        "competition": s["competition_ref"],
         "competition_name": competition_name(s["competition_ref"]), "current": s["guncel"], "club_id": s["club_id"],
         "position_group": s["position_group"], "matches": s["matches"], "minutes": s["minutes"],
         "peer_count": s["peer_count"], "min_minutes": ESIK_DAKIKA,

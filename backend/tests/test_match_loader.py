@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from ingest.fotmob.parsers import parse_match
-from ingest.match_loader import dakika, dizilis, fotmob_tablolari, kaggle_olay_turu
+from ingest.match_loader import dakika, dizilis, fotmob_tablolari, kaggle_olay_turu, yaz
 
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -42,13 +42,14 @@ def test_kaggle_olay_turu(tur, aciklama, beklenen):
 
 
 def _ham(*adlar):
-    veri = {"info": [], "teams": [], "lineups": [], "events": [], "shots": [], "unavailable": []}
+    veri = {"info": [], "teams": [], "lineups": [], "events": [], "shots": [], "unavailable": [],
+            "player_stats": [], "touches": []}
 
     for ad in adlar:
         with gzip.open(FIXTURES / f"fm_match_{ad}.html.gz", "rt", encoding="utf-8") as f:
             r = parse_match(f.read())
         veri["info"].append({**r["match"], "competition_key": ad[:4], "season": "2026/2027"})
-        for k in ("teams", "lineups", "events", "shots", "unavailable"):
+        for k in ("teams", "lineups", "events", "shots", "unavailable", "player_stats"):
             veri[k].extend(r[k])
 
     return {k: pd.DataFrame(v) for k, v in veri.items()}
@@ -71,3 +72,54 @@ def test_fotmob_tablolari():
 
     assert {e["team_ref"] for e in t["unavailable"]} <= {"fm:9752", "fm:10188"}
     assert len(t["shots"]) == 32
+
+
+def test_fotmob_tablolari_oyuncu_istatistikleri():
+    t = fotmob_tablolari(_ham("TUR1_5904767"))
+
+    assert len(t["player_stats"]) > 20
+    assert all(s["team_ref"].startswith("fm:") and s["player_ref"].startswith("fm:") for s in t["player_stats"])
+    assert all(s["season"] == 2026 and s["competition_ref"] == "TUR1" and s["source"] == "fotmob"
+               for s in t["player_stats"])
+    assert t["player_stats"][0]["date"] is not None
+    assert t["touches"] == []
+
+
+@pytest.mark.db
+def test_yaz_eslesmeyen_oyuncu_null():
+    import numpy as np
+
+    from db import get_connection
+    from ingest.match_loader import eslemeler
+
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("INSERT INTO core.clubs (name, fotmob_id) VALUES ('Pytest FM Kulup', 987650001) RETURNING id;")
+            kulup_id = cur.fetchone()[0]
+            cur.execute("INSERT INTO core.players (name, fotmob_id) VALUES ('Pytest FM Oyuncu', 987650002) RETURNING id;")
+            oyuncu_id = cur.fetchone()[0]
+
+            def satir(oyuncu_fm, **ek):
+                return {"source": "pytest_fm", "match_id": 987659999, "team_ref": "fm:987650001",
+                        "player_ref": f"fm:{oyuncu_fm}", "date": "2026-08-01", "season": 2026,
+                        "competition_ref": "TUR1", **ek}
+
+            tablolar = {
+                "matches": [], "players": [], "events": [], "shots": [], "unavailable": [],
+                "player_stats": [satir(987650002, name="A", goals=1.0, passes_ok=3.0, passes_total=4.0),
+                                 satir(987650003, name="B", is_goalkeeper=True)],
+                "touches": [satir(987650002, xs=[1.5, 2.5], ys=[3.0, 4.0]), satir(987650003, xs=[5.0], ys=[6.0])],
+            }
+            yaz(cur, "pytest_fm", tablolar, eslemeler(cur))
+
+            cur.execute("SELECT player_ref, player_id, club_id, goals, passes_ok FROM core.match_player_stats "
+                        "WHERE source = 'pytest_fm' ORDER BY player_ref;")
+            assert cur.fetchall() == [("fm:987650002", oyuncu_id, kulup_id, 1.0, 3.0), ("fm:987650003", None, kulup_id, None, None)]
+
+            cur.execute("SELECT player_id, xs, ys FROM core.match_player_touches WHERE source = 'pytest_fm' ORDER BY player_ref;")
+            ilk, ikinci = cur.fetchall()
+            assert ilk == (oyuncu_id, [1.5, 2.5], [3.0, 4.0]) and ikinci[0] is None
+    finally:
+        conn.rollback()
+        conn.close()

@@ -5,8 +5,9 @@ Kullanım:  python -m ingest.match_loader
 Kaynaklar:
   - Kaggle/Transfermarkt: son GECMIS_SEZON sezon, takip edilen kulüplerin maçları
     (diziliş, ilk 11 + pozisyon adı, dakikalar, goller, kartlar). Şut/xG yok.
-  - FotMob maç sayfaları (ingest.fotmob.matches): bu sezon, takip edilen ligler
-    (diziliş, saha konumlu ilk 11, reyting, olaylar, şut haritası, eksikler).
+  - FotMob maç sayfaları (ingest.fotmob.matches): son iki sezon, takip edilen ligler
+    (diziliş, saha konumlu ilk 11, reyting, olaylar, şut haritası, eksikler,
+    oyuncu maç istatistikleri, ısı haritası dokunuşları).
 
 Aynı maç iki kaynakta da varsa (takvim yılı ligleri: Kaggle Temmuz'a kadar, FotMob bu
 sezonun tamamı) FotMob satırı tutulur. Her çalıştırmada tablolar baştan yazılır.
@@ -20,6 +21,7 @@ from psycopg2.extras import execute_values
 
 from db import get_connection
 from ingest.fotmob.matches import VERILER
+from ingest.fotmob.oyuncu_mac import ISTATISTIK_SUTUNLARI
 from ingest.fotmob.parsers import sezon_kimligi
 from ingest.leagues import LEAGUES
 from ingest.parquet_store import latest_snapshot
@@ -119,7 +121,8 @@ def fotmob_tablolari(veri):
     info, teams = veri["info"], veri["teams"]
 
     if info.empty:
-        return {"matches": [], "players": [], "events": [], "shots": [], "unavailable": []}
+        return {"matches": [], "players": [], "events": [], "shots": [], "unavailable": [],
+                "player_stats": [], "touches": []}
 
     info = info.drop_duplicates("match_id", keep="last").set_index("match_id")
     teams = teams.drop_duplicates(["match_id", "team_fotmob_id"], keep="last")
@@ -171,6 +174,36 @@ def fotmob_tablolari(veri):
         "result": _none(s.result), "situation": _none(s.situation), "shot_type": _none(s.shot_type),
     } for s in veri["shots"].drop_duplicates("shot_id").itertuples()]
 
+    # Maç bilgisi ortak; touches satırında takım yok, aynı maçtaki istatistik satırından alınır
+    def kimlik(mid):
+        return {"source": "fotmob", "date": info.at[mid, "date"], "season": sezon_kimligi(info.at[mid, "season"]),
+                "competition_ref": info.at[mid, "competition_key"]}
+
+    istatistik, takim_of = [], {}
+
+    if not veri["player_stats"].empty:
+        for p in veri["player_stats"].drop_duplicates(["match_id", "player_fotmob_id"], keep="last").to_dict("records"):
+            if p["match_id"] not in info.index:
+                continue
+            satir = {k: _none(v) for k, v in p.items() if k not in ("team_fotmob_id", "player_fotmob_id")}
+            satir.update(kimlik(p["match_id"]), match_id=int(p["match_id"]), team_ref=f"fm:{int(p['team_fotmob_id'])}",
+                         player_ref=f"fm:{int(p['player_fotmob_id'])}")
+            istatistik.append(satir)
+            takim_of[(satir["match_id"], satir["player_ref"])] = satir["team_ref"]
+
+    dokunuslar = []
+
+    if not veri["touches"].empty:
+        for t in veri["touches"].drop_duplicates(["match_id", "player_fotmob_id"], keep="last").to_dict("records"):
+            if t["match_id"] not in info.index:
+                continue
+            ref = f"fm:{int(t['player_fotmob_id'])}"
+            dokunuslar.append({
+                **kimlik(t["match_id"]), "match_id": int(t["match_id"]), "player_ref": ref,
+                "team_ref": takim_of.get((int(t["match_id"]), ref)),
+                "xs": [float(x) for x in t["xs"]], "ys": [float(y) for y in t["ys"]],
+            })
+
     # Takımın en son maçındaki eksik listesi (o maçta eksik yoksa liste boş kalır, eskisi taşınmaz)
     eksikler = []
     eksik = veri["unavailable"]
@@ -191,7 +224,8 @@ def fotmob_tablolari(veri):
                 "match_id": int(e.match_id), "as_of": son_mac[ref][1],
             })
 
-    return {"matches": maclar, "players": oyuncular, "events": olaylar, "shots": sutlar, "unavailable": eksikler}
+    return {"matches": maclar, "players": oyuncular, "events": olaylar, "shots": sutlar, "unavailable": eksikler,
+            "player_stats": istatistik, "touches": dokunuslar}
 
 
 # ---------------- Kaggle ----------------
@@ -322,6 +356,11 @@ OLAY_SUTUNLARI = ["source", "match_id", "team_ref", "type", "minute", "added", "
 SUT_SUTUNLARI = ["source", "match_id", "team_ref", "shot_id", "player_ref", "player_id", "minute", "x", "y",
                  "xg", "xgot", "result", "situation", "shot_type"]
 
+ISTATISTIK_TABLO_SUTUNLARI = (["source", "match_id", "team_ref", "player_ref", "player_id", "club_id", "opta_id", "name",
+                               "is_goalkeeper", "date", "season", "competition_ref"] + ISTATISTIK_SUTUNLARI)
+DOKUNUS_SUTUNLARI = ["source", "match_id", "team_ref", "player_ref", "player_id", "club_id", "date", "season",
+                     "competition_ref", "xs", "ys"]
+
 
 def yaz(cur, kaynak, tablolar, esleme):
     kulup, oyuncu = esleme["kulup"], esleme["oyuncu"]
@@ -334,14 +373,19 @@ def yaz(cur, kaynak, tablolar, esleme):
         e["player_id"], e["assist_player_id"] = oyuncu.get(e["player_ref"]), oyuncu.get(e["assist_ref"])
     for s in tablolar.get("shots", []):
         s["player_id"] = oyuncu.get(s["player_ref"])
+    for satir in tablolar.get("player_stats", []) + tablolar.get("touches", []):
+        satir["player_id"], satir["club_id"] = oyuncu.get(satir["player_ref"]), kulup.get(satir["team_ref"])
 
-    for tablo in ("team_matches", "match_players", "match_events", "match_shots"):
+    for tablo in ("team_matches", "match_players", "match_events", "match_shots",
+                  "match_player_stats", "match_player_touches"):
         cur.execute(f"DELETE FROM core.{tablo} WHERE source = %s;", (kaynak,))
 
     _ekle(cur, "team_matches", tablolar["matches"], MAC_SUTUNLARI)
     _ekle(cur, "match_players", tablolar["players"], OYUNCU_SUTUNLARI)
     _ekle(cur, "match_events", tablolar["events"], OLAY_SUTUNLARI)
     _ekle(cur, "match_shots", tablolar.get("shots", []), SUT_SUTUNLARI)
+    _ekle(cur, "match_player_stats", tablolar.get("player_stats", []), ISTATISTIK_TABLO_SUTUNLARI)
+    _ekle(cur, "match_player_touches", tablolar.get("touches", []), DOKUNUS_SUTUNLARI)
 
     if kaynak == "fotmob":
         cur.execute("DELETE FROM core.team_unavailable;")
@@ -396,7 +440,8 @@ def calistir():
 
     print(f"Kaggle: {len(kaggle['matches'])} takım-maç, {len(kaggle['players'])} oyuncu satırı, {len(kaggle['events'])} olay")
     print(f"FotMob: {len(fotmob['matches'])} takım-maç, {len(fotmob['players'])} oyuncu satırı, "
-          f"{len(fotmob['events'])} olay, {len(fotmob['shots'])} şut, {len(fotmob['unavailable'])} eksik")
+          f"{len(fotmob['events'])} olay, {len(fotmob['shots'])} şut, {len(fotmob['unavailable'])} eksik, "
+          f"{len(fotmob['player_stats'])} oyuncu istatistiği, {len(fotmob['touches'])} dokunuş satırı")
     print(f"İki kaynakta çakışan {cift} Kaggle satırı silindi")
 
 

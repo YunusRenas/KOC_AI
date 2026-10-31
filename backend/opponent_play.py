@@ -7,7 +7,9 @@ muhtemel 11 yerleşimi 0-1 (x kendi kalesi → rakip kale, y sol → sağ).
 
 import numpy as np
 
-from features.match_profile import SATIR, SUTUN, izgara
+import pandas as pd
+
+from features.match_profile import EN_AZ_GRUP, ESIK_DAKIKA, SATIR, SUTUN, izgara, yuzdelik
 
 
 SAHA_X = 105
@@ -19,6 +21,10 @@ EN_AZ_DAKIKA = 180    # kilit pasör / zayıf halka adayı için son N maçta
 ZAYIF_ESIK = 25       # sinyal yüzdeliği bu değer ya da altındaysa zayıf halka
 LISTE = 5
 KALECI_KAGIT_X = 0.2  # muhtemel 11'de kâğıt x'i bunun altındaki oyuncu kalecidir (gerçek veride 0.09-0.10)
+# Zayıf halka sinyalleri: (anahtar, profildeki istatistik, kaynak). "percentile": profilin yüzdeliği (ters
+# istatistiklerde zaten çevrilmiş); "pct": isabet yüzdesinin akran grubundaki yüzdeliği.
+SINYALLER = [("dribbled_past", "dribbled_past", "percentile"), ("dispossessed", "dispossessed", "percentile"),
+             ("aerial_lost", "aerial_duels", "pct"), ("ground_lost", "ground_duels", "pct")]
 
 
 def _xi_kaleciler(xi):
@@ -111,4 +117,143 @@ def bolgeler(dokunuslar, takim_ref, kaleci_refler, xi=None):
         "grid": grid, "cols": SUTUN, "rows": SATIR,
         "lanes": _yuzdeler([int((serit == i).sum()) for i in range(3)], ["left", "center", "right"]),
         "thirds": _yuzdeler([int((ucte_bir == i).sum()) for i in range(3)], ["own", "middle", "final"]),
+    }
+
+
+def _takim_istatistigi(istatistik, takim_ref):
+    if istatistik is None or istatistik.empty:
+        return None
+    t = istatistik[istatistik.team_ref == takim_ref]
+    return None if t.empty else t
+
+
+def _toplam(seri):
+    """NaN'leri atlayarak toplam; hepsi boşsa None."""
+
+    seri = pd.to_numeric(seri, errors="coerce")
+    return None if seri.isna().all() else float(seri.sum())
+
+
+def _p90(toplam, dakika):
+    return None if toplam is None or not dakika else round(toplam / dakika * 90, 2)
+
+
+def _oran(pay, payda):
+    return None if pay is None or not payda else int(round(100 * pay / payda))
+
+
+def kilit_pasorler(istatistik, takim_ref):
+    """Son maçlarda >=180 dk oynayan saha oyuncularının pas üretimi; yaratılan pozisyona göre ilk 5."""
+
+    t = _takim_istatistigi(istatistik, takim_ref)
+    if t is None:
+        return []
+
+    takim_pas = _toplam(t.passes_total)
+    satirlar = []
+
+    for ref, g in t.groupby("player_ref"):
+        dakika = float(pd.to_numeric(g.minutes, errors="coerce").sum())
+        if dakika < EN_AZ_DAKIKA or g.is_goalkeeper.fillna(False).astype(bool).any():
+            continue
+
+        kimlik = g.player_id.dropna()
+        pas = _toplam(g.passes_total)
+        satirlar.append({
+            "player_id": int(kimlik.iloc[0]) if not kimlik.empty else None,
+            "name": g.name.dropna().iloc[0] if g.name.notna().any() else None,
+            "minutes": int(round(dakika)),
+            "chances_created": _p90(_toplam(g.chances_created), dakika),
+            "passes_final_third": _p90(_toplam(g.passes_final_third), dakika),
+            "xa": _p90(_toplam(g.xa), dakika),
+            "pass_pct": _oran(_toplam(g.passes_ok), pas),
+            "pass_share": _oran(pas, takim_pas),
+        })
+
+    def eksi_bir(v):
+        return -1 if v is None else v
+
+    satirlar.sort(key=lambda o: (eksi_bir(o["chances_created"]), eksi_bir(o["pass_share"]), o["minutes"]),
+                  reverse=True)
+
+    return satirlar[:LISTE]
+
+
+def aday_oyuncular(xi, istatistik, takim_ref):
+    """Zayıf halka adayları: muhtemel 11 ∪ son maçlarda >=180 dk; kaleci ve eşleşmeyen oyuncu hariç."""
+
+    adaylar, gorulen = [], set()
+    kaleciler = _xi_kaleciler(xi)
+
+    def ekle(pid, ad):
+        if pid is None or pd.isna(pid) or int(pid) in gorulen:
+            return
+        gorulen.add(int(pid))
+        adaylar.append({"player_id": int(pid), "name": ad})
+
+    for o in (xi or {}).get("players", []):
+        if o["player_ref"] not in kaleciler:
+            ekle(o["player_id"], o["name"])
+
+    t = _takim_istatistigi(istatistik, takim_ref)
+    if t is not None:
+        for ref, g in t.groupby("player_ref"):
+            dakika = float(pd.to_numeric(g.minutes, errors="coerce").sum())
+            if dakika >= EN_AZ_DAKIKA and not g.is_goalkeeper.fillna(False).astype(bool).any()                     and ref not in kaleciler:
+                kimlik = g.player_id.dropna()
+                ekle(kimlik.iloc[0] if not kimlik.empty else None, g.name.dropna().iloc[0] if g.name.notna().any() else None)
+
+    return adaylar
+
+
+def zayif_halkalar(adaylar, profiller, akran_pct):
+    """Sezon yüzdeliklerinde en kötü %25'te sinyali olan oyuncular (en kötü sinyalleriyle), en çok 5."""
+
+    sonuc = []
+
+    for a in adaylar:
+        p = profiller.get(a["player_id"])
+        if not p or (p.get("minutes") or 0) < ESIK_DAKIKA:
+            continue
+
+        akran = akran_pct.get((p["season"], p["competition_ref"], p["position_group"]), {})
+        degerler = []
+
+        for sinyal, ad, kaynak in SINYALLER:
+            ist = (p.get("stats") or {}).get(ad) or {}
+            if kaynak == "percentile":
+                deger = ist.get("percentile")
+            else:
+                grup = [g for g in akran.get(ad, []) if g is not None]
+                deger = yuzdelik(ist["pct"], grup) if ist.get("pct") is not None and len(grup) >= EN_AZ_GRUP else None
+            if deger is not None:
+                degerler.append((deger, sinyal))
+
+        if not degerler:
+            continue
+        en_kotu, sinyal = min(degerler, key=lambda d: d[0])
+        if en_kotu <= ZAYIF_ESIK:
+            sonuc.append({"player_id": a["player_id"], "name": a["name"], "position_group": p["position_group"],
+                          "signal": sinyal, "percentile": int(en_kotu), "season_minutes": int(p["minutes"])})
+
+    sonuc.sort(key=lambda z: (z["percentile"], -z["season_minutes"]))
+
+    return sonuc[:LISTE]
+
+
+def oyun_yapisi(xi, istatistik, dokunuslar, profiller, akran_pct, takim_ref, istenen):
+    """API gövdesi (spec §5, "ok" hariç)."""
+
+    t = _takim_istatistigi(istatistik, takim_ref)
+    d = _takim_noktalari(dokunuslar, takim_ref) if t is not None else None
+    kaleciler = frozenset(t.player_ref[t.is_goalkeeper.fillna(False).astype(bool)]) if t is not None else frozenset()
+
+    return {
+        "coverage": {"stats": t is not None, "touches": d is not None},
+        "based_on": {"stats": int(t.match_id.nunique()) if t is not None else 0,
+                     "touches": int(d.match_id.nunique()) if d is not None else 0, "requested": istenen},
+        "average_shape": ortalama_dizilis(xi, d, takim_ref) if d is not None else None,
+        "zones": bolgeler(d, takim_ref, kaleciler, xi=xi) if d is not None else None,
+        "playmakers": kilit_pasorler(t, takim_ref) if t is not None else [],
+        "weak_links": zayif_halkalar(aday_oyuncular(xi, t, takim_ref), profiller, akran_pct) if t is not None else [],
     }

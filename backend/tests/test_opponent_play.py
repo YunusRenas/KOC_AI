@@ -160,3 +160,160 @@ def test_izgara_sinir_noktalari():
     d = _dokunus([(1, TAKIM, "fm:10", [105, 0], [68, 0])])
     b = bolgeler(d, TAKIM, frozenset())
     assert b["grid"][13 * 21 + 20] == 1.0 and b["grid"][0] == 1.0
+
+
+# ---------------- kilit pasörler ----------------
+
+from opponent_play import aday_oyuncular, kilit_pasorler, oyun_yapisi, zayif_halkalar  # noqa: E402
+
+
+def _ist(satirlar):
+    """satirlar: dict listesi; eksik sütunlar varsayılanla doldurulur."""
+
+    varsayilan = {"match_id": 1, "team_ref": TAKIM, "player_ref": "fm:10", "player_id": 10, "name": "A",
+                  "is_goalkeeper": False, "minutes": 90.0, "chances_created": 0.0, "passes_final_third": 0.0,
+                  "xa": 0.0, "passes_ok": 0.0, "passes_total": 0.0}
+    return pd.DataFrame([{**varsayilan, **s} for s in satirlar])
+
+
+def test_kilit_pasor_180_dk_esigi():
+    d = _ist([{"player_ref": "fm:10", "player_id": 10, "minutes": 179.0},
+              {"player_ref": "fm:11", "player_id": 11, "minutes": 180.0}])
+    assert [p["player_id"] for p in kilit_pasorler(d, TAKIM)] == [11]
+
+
+def test_kilit_pasor_p90_ve_pay():
+    d = _ist([
+        {"match_id": 1, "chances_created": 3.0, "passes_ok": 32.0, "passes_total": 40.0, "xa": 0.3,
+         "passes_final_third": 4.0},
+        {"match_id": 2, "chances_created": 1.0, "passes_ok": 48.0, "passes_total": 60.0, "xa": 0.1,
+         "passes_final_third": 2.0},
+        {"match_id": 1, "player_ref": "fm:11", "player_id": 11, "minutes": 10.0, "passes_total": 400.0},
+    ])
+    p = kilit_pasorler(d, TAKIM)[0]
+    assert p == {"player_id": 10, "name": "A", "minutes": 180, "chances_created": 2.0, "passes_final_third": 3.0,
+                 "xa": 0.2, "pass_pct": 80, "pass_share": 20}
+
+
+def test_kilit_pasor_siralama():
+    satirlar = []
+    for pid, ch, pas, dk in [(1, 4, 10, 200), (2, 4, 30, 200), (3, 4, 30, 400), (4, 1, 0, 200), (5, 2, 0, 200),
+                             (6, 3, 0, 200)]:
+        satirlar.append({"player_ref": f"fm:{pid}", "player_id": pid, "minutes": float(dk),
+                         "chances_created": ch * dk / 90, "passes_total": float(pas), "passes_ok": float(pas)})
+    sira = [p["player_id"] for p in kilit_pasorler(_ist(satirlar), TAKIM)]
+    assert sira == [3, 2, 1, 6, 5]
+
+
+def test_kilit_pasor_kaleci_haric():
+    d = _ist([{"player_ref": "fm:1", "player_id": 1, "is_goalkeeper": True, "minutes": 900.0, "chances_created": 9.0}])
+    assert kilit_pasorler(d, TAKIM) == []
+
+
+def test_xa_yoksa_null():
+    d = _ist([{"minutes": 200.0, "xa": None}])
+    assert kilit_pasorler(d, TAKIM)[0]["xa"] is None
+
+
+def test_pas_toplami_sifir():
+    d = _ist([{"minutes": 200.0, "passes_ok": None, "passes_total": None}])
+    p = kilit_pasorler(d, TAKIM)[0]
+    assert p["pass_share"] is None and p["pass_pct"] is None
+
+
+def test_kilit_pasor_karsi_takim_haric():
+    d = _ist([{"minutes": 200.0, "passes_total": 50.0},
+              {"team_ref": RAKIP, "player_ref": "fm:99", "player_id": 99, "minutes": 900.0, "passes_total": 950.0}])
+    p = kilit_pasorler(d, TAKIM)
+    assert [o["player_id"] for o in p] == [10] and p[0]["pass_share"] == 100
+
+
+# ---------------- zayıf halkalar ----------------
+
+def _profil(dakika=1200, **sinyaller):
+    stats = {"dribbled_past": {"p90": 1.0, "pct": None, "percentile": sinyaller.get("dribbled_past", 60)},
+             "dispossessed": {"p90": 1.0, "pct": None, "percentile": sinyaller.get("dispossessed", 60)},
+             "aerial_duels": {"p90": 2.0, "pct": sinyaller.get("aerial_pct"), "percentile": 50},
+             "ground_duels": {"p90": 3.0, "pct": sinyaller.get("ground_pct"), "percentile": 50}}
+    return {"season": 2026, "competition_ref": "TUR1", "position_group": "DEF", "minutes": dakika, "stats": stats}
+
+
+AKRAN = {(2026, "TUR1", "DEF"): {"aerial_duels": [40, 50, 60, 70, 45], "ground_duels": [40, 50, 60, 70, 45]}}  # oyuncu kendi grubunda
+
+
+def test_aday_oyuncular_birlesim():
+    xi = _xi([("fm:1", 0.1, 0.5)] + [(f"fm:{i}", 0.5, 0.5) for i in range(2, 12)])
+    for i, o in enumerate(xi["players"]):
+        o["player_id"] = i + 1
+    d = _ist([{"player_ref": "fm:50", "player_id": 50, "minutes": 200.0},
+              {"player_ref": "fm:51", "player_id": None, "minutes": 900.0},
+              {"player_ref": "fm:52", "player_id": 52, "minutes": 900.0, "is_goalkeeper": True},
+              {"player_ref": "fm:3", "player_id": 3, "minutes": 900.0}])
+    adaylar = aday_oyuncular(xi, d, TAKIM)
+    kimlikler = [a["player_id"] for a in adaylar]
+    assert sorted(kimlikler) == list(range(2, 12)) + [50]
+    assert len(kimlikler) == len(set(kimlikler))
+
+
+def test_zayif_halka_esik():
+    adaylar = [{"player_id": 1, "name": "A"}, {"player_id": 2, "name": "B"}]
+    sonuc = zayif_halkalar(adaylar, {1: _profil(dribbled_past=25), 2: _profil(dribbled_past=26)}, AKRAN)
+    assert [(z["player_id"], z["signal"], z["percentile"]) for z in sonuc] == [(1, "dribbled_past", 25)]
+    assert sonuc[0]["position_group"] == "DEF" and sonuc[0]["season_minutes"] == 1200
+
+
+def test_zayif_halka_en_kotu_sinyal():
+    sonuc = zayif_halkalar([{"player_id": 1, "name": "A"}], {1: _profil(dispossessed=20, aerial_pct=40)}, AKRAN)
+    assert (sonuc[0]["signal"], sonuc[0]["percentile"]) == ("aerial_lost", 10)
+
+
+def test_zayif_halka_isabet_yuzdeligi():
+    sonuc = zayif_halkalar([{"player_id": 1, "name": "A"}], {1: _profil(ground_pct=40)}, AKRAN)
+    assert (sonuc[0]["signal"], sonuc[0]["percentile"]) == ("ground_lost", 10)
+
+
+def test_zayif_halka_kucuk_grup():
+    kucuk = {(2026, "TUR1", "DEF"): {"aerial_duels": [50, 60, 70, 45], "ground_duels": [50, 60, 70, 45]}}
+    assert zayif_halkalar([{"player_id": 1, "name": "A"}], {1: _profil(aerial_pct=10, ground_pct=10)}, kucuk) == []
+
+
+def test_zayif_halka_450_alti():
+    assert zayif_halkalar([{"player_id": 1, "name": "A"}], {1: _profil(dakika=449, dribbled_past=5)}, AKRAN) == []
+
+
+def test_zayif_halka_profilsiz():
+    assert zayif_halkalar([{"player_id": 1, "name": "A"}], {}, AKRAN) == []
+
+
+def test_zayif_halka_siralama_ve_sinir():
+    yuzdelik = [20, 5, 15, 5, 25, 10, 1]
+    adaylar = [{"player_id": i, "name": f"O{i}"} for i in range(7)]
+    profiller = {i: _profil(dakika=1000 + i, dispossessed=p) for i, p in enumerate(yuzdelik)}
+    sonuc = zayif_halkalar(adaylar, profiller, AKRAN)
+    assert [z["player_id"] for z in sonuc] == [6, 3, 1, 5, 2]
+
+
+# ---------------- cevap ----------------
+
+def test_oyun_yapisi_kapsam():
+    s = oyun_yapisi(_xi([("fm:10", 0.5, 0.5)]), _ist([]).iloc[0:0], _dokunus([]), {}, AKRAN, TAKIM, 10)
+    assert s["coverage"] == {"stats": False, "touches": False}
+    assert s["based_on"] == {"stats": 0, "touches": 0, "requested": 10}
+    assert s["average_shape"] is None and s["zones"] is None
+    assert s["playmakers"] == [] and s["weak_links"] == []
+
+
+def test_oyun_yapisi_dokunussuz_lig():
+    s = oyun_yapisi(_xi([("fm:10", 0.5, 0.5)]), _ist([{"minutes": 200.0}]), _dokunus([]), {}, AKRAN, TAKIM, 10)
+    assert s["coverage"] == {"stats": True, "touches": False}
+    assert s["average_shape"] is None and s["zones"] is None
+    assert [p["player_id"] for p in s["playmakers"]] == [10]
+
+
+def test_oyun_yapisi_based_on():
+    ist = _ist([{"match_id": m} for m in range(9)] + [{"match_id": 50, "team_ref": RAKIP, "player_ref": "fm:99"}])
+    dok = _dokunus([_ayni_nokta("fm:10", 50, 30, mac=m) for m in range(7)])
+    s = oyun_yapisi(_xi([("fm:10", 0.5, 0.5)]), ist, dok, {}, AKRAN, TAKIM, 10)
+    assert s["based_on"] == {"stats": 9, "touches": 7, "requested": 10}
+    assert s["coverage"] == {"stats": True, "touches": True}
+    assert s["average_shape"]["players"][0]["touches"] == 210

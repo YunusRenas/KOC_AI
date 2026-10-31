@@ -50,10 +50,13 @@ python migrate.py                                   # veritabanı şemasını g�
 
 ## Maç başı istatistik ve ısı haritası
 
-`fotmob.matches` her maç için ek bir Parquet yazar: `fotmob/match_player_stats` (oyuncu başı
-maç istatistiği); ek istek atmaz, maç sayfasındaki `playerStats` okunur. Isı haritası toplanmaz:
-FotMob'un ısı haritası verisi yalnız `/api` ucunda ve `robots.txt` bunu yasaklıyor (bu yüzden
-`match_touches` da yazılmaz). Varsayılan son 2 sezondur.
+`fotmob.matches` her maç için iki ek Parquet yazar: `fotmob/match_player_stats` (oyuncu başı
+maç istatistiği) ve `fotmob/match_touches` (oyuncunun sahadaki dokunuş noktaları). Isı haritası
+sayfadaki `heatmapUrl` varsa maç başına bir ek istek atar (önbellek 1 yıl). Varsayılan son 2 sezondur.
+
+Isı haritası ucu `/api` altındadır ve FotMob `robots.txt`'i bunu genel botlara kapatır. Proje
+ticari olmadığı için kullanıcı kararıyla (2026-10-31) **yalnız bu uç** için istisna yapıldı;
+aynı kibar tempo ve önbellek geçerlidir. Diğer `/api` uçları kullanılmaz.
 
 Sıfır kuralı: FotMob sıfırları yazmaz. Maçta herhangi bir oyuncuda görülen anahtar diğerlerinde
 0 sayılır; kalecilik anahtarları yalnız kalecilerde doldurulur. `rating` ve `minutes` asla
@@ -98,7 +101,8 @@ geçmiş haftalarda denenebilir.
 ## Kurallar
 
 - **FotMob:** sadece normal sayfalardaki gömülü veri (`__NEXT_DATA__`) okunur; robots.txt
-  gereği `/api` uçları kullanılmaz.
+  gereği `/api` uçları kullanılmaz. Tek istisna maç ısı haritası ucu (kullanıcı kararı, 2026-10-31;
+  ticari olmayan kullanım).
 - **Transfermarkt:** istekler arası en az 3 sn.
 - **Sofascore ve Understat kullanılmaz** (biri erişimi engelliyor, diğerinin robots.txt'i yasaklıyor).
 

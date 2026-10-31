@@ -1,8 +1,11 @@
 import gzip
+import json
 from pathlib import Path
 
-from ingest.fotmob.oyuncu_mac import oyuncu_istatistikleri
-from ingest.fotmob.parsers import parse_match
+import pytest
+
+from ingest.fotmob.oyuncu_mac import oyuncu_istatistikleri, parse_heatmap
+from ingest.fotmob.parsers import ParseError, parse_match
 
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -25,11 +28,13 @@ def test_tur1_oyuncu_istatistikleri():
     assert all(r["xg"] is not None for r in s if not r["is_goalkeeper"])
     # Kalecilik sütunları sıfır kuralının dışında: saha oyuncusunda null
     assert all(r["saves"] is None for r in s if not r["is_goalkeeper"])
+    assert v["match"]["heatmap_path"].startswith("/api/data/heatmap/match/5904767/")
 
 
 def test_srb1_xg_yok_null():
     s = parse_match(_fixture("fm_match_SRB1_1000015153.html"))["player_stats"]
     assert s and all(r["xg"] is None and r["xa"] is None for r in s)
+    assert parse_match(_fixture("fm_match_SRB1_1000015153.html"))["match"]["heatmap_path"] is None
 
 
 def test_kalecide_kalecilik_saha_oyuncusunda_null():
@@ -48,6 +53,27 @@ def test_bilinmeyen_anahtar_atlanir():
                                                      "Touches": {"key": "touches", "stat": {"value": 40}}}}]}}}
     (r,) = oyuncu_istatistikleri(content, 5)
     assert r["touches"] == 40 and "brand_new" not in r and r["passes_ok"] is None
+
+
+def test_parse_heatmap_opta_eslesmesi():
+    metin = _fixture("fm_heatmap_5904767.json")
+    stats = parse_match(_fixture("fm_match_TUR1_5904767.html"))["player_stats"]
+    esleme = {r["opta_id"]: r["player_fotmob_id"] for r in stats if r["opta_id"]}
+    satirlar, eslesmeyen = parse_heatmap(metin, esleme, 5904767)
+    assert len(satirlar) >= 25 and eslesmeyen == 0
+    assert all(len(r["xs"]) == len(r["ys"]) > 0 for r in satirlar)
+    assert all(0 <= x <= 105 and 0 <= y <= 68 for r in satirlar for x, y in zip(r["xs"], r["ys"]))
+
+
+def test_parse_heatmap_eslesmeyen_sayilir():
+    metin = json.dumps({"players": {"p1": '<circle cx="1" cy="2" r="7.5"/>', "p2": '<circle cx="3" cy="4" r="7.5"/>'}})
+    satirlar, eslesmeyen = parse_heatmap(metin, {"1": 10}, 7)
+    assert satirlar == [{"match_id": 7, "player_fotmob_id": 10, "xs": [1.0], "ys": [2.0]}] and eslesmeyen == 1
+
+
+def test_parse_heatmap_gecersiz_json():
+    with pytest.raises(ParseError):
+        parse_heatmap("<html>", {}, 1)
 
 
 def _kaleci(id_, **stat):

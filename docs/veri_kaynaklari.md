@@ -16,7 +16,7 @@ Tarih: 2026-10-19. Tüm denemeler az sayıda istekle, istekler arasında 2-3 san
 ## Kurallar (robots.txt)
 
 - **Transfermarkt:** `User-agent: * → Allow: /` (yalnızca `wget` yasaklı). Kibar tempo: istek başı ≥3 sn, önbellek.
-- **FotMob:** Normal sayfalar serbest, `/api/*` genel botlara kapalı → **sadece normal sayfalardaki gömülü veriyi (`__NEXT_DATA__`) okuyacağız, `/api` uçlarını kullanmayacağız.**
+- **FotMob:** Normal sayfalar serbest, `/api/*` genel botlara kapalı → **sadece normal sayfalardaki gömülü veriyi (`__NEXT_DATA__`) okuyacağız, `/api` uçlarını kullanmayacağız.** Tek istisna: maç ısı haritası ucu (`/api/data/heatmap/...`), kullanıcı kararıyla (2026-10-31; uygulama ticari değil). Aynı kibar tempo + 1 yıllık önbellek.
 - **Understat:** `Disallow: /` → kullanılmıyor.
 - **Sofascore:** Otomatik erişimi aktif olarak engelliyor → kullanılmıyor.
 

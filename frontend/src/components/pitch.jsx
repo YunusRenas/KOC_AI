@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useDomain } from "../i18n";
@@ -135,20 +136,21 @@ export function LineupPitch({ players, className }) {
 }
 
 // Isı haritası: dikey saha, hücum yukarı. grid düz dizi (satır × cols + sütun); opaklık sayı / en büyük sayı.
-export function HeatMap({ grid, cols, rows, avg, period, count, className }) {
+export function HeatMap({ grid, cols, rows, avg, period, count, className, ariaLabel }) {
   const { t } = useTranslation();
+  const filtre = `isi${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const enCok = Math.max(1, ...grid);
   const ort = avg ? nokta(avg) : null;
 
   return (
-    <svg viewBox="-2 -2 72 109" className={className} role="img" aria-label={t("player.matchProfile.heatAria", { period, count })}>
+    <svg viewBox="-2 -2 72 109" className={className} role="img" aria-label={ariaLabel ?? t("player.matchProfile.heatAria", { period, count })}>
       <rect x="-2" y="-2" width="72" height="109" fill="var(--turf)" rx="1" />
       <defs>
-        <filter id="isiBulanik" x="-5%" y="-5%" width="110%" height="110%">
+        <filter id={filtre} x="-5%" y="-5%" width="110%" height="110%">
           <feGaussianBlur stdDeviation="2.2" />
         </filter>
       </defs>
-      <g filter="url(#isiBulanik)">
+      <g filter={`url(#${filtre})`}>
         {grid.map((sayi, i) => {
           if (!sayi) return null;
           const h = hucre(i, cols, rows);
@@ -158,6 +160,38 @@ export function HeatMap({ grid, cols, rows, avg, period, count, className }) {
       </g>
       <SahaCizgileri />
       {ort && <circle cx={ort.cx} cy={ort.cy} r="1.8" fill="var(--text)" stroke="var(--turf)" strokeWidth="0.6" />}
+    </svg>
+  );
+}
+
+// Gerçek ortalama diziliş (8.7b): boş daire kâğıttaki yer, dolu daire dokunuş ortalaması, aralarında ince çizgi.
+// paper/real metre (x 0-105 hücum yönü, y 0-68 sol → sağ); real null ise yalnız boş daire çizilir.
+export function AverageShapePitch({ players, className }) {
+  const { t } = useTranslation();
+  const liste = players.map((p) => p.name).join(", ");
+
+  return (
+    <svg viewBox="-2 -2 72 109" className={className} role="img" aria-label={t("opponent.play.shapeAria", { list: liste })}>
+      <rect x="-2" y="-2" width="72" height="109" fill="var(--turf)" rx="1" />
+      <SahaCizgileri />
+      {players.map((p) => {
+        const k = nokta(p.paper);
+        const g = p.real ? nokta(p.real) : null;
+        const ad = g ?? k;
+
+        return (
+          <g key={`${p.player_id}-${p.position}`}>
+            <title>{p.name}</title>
+            {g && <line x1={k.cx} y1={k.cy} x2={g.cx} y2={g.cy} stroke="var(--accent)" strokeWidth="0.4" opacity="0.7" />}
+            <circle cx={k.cx} cy={k.cy} r="2.4" fill="none" stroke="var(--accent)" strokeWidth="0.5" strokeDasharray="1 0.8" />
+            {g && <circle cx={g.cx} cy={g.cy} r="2.8" fill="var(--accent)" stroke="var(--turf)" strokeWidth="0.5" />}
+            <text x={ad.cx} y={ad.cy + 6.6} textAnchor="middle" fontSize="3.6" fill="var(--text)"
+                  style={{ fontFamily: "var(--font-display)" }}>
+              {soyad(p.name)}
+            </text>
+          </g>
+        );
+      })}
     </svg>
   );
 }

@@ -11,6 +11,7 @@ import { LineupPitch, ShotMap } from "../components/pitch";
 import { DataLevel, Empty, ErrorBox, Loading, Panel } from "../components/ui";
 import { useDomain, useFormat } from "../i18n";
 import { useMyTeam } from "../lib/useMyTeam";
+import { Bolgeler, KilitPasorler, OrtalamaDizilis, ZayifHalkalar } from "./RakipOyunBolumu";
 import { BizimDizilis, TaktikBolumu } from "./TaktikBolumu";
 
 const MAC_SAYILARI = [5, 10, 20, 38];
@@ -341,12 +342,18 @@ function Analiz({ id, son, benim, saha }) {
     queryKey: ["opponent", id, son],
     queryFn: ({ signal }) => api.opponent(id, son, { signal }),
   });
+  const oyun = useQuery({
+    queryKey: ["opponent-play", id, son],
+    queryFn: ({ signal }) => api.opponentPlay(id, son, { signal }),
+  });
 
   if (q.isPending) return <Loading rows={8} />;
   if (q.isError) return <ErrorBox error={q.error} onRetry={() => q.refetch()} />;
 
   const { club, unavailable, analysis: a } = q.data;
   const kendisi = benim && benim.id === club.id;
+  // İstatistik yoksa dört oyun yapısı paneli yerine tek not
+  const oyunYok = oyun.data && !oyun.data.coverage.stats;
 
   return (
     <div className="space-y-10">
@@ -371,11 +378,25 @@ function Analiz({ id, son, benim, saha }) {
             <Panel title={a.probable_xi ? t("opponent.probableXiF", { formation: a.probable_xi.formation }) : t("opponent.probableXi")}>
               <MuhtemelOnbir xi={a.probable_xi} kapsam={a.coverage} />
             </Panel>
+            {oyunYok ? (
+              <Panel title={t("opponent.play.title")}><Empty>{t("opponent.play.noStats")}</Empty></Panel>
+            ) : (
+              <>
+                <Panel title={t("opponent.play.shapeTitle")}><OrtalamaDizilis q={oyun} /></Panel>
+                <Panel title={t("opponent.play.zonesTitle")}><Bolgeler q={oyun} /></Panel>
+              </>
+            )}
             <Panel title={t("opponent.keyPlayers")}><KilitOyuncular oyuncular={a.key_players} kapsam={a.coverage} /></Panel>
             <Panel title={t("opponent.shotMaps")}><Sutlar sutlar={a.shots} /></Panel>
           </div>
           <div className="min-w-0 space-y-10">
             <Panel title={t("opponent.unavailable")}><Eksikler liste={unavailable} /></Panel>
+            {!oyunYok && (
+              <>
+                <Panel title={t("opponent.play.playmakersTitle")}><KilitPasorler q={oyun} /></Panel>
+                <Panel title={t("opponent.play.weakLinksTitle")}><ZayifHalkalar q={oyun} /></Panel>
+              </>
+            )}
             <Panel title={t("opponent.formations")}><Dizilisler satirlar={a.formations} /></Panel>
             <Panel title={t("opponent.goalTiming")}><GoalTiming timing={a.goal_timing} /></Panel>
             <Panel title={t("opponent.goalTypesTitle")}><GolTurleri turler={a.goal_types} /></Panel>

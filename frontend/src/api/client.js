@@ -100,6 +100,7 @@ export const api = {
   watchlistRemove: (id) => gonder("DELETE", `/api/v2/watchlist/${id}`),
   searchClubs: (q, opts) => apiGet("/api/v2/clubs/search", { q, limit: 8 }, opts),
   opponent: (id, last, opts) => apiGet(`/api/v2/opponent/${id}`, { last }, opts),
+  opponentPlay: (id, last, opts) => apiGet(`/api/v2/opponent/${id}/play`, { last }, opts),
   predict: (home, away, opts) => apiGet("/api/v2/match/predict", { home, away }, opts),
   tactics: (id, params, opts) => apiGet(`/api/v2/tactics/${id}`, params, opts),
   tacticsLineup: (own, params, opts) => apiGet(`/api/v2/tactics/lineup/${own}`, params, opts),

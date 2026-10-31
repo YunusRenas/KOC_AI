@@ -20,7 +20,7 @@ def _ist_satiri(mac, oyuncu_id, ref, takim=f"fm:{TAKIM}", dakika=90):
 
 
 @contextlib.contextmanager
-def _gecici_takim(istatistik=True, dokunus=True, tm_mac=False, profil_ligi=LIG):
+def _gecici_takim(istatistik=True, dokunus=True, tm_mac=False, profil_ligi=LIG, ayrildi=False):
     """Geçici lig + kulüp + oyuncu + 3 FotMob maçı (+ isteğe bağlı 1 Transfermarkt maçı); çıkışta siler."""
 
     conn = get_connection()
@@ -37,6 +37,8 @@ def _gecici_takim(istatistik=True, dokunus=True, tm_mac=False, profil_ligi=LIG):
             cur.execute("INSERT INTO core.players (name, position, current_club_id) "
                         "VALUES ('Pytest Stoper', 'Defender', %s) RETURNING id;", (kulup_id,))
             oyuncu_id = cur.fetchone()[0]
+            if ayrildi:
+                cur.execute("UPDATE core.players SET current_club_id = NULL WHERE id = %s;", (oyuncu_id,))
 
             for i, mac in enumerate(MACLAR):
                 cur.execute(
@@ -169,3 +171,12 @@ def test_zayif_halka_baska_lig_satiri(client):
 def test_last_sinirlari(client):
     assert client.get("/api/v2/opponent/1/play", params={"last": 2}).status_code == 422
     assert client.get("/api/v2/opponent/1/play", params={"last": 61}).status_code == 422
+
+
+@pytest.mark.db
+def test_ayrilan_oyuncu_listelerde_yok(client):
+    with _gecici_takim(ayrildi=True) as (kid, _):
+        v = _istek(client, kid)
+
+    assert v["coverage"]["stats"] is True
+    assert v["playmakers"] == [] and v["weak_links"] == []

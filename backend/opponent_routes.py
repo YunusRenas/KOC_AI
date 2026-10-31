@@ -268,7 +268,7 @@ def takim_analizi(conn, club_id, last):
                 o["position"], o["sub_position"] = poz.get(o["player_id"], (None, None))
 
     return {"club": kulup, "unavailable": eksik, "analysis": sonuc,
-            "frames": (maclar, oyuncular, olaylar, sutlar)}
+            "frames": (maclar, oyuncular, olaylar, sutlar), "excluded_refs": frozenset(eksik_ref | ayrilan)}
 
 
 @router.get("/opponent/{club_id}")
@@ -308,7 +308,8 @@ def _profiller(cur, oyuncu_idleri, lig):
 
     cur.execute(
         "SELECT position_group, (stats->'aerial_duels'->>'pct')::real, (stats->'ground_duels'->>'pct')::real "
-        "FROM core.player_match_profile WHERE competition_ref = %s AND season = %s AND minutes >= %s;",
+        "FROM core.player_match_profile WHERE competition_ref = %s AND season = %s AND minutes >= %s "
+        "AND position_group IS NOT NULL;",
         (lig, sezon, ESIK_DAKIKA),
     )
     akran = {}
@@ -350,10 +351,22 @@ def oyun_verisi(conn, club_id, last):
             "WHERE source = 'fotmob' AND match_id = ANY(%s) AND team_ref = %s;",
             (kimlikler, takim_ref),
         )
-        adaylar = aday_oyuncular(xi, istatistik, takim_ref) if not istatistik.empty else []
+        haric = set(t["excluded_refs"])
+        if not istatistik.empty:
+            # Kulüpten ayrılanlar ve eksikler (sakat/cezalı) kilit pasör / zayıf halka listelerine girmez
+            kimlikler_ = [int(x) for x in istatistik.player_id.dropna().unique()]
+            cur.execute(
+                "SELECT id FROM core.players WHERE id = ANY(%s) AND current_club_id IS DISTINCT FROM %s;",
+                (kimlikler_, club_id),
+            )
+            disarida = {r[0] for r in cur.fetchall()} | {e["player_id"] for e in t["unavailable"] if e["player_id"]}
+            haric |= {ref for ref, pid in zip(istatistik.player_ref, istatistik.player_id)
+                      if pd.notna(pid) and int(pid) in disarida}
+        haric = frozenset(haric)
+        adaylar = aday_oyuncular(xi, istatistik, takim_ref, haric) if not istatistik.empty else []
         profiller, akran = _profiller(cur, [a["player_id"] for a in adaylar], t["club"].get("competition_key"))
 
-    return oyun_yapisi(xi, istatistik, dokunuslar, profiller, akran, takim_ref, last)
+    return oyun_yapisi(xi, istatistik, dokunuslar, profiller, akran, takim_ref, last, haric)
 
 
 @router.get("/opponent/{club_id}/play")

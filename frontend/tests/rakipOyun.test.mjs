@@ -21,3 +21,8 @@ for (const k of anahtarlar) {
     assert.equal(typeof bul(d, `opponent.play.${k}`), "string", `${ad}: opponent.play.${k}`);
   }
 }
+
+// Sayıya sabit ek eklenmez (%12'inden yanlış; Türkçe ek sayıya göre değişir)
+for (const k of SINYALLER) {
+  assert.doesNotMatch(tr.opponent.play.signal[k], /\{\{pct\}\}'/, `tr signal.${k}`);
+}

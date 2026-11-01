@@ -261,7 +261,7 @@ export default {
       },
       signal: {
         dribbled_past: "Often dribbled past: better than {{pct}}% of same-position players in the league",
-        dispossessed: "Often dispossessed: better than {{pct}}% of same-position players in the league",
+        dispossessed: "Often dispossessed for their number of touches: better than {{pct}}% of same-position players in the league",
         aerial_lost: "Weak in the air: better than {{pct}}% of same-position players in the league",
         ground_lost: "Weak in ground duels: better than {{pct}}% of same-position players in the league",
       },

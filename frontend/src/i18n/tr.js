@@ -258,7 +258,7 @@ export default {
       },
       signal: {
         dribbled_past: "Çok çalım yiyor · ligindeki aynı mevkide yüzdelik dilimi {{pct}} (100 en iyi)",
-        dispossessed: "Çok top kaybediyor · ligindeki aynı mevkide yüzdelik dilimi {{pct}} (100 en iyi)",
+        dispossessed: "Topa dokunuşuna göre çok top kaybediyor · ligindeki aynı mevkide yüzdelik dilimi {{pct}} (100 en iyi)",
         aerial_lost: "Hava toplarında zayıf · ligindeki aynı mevkide yüzdelik dilimi {{pct}} (100 en iyi)",
         ground_lost: "Yerde ikililerde zayıf · ligindeki aynı mevkide yüzdelik dilimi {{pct}} (100 en iyi)",
       },

@@ -124,7 +124,9 @@ def test_bicim(client):
     assert len(v["zones"]["grid"]) == 294
     assert [p["player_id"] for p in v["playmakers"]] == [oid]          # karşı takım oyuncusu yok
     assert v["playmakers"][0]["pass_share"] == 100
-    assert v["weak_links"] == [{"player_id": oid, "name": "Oyuncu fm:1001", "position_group": "DEF",
+    # Adlar iki listede de bizim kayıttan (muhtemel 11 / FotMob yazımı değil)
+    assert v["playmakers"][0]["name"] == "Pytest Stoper"
+    assert v["weak_links"] == [{"player_id": oid, "name": "Pytest Stoper", "position_group": "DEF",
                                 "signal": "dribbled_past", "percentile": 8, "season_minutes": 900}]
 
 

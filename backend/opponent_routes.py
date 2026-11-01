@@ -6,7 +6,7 @@ from db import get_connection
 from features.match_profile import ESIK_DAKIKA
 from ml.match_model import tahmin
 from opponent import analiz
-from opponent_play import aday_oyuncular, oyun_yapisi
+from opponent_play import aday_oyuncular, adlari_uygula, dokunus_basina, oyun_yapisi
 from players_v2_routes import _json
 
 
@@ -307,18 +307,21 @@ def _profiller(cur, oyuncu_idleri, lig):
                         "stats": r[5]} for r in cur.fetchall()}
 
     cur.execute(
-        "SELECT position_group, (stats->'aerial_duels'->>'pct')::real, (stats->'ground_duels'->>'pct')::real "
+        "SELECT position_group, (stats->'aerial_duels'->>'pct')::real, (stats->'ground_duels'->>'pct')::real, stats "
         "FROM core.player_match_profile WHERE competition_ref = %s AND season = %s AND minutes >= %s "
         "AND position_group IS NOT NULL;",
         (lig, sezon, ESIK_DAKIKA),
     )
     akran = {}
-    for grup, hava, yer in cur.fetchall():
-        d = akran.setdefault((sezon, lig, grup), {"aerial_duels": [], "ground_duels": []})
+    for grup, hava, yer, stats in cur.fetchall():
+        d = akran.setdefault((sezon, lig, grup), {"aerial_duels": [], "ground_duels": [], "dispossessed_per_touch": []})
         if hava is not None:
             d["aerial_duels"].append(hava)
         if yer is not None:
             d["ground_duels"].append(yer)
+        kayip = dokunus_basina(stats or {}, "dispossessed")
+        if kayip is not None:
+            d["dispossessed_per_touch"].append(kayip)
 
     return profiller, akran
 
@@ -365,8 +368,12 @@ def oyun_verisi(conn, club_id, last):
         haric = frozenset(haric)
         adaylar = aday_oyuncular(xi, istatistik, takim_ref, haric) if not istatistik.empty else []
         profiller, akran = _profiller(cur, [a["player_id"] for a in adaylar], t["club"].get("competition_key"))
+        govde = oyun_yapisi(xi, istatistik, dokunuslar, profiller, akran, takim_ref, last, haric)
 
-    return oyun_yapisi(xi, istatistik, dokunuslar, profiller, akran, takim_ref, last, haric)
+        # Adlar bizim kayıttan: FotMob yazımı ('Simsir') ile muhtemel 11 adı ('Şimşir') karışmasın
+        kimlikler_ = [o["player_id"] for k in ("playmakers", "weak_links") for o in govde[k] if o["player_id"]]
+        cur.execute("SELECT id, name FROM core.players WHERE id = ANY(%s);", (kimlikler_,))
+        return adlari_uygula(govde, dict(cur.fetchall()))
 
 
 @router.get("/opponent/{club_id}/play")

@@ -21,10 +21,22 @@ EN_AZ_DAKIKA = 180    # kilit pasör / zayıf halka adayı için son N maçta
 ZAYIF_ESIK = 25       # sinyal yüzdeliği bu değer ya da altındaysa zayıf halka
 LISTE = 5
 KALECI_KAGIT_X = 0.2  # muhtemel 11'de kâğıt x'i bunun altındaki oyuncu kalecidir (gerçek veride 0.09-0.10)
-# Zayıf halka sinyalleri: (anahtar, profildeki istatistik, kaynak). "percentile": profilin yüzdeliği (ters
-# istatistiklerde zaten çevrilmiş); "pct": isabet yüzdesinin akran grubundaki yüzdeliği.
-SINYALLER = [("dribbled_past", "dribbled_past", "percentile"), ("dispossessed", "dispossessed", "percentile"),
-             ("aerial_lost", "aerial_duels", "pct"), ("ground_lost", "ground_duels", "pct")]
+# Zayıf halka sinyalleri: (anahtar, profildeki istatistik, kaynak, mevkiler). "percentile": profilin yüzdeliği
+# (ters istatistiklerde zaten çevrilmiş); "pct": isabet yüzdesinin akran grubundaki yüzdeliği; "per_touch":
+# 100 dokunuş başına değerin akran grubundaki ters yüzdeliği (topu çok taşıyan cezalanmasın).
+# İkili zayıflığı yalnız savunma/orta sahada sömürülebilir (kullanıcı kararı 2026-11-01).
+TUM_MEVKILER = frozenset({"DEF", "MID", "ATT"})
+SINYALLER = [("dribbled_past", "dribbled_past", "percentile", TUM_MEVKILER),
+             ("dispossessed", "dispossessed", "per_touch", TUM_MEVKILER),
+             ("aerial_lost", "aerial_duels", "pct", frozenset({"DEF", "MID"})),
+             ("ground_lost", "ground_duels", "pct", frozenset({"DEF", "MID"}))]
+
+
+def dokunus_basina(stats, ad):
+    """İstatistiğin 100 dokunuş başına değeri (90 dk değerlerinin oranı); dokunuş yoksa None."""
+
+    deger, dokunus = (stats.get(ad) or {}).get("p90"), (stats.get("touches") or {}).get("p90")
+    return None if deger is None or not dokunus else 100 * deger / dokunus
 
 
 def _xi_kaleciler(xi):
@@ -233,10 +245,16 @@ def zayif_halkalar(adaylar, profiller, akran_pct):
         akran = akran_pct.get((p["season"], p["competition_ref"], p["position_group"]), {})
         degerler = []
 
-        for sinyal, ad, kaynak in SINYALLER:
+        for sinyal, ad, kaynak, mevkiler in SINYALLER:
+            if p["position_group"] not in mevkiler:
+                continue
             ist = (p.get("stats") or {}).get(ad) or {}
             if kaynak == "percentile":
                 deger = ist.get("percentile")
+            elif kaynak == "per_touch":
+                oran = dokunus_basina(p.get("stats") or {}, ad)
+                grup = [g for g in akran.get(f"{ad}_per_touch", []) if g is not None]
+                deger = yuzdelik(oran, grup, ters=True) if oran is not None and len(grup) >= EN_AZ_GRUP else None
             else:
                 grup = [g for g in akran.get(ad, []) if g is not None]
                 deger = yuzdelik(ist["pct"], grup) if ist.get("pct") is not None and len(grup) >= EN_AZ_GRUP else None
@@ -253,6 +271,17 @@ def zayif_halkalar(adaylar, profiller, akran_pct):
     sonuc.sort(key=lambda z: (z["percentile"], -z["season_minutes"]))
 
     return sonuc[:LISTE]
+
+
+def adlari_uygula(govde, adlar):
+    """Kilit pasör / zayıf halka adlarını bizim kayıttaki adla değiştirir (FotMob 'Simsir' ↔ 'Şimşir')."""
+
+    for liste in ("playmakers", "weak_links"):
+        for o in govde.get(liste) or []:
+            if o.get("player_id") in adlar:
+                o["name"] = adlar[o["player_id"]]
+
+    return govde
 
 
 def oyun_yapisi(xi, istatistik, dokunuslar, profiller, akran_pct, takim_ref, istenen, haric=frozenset()):

@@ -164,7 +164,7 @@ def test_izgara_sinir_noktalari():
 
 # ---------------- kilit pasörler ----------------
 
-from opponent_play import aday_oyuncular, kilit_pasorler, oyun_yapisi, zayif_halkalar  # noqa: E402
+from opponent_play import aday_oyuncular, adlari_uygula, kilit_pasorler, oyun_yapisi, zayif_halkalar  # noqa: E402
 
 
 def _ist(satirlar):
@@ -230,15 +230,20 @@ def test_kilit_pasor_karsi_takim_haric():
 
 # ---------------- zayıf halkalar ----------------
 
-def _profil(dakika=1200, **sinyaller):
+def _profil(dakika=1200, mevki="DEF", **sinyaller):
+    # dispossessed: 100 dokunuş başına top kaybı (dokunuş 50/90 sabit); verilmezse 2 (akranlar arasında orta)
+    kayip = sinyaller.get("dispossessed", 2.0)
     stats = {"dribbled_past": {"p90": 1.0, "pct": None, "percentile": sinyaller.get("dribbled_past", 60)},
-             "dispossessed": {"p90": 1.0, "pct": None, "percentile": sinyaller.get("dispossessed", 60)},
+             "dispossessed": {"p90": kayip * 50 / 100, "pct": None, "percentile": sinyaller.get("disp_p90_pct", 60)},
+             "touches": {"p90": 50.0, "pct": None, "percentile": 50},
              "aerial_duels": {"p90": 2.0, "pct": sinyaller.get("aerial_pct"), "percentile": 50},
              "ground_duels": {"p90": 3.0, "pct": sinyaller.get("ground_pct"), "percentile": 50}}
-    return {"season": 2026, "competition_ref": "TUR1", "position_group": "DEF", "minutes": dakika, "stats": stats}
+    return {"season": 2026, "competition_ref": "TUR1", "position_group": mevki, "minutes": dakika, "stats": stats}
 
 
-AKRAN = {(2026, "TUR1", "DEF"): {"aerial_duels": [40, 50, 60, 70, 45], "ground_duels": [40, 50, 60, 70, 45]}}  # oyuncu kendi grubunda
+_GRUP = {"aerial_duels": [40, 50, 60, 70, 45], "ground_duels": [40, 50, 60, 70, 45],
+         "dispossessed_per_touch": [1.0, 1.5, 2.0, 2.5, 3.0]}
+AKRAN = {(2026, "TUR1", g): _GRUP for g in ("DEF", "MID", "ATT")}  # oyuncu kendi grubunda
 
 
 def test_aday_oyuncular_birlesim():
@@ -263,8 +268,28 @@ def test_zayif_halka_esik():
 
 
 def test_zayif_halka_en_kotu_sinyal():
-    sonuc = zayif_halkalar([{"player_id": 1, "name": "A"}], {1: _profil(dispossessed=20, aerial_pct=40)}, AKRAN)
+    sonuc = zayif_halkalar([{"player_id": 1, "name": "A"}], {1: _profil(dribbled_past=20, aerial_pct=40)}, AKRAN)
     assert (sonuc[0]["signal"], sonuc[0]["percentile"]) == ("aerial_lost", 10)
+
+
+def test_zayif_halka_top_kaybi_dokunus_basina():
+    # 100 dokunuşta 3,5 top kaybı akranların hepsinden kötü → yüzdelik 0; 90 dk başına yüzdeliği (60) önemsiz
+    sonuc = zayif_halkalar([{"player_id": 1, "name": "A"}], {1: _profil(dispossessed=3.5)}, AKRAN)
+    assert (sonuc[0]["signal"], sonuc[0]["percentile"]) == ("dispossessed", 0)
+
+
+def test_zayif_halka_cok_top_tasiyan_cezalanmaz():
+    # 90 dk başına en çok top kaybeden (yüzdelik 1) ama dokunuş başına akranlar kadar → zayıf halka değil
+    assert zayif_halkalar([{"player_id": 1, "name": "A"}], {1: _profil(disp_p90_pct=1, dispossessed=2.0)}, AKRAN) == []
+
+
+def test_zayif_halka_hucumcuda_ikili_sinyali_yok():
+    # Hava topu / yer ikilisi zayıflığı yalnız savunma ve orta sahada sayılır
+    adaylar = [{"player_id": 1, "name": "Forvet"}, {"player_id": 2, "name": "Orta saha"}]
+    profiller = {1: _profil(mevki="ATT", aerial_pct=10, ground_pct=10),
+                 2: _profil(mevki="MID", aerial_pct=40)}
+    sonuc = zayif_halkalar(adaylar, profiller, AKRAN)
+    assert [(z["player_id"], z["signal"]) for z in sonuc] == [(2, "aerial_lost")]
 
 
 def test_zayif_halka_isabet_yuzdeligi():
@@ -288,9 +313,18 @@ def test_zayif_halka_profilsiz():
 def test_zayif_halka_siralama_ve_sinir():
     yuzdelik = [20, 5, 15, 5, 25, 10, 1]
     adaylar = [{"player_id": i, "name": f"O{i}"} for i in range(7)]
-    profiller = {i: _profil(dakika=1000 + i, dispossessed=p) for i, p in enumerate(yuzdelik)}
+    profiller = {i: _profil(dakika=1000 + i, dribbled_past=p) for i, p in enumerate(yuzdelik)}
     sonuc = zayif_halkalar(adaylar, profiller, AKRAN)
     assert [z["player_id"] for z in sonuc] == [6, 3, 1, 5, 2]
+
+
+def test_adlar_bizim_kayittan_yazilir():
+    # FotMob 'Aral Simsir' yazıyor, bizim kayıt 'Aral Şimşir': iki listede de aynı ad görünmeli
+    govde = {"playmakers": [{"player_id": 7, "name": "Aral Simsir"}, {"player_id": None, "name": "Eşleşmeyen"}],
+             "weak_links": [{"player_id": 7, "name": "Aral Simsir"}, {"player_id": 8, "name": "Kayıtsız"}]}
+    adlari_uygula(govde, {7: "Aral Şimşir"})
+    assert [o["name"] for o in govde["playmakers"]] == ["Aral Şimşir", "Eşleşmeyen"]
+    assert [o["name"] for o in govde["weak_links"]] == ["Aral Şimşir", "Kayıtsız"]
 
 
 # ---------------- cevap ----------------

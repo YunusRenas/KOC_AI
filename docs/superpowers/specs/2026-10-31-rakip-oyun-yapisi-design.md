@@ -1,6 +1,6 @@
 # Rakip oyun yapısı — ortalama diziliş, bölgeler, kilit pasörler, zayıf halkalar (Aşama 8.7b) — Tasarım
 
-Tarih: 2026-10-31 · Durum: kullanıcı onayı bekliyor
+Tarih: 2026-10-31 · Durum: uygulandı (2026-11-01, kullanıcı kabulü; 8.7b kapandı)
 
 ## 1. Amaç ve kapsam
 

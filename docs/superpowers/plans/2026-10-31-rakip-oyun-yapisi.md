@@ -52,8 +52,8 @@
   - `bolgeler(dokunuslar: pd.DataFrame, takim_ref: str, kaleci_refler: frozenset[str]) -> dict | None` —
     `{"grid": list[float], "cols": 21, "rows": 14, "lanes": {"left","center","right"}, "thirds": {"own","middle","final"}}`; takımın dokunuşu yoksa None.
 
-- [ ] **Step 1: Yön ön koşulu (gerçek veri, kod değil).** TUR1 parquet'lerinden (`data_lake/parquet/fotmob/match_lineups`, `match_touches`, en yeni anlık görüntü) bir maç seç; ilk 11'de `y` (0–1) en küçük olan saha oyuncusunun (sol taraf) dokunuş ortalamasının y'si < 34 olmalı, en büyük olanınki > 34. Sonucu commit mesajına yaz. Ters çıkarsa dönüşümü `y_m = (1 - y) × 68` yap ve aşağıdaki testteki beklenen değeri buna göre değiştir.
-- [ ] **Step 2: Failing tests**
+- [x] **Step 1: Yön ön koşulu (gerçek veri, kod değil).** TUR1 parquet'lerinden (`data_lake/parquet/fotmob/match_lineups`, `match_touches`, en yeni anlık görüntü) bir maç seç; ilk 11'de `y` (0–1) en küçük olan saha oyuncusunun (sol taraf) dokunuş ortalamasının y'si < 34 olmalı, en büyük olanınki > 34. Sonucu commit mesajına yaz. Ters çıkarsa dönüşümü `y_m = (1 - y) × 68` yap ve aşağıdaki testteki beklenen değeri buna göre değiştir.
+- [x] **Step 2: Failing tests**
 
 ```python
 def test_kagit_metreye_cevrilir():          # xi oyuncusu x=0.3, y=0.85 → paper {"x": 31.5, "y": 57.8}
@@ -71,10 +71,10 @@ def test_izgara_mac_sayisina_bolunur():     # 2 maç, aynı hücrede 4 nokta →
 def test_dokunus_yoksa_none():              # boş DataFrame → ortalama_dizilis None, bolgeler None
 ```
 
-- [ ] **Step 3: Run** `... -m pytest tests/test_opponent_play.py -q` → FAIL (modül yok).
-- [ ] **Step 4: Implement** `ortalama_dizilis`, `bolgeler`. Kaleci kümesi = `kaleci_refler` ∪ xi'de kâğıt `x < 0.1` olan ref (xi `position` FotMob `positionId` metnidir, "GK" değil; kâğıtta kale önündeki oyuncu kalecidir). Yüzde yuvarlaması: tam sayıya yuvarla, `100 - toplam` farkını en büyük dilime ekle. Not uzaklığı Öklid; `kind` baskın eksen (|dx| ≥ |dy| → `forward` dx>0 / `back`; değilse `right` dy>0 / `left`), `meters` = o eksendeki |fark| yuvarlanmış.
-- [ ] **Step 5: Run** aynı komut → PASS; tam backend paketi yeşil.
-- [ ] **Step 6: Commit** `STAGE8 - 8.7b: average shape and zones` (+ Step 1 sonucu).
+- [x] **Step 3: Run** `... -m pytest tests/test_opponent_play.py -q` → FAIL (modül yok).
+- [x] **Step 4: Implement** `ortalama_dizilis`, `bolgeler`. Kaleci kümesi = `kaleci_refler` ∪ xi'de kâğıt `x < 0.1` olan ref (xi `position` FotMob `positionId` metnidir, "GK" değil; kâğıtta kale önündeki oyuncu kalecidir). Yüzde yuvarlaması: tam sayıya yuvarla, `100 - toplam` farkını en büyük dilime ekle. Not uzaklığı Öklid; `kind` baskın eksen (|dx| ≥ |dy| → `forward` dx>0 / `back`; değilse `right` dy>0 / `left`), `meters` = o eksendeki |fark| yuvarlanmış.
+- [x] **Step 5: Run** aynı komut → PASS; tam backend paketi yeşil.
+- [x] **Step 6: Commit** `STAGE8 - 8.7b: average shape and zones` (+ Step 1 sonucu).
 
 ### Task 2: İstatistik tabanlı hesaplar — kilit pasörler, zayıf halkalar, cevap
 
@@ -93,7 +93,7 @@ def test_dokunus_yoksa_none():              # boş DataFrame → ortalama_dizili
     Satır: `{"player_id", "name", "position_group", "signal", "percentile", "season_minutes"}`; `signal` ∈ `dribbled_past`, `dispossessed`, `aerial_lost`, `ground_lost`.
   - `oyun_yapisi(xi, istatistik, dokunuslar, profiller, akran_pct, takim_ref: str, istenen: int) -> dict` — spec §5 gövdesi (`ok` hariç): `coverage`, `based_on`, `average_shape`, `zones`, `playmakers`, `weak_links`.
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 ```python
 def test_kilit_pasor_180_dk_esigi():        # 179 dk dışarıda, 180 dk içeride
@@ -114,10 +114,10 @@ def test_oyun_yapisi_dokunussuz_lig():      # istatistik var, dokunuş yok → t
 def test_oyun_yapisi_based_on():            # istenen 10, istatistikli 9 maç, dokunuşlu 7 → {"stats": 9, "touches": 7, "requested": 10}
 ```
 
-- [ ] **Step 2: Run** → FAIL.
-- [ ] **Step 3: Implement.** `dribbled_past` ve `dispossessed` sinyali profildeki `stats[ad]["percentile"]` (zaten ters); `aerial_lost`/`ground_lost` = `yuzdelik(stats[ad]["pct"], akran_pct[...][ad])` (pct null ya da grup < `EN_AZ_GRUP` → sinyal yok). Profilde `minutes < ESIK_DAKIKA` → kıyas dışı.
-- [ ] **Step 4: Run** → PASS; tam paket yeşil.
-- [ ] **Step 5: Commit** `STAGE8 - 8.7b: playmakers, weak links, response`.
+- [x] **Step 2: Run** → FAIL.
+- [x] **Step 3: Implement.** `dribbled_past` ve `dispossessed` sinyali profildeki `stats[ad]["percentile"]` (zaten ters); `aerial_lost`/`ground_lost` = `yuzdelik(stats[ad]["pct"], akran_pct[...][ad])` (pct null ya da grup < `EN_AZ_GRUP` → sinyal yok). Profilde `minutes < ESIK_DAKIKA` → kıyas dışı.
+- [x] **Step 4: Run** → PASS; tam paket yeşil.
+- [x] **Step 5: Commit** `STAGE8 - 8.7b: playmakers, weak links, response`.
 
 ### Task 3: API ucu
 
@@ -134,7 +134,7 @@ def test_oyun_yapisi_based_on():            # istenen 10, istatistikli 9 maç, d
     akranlar: aynı `(season, competition_ref, position_group)` için `minutes >= 450` satırların `stats->'aerial_duels'->>'pct'`, `stats->'ground_duels'->>'pct'`.
   - `GET /api/v2/opponent/{club_id}/play?last=` (`Query(default=10, ge=3, le=60)`) → `_temiz({"ok": True, **oyun_verisi(...)})`.
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 ```python
 def test_bicim():                           # 200; anahtarlar ok, coverage, based_on, average_shape, zones, playmakers, weak_links
@@ -146,10 +146,10 @@ def test_zayif_halka_baska_lig_satiri():    # adayın profili yalnız başka lig
 def test_last_sinirlari():                  # last=2 → 422, last=61 → 422
 ```
 
-- [ ] **Step 2: Run** `... -m pytest tests/test_opponent_play_route.py -q` → FAIL.
-- [ ] **Step 3: Implement** `oyun_verisi` + uç. `takim_analizi` iki uçta da çalışır (sayfa iki istek atar); kabul edilen maliyet, değiştirme.
-- [ ] **Step 4: Run** → PASS; tam paket yeşil.
-- [ ] **Step 5: Commit** `STAGE8 - 8.7b: opponent play endpoint`.
+- [x] **Step 2: Run** `... -m pytest tests/test_opponent_play_route.py -q` → FAIL.
+- [x] **Step 3: Implement** `oyun_verisi` + uç. `takim_analizi` iki uçta da çalışır (sayfa iki istek atar); kabul edilen maliyet, değiştirme.
+- [x] **Step 4: Run** → PASS; tam paket yeşil.
+- [x] **Step 5: Commit** `STAGE8 - 8.7b: opponent play endpoint`.
 
 ### Task 4: Arayüz — dört panel
 
@@ -167,16 +167,22 @@ def test_last_sinirlari():                  # last=2 → 422, last=61 → 422
   - `RakipOyunBolumu` dışa aktarımları: `OrtalamaDizilis`, `Bolgeler`, `KilitPasorler`, `ZayifHalkalar`, hepsi `{ q }` (aynı react-query sonucu) alır.
 - Metin anahtarları `opponent.play.*`: `shapeTitle, zonesTitle, playmakersTitle, weakLinksTitle, basedOn_one/_other ("{{count}} maçtan {{done}}'ine göre" biçimi), touchNote, noStats, noTouches, noXi, noPlaymakers, noWeakLinks, lanes.left/center/right, thirds.own/middle/final, lanesLabel, thirdsLabel, colPlayer, colMinutes, colChances, colFinalThird, colXa, colPassPct, colPassShare, weakNote, seasonMinutes, shapeAria, zonesAria, note.forward/back/left/right ("{{name}} kâğıttakinden {{meters}} m önde/geride/solda/sağda"), signal.dribbled_past/dispossessed/aerial_lost/ground_lost ("… ligdeki aynı mevkideki oyuncuların %{{pct}}'inden iyi")`.
 
-- [ ] **Step 1: Failing test** `tests/rakipOyun.test.mjs`: `NOT_YONLERI`, `SINYALLER`, `PANEL_ANAHTARLARI` her biri `opponent.play.*` altında tr ve en'de string (oyunStili.test.mjs düzeni).
-- [ ] **Step 2: Run** `cd frontend && npm test` → FAIL.
-- [ ] **Step 3: Implement** lib + i18n + `api.opponentPlay` + `AverageShapePitch` + `HeatMap` değişikliği + `RakipOyunBolumu.jsx`; `OpponentPage.jsx`'te tek `useQuery({ queryKey: ["opponent-play", id, son], queryFn: ({ signal }) => api.opponentPlay(id, son, { signal }) })`, panel yerleşimi spec §6 (sol: Muhtemel 11'den sonra diziliş + bölgeler; sağ: Eksikler'den sonra kilit pasörler + zayıf halkalar). `coverage.stats` false → dört panel yerine tek `Empty` (`noStats`). xA sütunu tüm satırlarda null ise gizli. Oyuncu adı `/oyuncu/{player_id}` bağlantısı (mevcut KilitOyuncular'daki bağlantı biçimiyle aynı).
-- [ ] **Step 4: Run** frontend komutu (Global Constraints) → test + eslint + build yeşil.
-- [ ] **Step 5: Görsel kontrol** — başsız Chrome (`chrome.exe --headless=new --screenshot`, 1280 ve 390 px) sahte cevapla ya da gerçek veri varsa API'yle: dört panel, boş durumlar, yatay taşma yok.
-- [ ] **Step 6: Commit** `STAGE8 - 8.7b: opponent play panels`.
+- [x] **Step 1: Failing test** `tests/rakipOyun.test.mjs`: `NOT_YONLERI`, `SINYALLER`, `PANEL_ANAHTARLARI` her biri `opponent.play.*` altında tr ve en'de string (oyunStili.test.mjs düzeni).
+- [x] **Step 2: Run** `cd frontend && npm test` → FAIL.
+- [x] **Step 3: Implement** lib + i18n + `api.opponentPlay` + `AverageShapePitch` + `HeatMap` değişikliği + `RakipOyunBolumu.jsx`; `OpponentPage.jsx`'te tek `useQuery({ queryKey: ["opponent-play", id, son], queryFn: ({ signal }) => api.opponentPlay(id, son, { signal }) })`, panel yerleşimi spec §6 (sol: Muhtemel 11'den sonra diziliş + bölgeler; sağ: Eksikler'den sonra kilit pasörler + zayıf halkalar). `coverage.stats` false → dört panel yerine tek `Empty` (`noStats`). xA sütunu tüm satırlarda null ise gizli. Oyuncu adı `/oyuncu/{player_id}` bağlantısı (mevcut KilitOyuncular'daki bağlantı biçimiyle aynı).
+- [x] **Step 4: Run** frontend komutu (Global Constraints) → test + eslint + build yeşil.
+- [x] **Step 5: Görsel kontrol** — başsız Chrome (`chrome.exe --headless=new --screenshot`, 1280 ve 390 px) sahte cevapla ya da gerçek veri varsa API'yle: dört panel, boş durumlar, yatay taşma yok.
+- [x] **Step 6: Commit** `STAGE8 - 8.7b: opponent play panels`.
 
 ### Task 5: Gerçek veri ve kabul (tarama bittikten sonra, kullanıcıyla)
 
-- [ ] **Step 1:** Tarama bitmiş, `python -m ingest.match_loader` ve `python -m features.match_profile` çalışmış olmalı (8.7a kapanış adımları).
-- [ ] **Step 2:** API (reload'suz) + `npm run dev`; TUR1'den iki rakip (ör. Galatasaray, Beşiktaş) ve bir SRB1 rakibi: dört panel, `based_on`, kapsam notları; 1280 ve 390 px ekran görüntüsü.
-- [ ] **Step 3:** Kullanıcı bakar: ortalama diziliş, kanat tercihi, kilit pasörler, zayıf halkalar futbol bilgisine uyuyor mu. İstenen eşik değişikliği → ilgili sabit + test güncellenir.
-- [ ] **Step 4:** Spec durumunu "uygulandı" yap, plan dosyasına (`merhaba-en-son-ne-calm-flask.md`) 8.7b notu; commit `STAGE8 - 8.7b: acceptance notes`.
+- [x] **Step 1:** Tarama bitmiş, `python -m ingest.match_loader` ve `python -m features.match_profile` çalışmış olmalı (8.7a kapanış adımları).
+- [x] **Step 2:** API (reload'suz) + `npm run dev`; TUR1'den iki rakip (ör. Galatasaray, Beşiktaş) ve bir SRB1 rakibi: dört panel, `based_on`, kapsam notları; 1280 ve 390 px ekran görüntüsü.
+- [x] **Step 3:** Kullanıcı bakar: ortalama diziliş, kanat tercihi, kilit pasörler, zayıf halkalar futbol bilgisine uyuyor mu. İstenen eşik değişikliği → ilgili sabit + test güncellenir.
+- [x] **Step 4:** Spec durumunu "uygulandı" yap, plan dosyasına (`merhaba-en-son-ne-calm-flask.md`) 8.7b notu; commit `STAGE8 - 8.7b: acceptance notes`.
+
+## Kabul notları (2026-11-01)
+
+- Gerçek veri: Trabzonspor (TUR1), Bursaspor (TUR2, dokunuş yok → iki panel "ısı haritası verisi yok"), Arsenal (ENG1); son 10 maçın 10'u. 1280 px ekran görüntüsü + kullanıcının 390 px mobil bakışı: beğenildi.
+- Kullanıcı kararları (commit 7d2d8a7): hava/yer ikilisi zayıflığı yalnız savunma ve orta sahada; top kaybı 100 dokunuş başına akran yüzdeliğiyle (topu çok taşıyan cezalanmasın); kilit pasör / zayıf halka adları bizim oyuncu kaydından.
+- Bağımlılık: 8.7a son düzeltmesi 4d4b411 (kadro sayfası olmayan takımlar maç kadrolarından eşleşiyor) sayesinde TUR2 rakiplerinde kilit pasör / zayıf halka dolu.

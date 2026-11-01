@@ -1,6 +1,6 @@
 # Maç başı istatistikler ve ısı haritası — veri katmanı + oyuncu profili (Aşama 8.7a) — Tasarım
 
-Tarih: 2026-10-30 · Durum: kullanıcı onayı bekliyor
+Tarih: 2026-10-30 · Durum: uygulandı (2026-11-01, kullanıcı kabulü; 8.7a kapandı)
 
 ## 1. Amaç ve kapsam
 

@@ -339,9 +339,13 @@ def oyuncu_sinyalleri(t, kendi_mi):
 # ---------------- oyun yapısından (8.7c) ----------------
 # Son N maçın dokunuşları (kanat / üçte bir payları, bekin gerçek konumu) ve maç istatistikleri (oyun kurucu).
 # Pay sinyalleri 0-1; bek ileri çıkışı metre (gerçek ortalama x − kâğıttaki x). Örnek: dayandığı maç sayısı.
+# Kanat ve üçte bir payları takımlar arasında çok dar aralıkta (kanat ~%33-38): kurallar farka bakar
+# (kanat_farki = sol − sağ, blok_farki = hücum − kendi üçte biri; kullanıcı kararı 2026-11-01).
+# Oyun kurucu: kilit pasörler arasında takım paslarından en büyük payı alan oyuncu.
 
-OYUN_SINYAL_ADLARI = ["sol_kanat_payi", "orta_payi", "sag_kanat_payi", "hucum_ucte_bir_payi", "kendi_ucte_bir_payi",
-                      "sol_bek_ileri_m", "sag_bek_ileri_m", "oyun_kurucu_pas_payi", "oyun_kurucu_pozisyon"]
+OYUN_SINYAL_ADLARI = ["sol_kanat_payi", "orta_payi", "sag_kanat_payi", "kanat_farki", "hucum_ucte_bir_payi",
+                      "kendi_ucte_bir_payi", "blok_farki", "sol_bek_ileri_m", "sag_bek_ileri_m", "oyun_kurucu_pas_payi",
+                      "oyun_kurucu_pozisyon"]
 
 
 def _bek_ileri(xi, sekil):
@@ -376,14 +380,18 @@ def oyun_sinyalleri(t):
         deger = (bolge.get(grup) or {}).get(anahtar)
         if deger is not None:
             sonuc[ad] = Sinyal(deger / 100, dokunus, "mac")
+    for ad, a, b in (("kanat_farki", "sol_kanat_payi", "sag_kanat_payi"),
+                     ("blok_farki", "hucum_ucte_bir_payi", "kendi_ucte_bir_payi")):
+        if sonuc[a].deger is not None and sonuc[b].deger is not None:
+            sonuc[ad] = Sinyal(sonuc[a].deger - sonuc[b].deger, dokunus, "mac")
 
     for taraf, metre in _bek_ileri(_xi(t), o.get("average_shape")).items():
         if metre is not None:
             sonuc[f"{taraf}_bek_ileri_m"] = Sinyal(metre, dokunus, "mac")
 
-    pasorler = o.get("playmakers") or []
+    pasorler = [p for p in o.get("playmakers") or [] if p.get("pass_share") is not None]
     if pasorler:
-        p = pasorler[0]
+        p = max(pasorler, key=lambda p: p["pass_share"])
         if p.get("pass_share") is not None:
             sonuc["oyun_kurucu_pas_payi"] = Sinyal(p["pass_share"] / 100, istat, "mac", p.get("name"))
         if p.get("chances_created") is not None:

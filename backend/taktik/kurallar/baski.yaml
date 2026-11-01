@@ -35,6 +35,8 @@
   durum: onayli
   yazar: claude
   oncelik: 2
+  # 8.7c: aynı öneriyi maç istatistiğinden veren kural yalnız bu (onaylı) kural tetiklenmeyince görünür
+  bastirir: [oyun-kurucuyu-kapat]
   kosul: rakip.hat_kiran_pas_lideri >= 0.25 ve rakip.mac_sayisi >= 5
   oneri:
     tr: "{rakip.hat_kiran_pas_lideri:ad} rakibin oyun kurucusu: ona gölge markaj yap (pas açısını vücudunla kapat), topu aldığında hemen baskı kur ve oyunu başka oyuncuların kurmasına zorla."

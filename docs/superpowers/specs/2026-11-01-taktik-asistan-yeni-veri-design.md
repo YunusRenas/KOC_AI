@@ -98,6 +98,15 @@ Eşikler elle seçilmez: `python -m taktik.dagilim` 29 ligdeki tüm takımlar i�
 her kural takımların yaklaşık **%10–30'unda** tetiklenecek şekilde E1–E5 seçilir (önceki kurallarla aynı yöntem).
 Çıkan eşikler ve tetiklenme oranları kullanıcıya gösterilir, onaydan sonra YAML'a yazılır.
 
+**Kalibrasyon sonucu ve kullanıcı kararı (2026-11-01, 440 takım):** kanat ve üçte bir payları takımlar arasında çok dar
+aralıkta (kanat medyanı %35, %80'i %37'nin altında) — mutlak pay eşiği futbol açısından anlamsız. Bu yüzden iki sinyal
+eklendi ve kurallar farka bakar: `kanat_farki` = sol − sağ kanat payı, `blok_farki` = hücum − kendi üçte bir payı.
+Oyun kurucu tanımı da değişti: kilit pasörler arasında **takım paslarından en büyük payı alan** oyuncu (pozisyon
+üretiminde ilk sıradaki değil; aksi hâlde kanat/forvet çıkıyordu). Eşikler: kanat farkı ±0,04; bek ileri ≥ 20 m;
+önde oynuyor blok farkı ≥ 0,01; derin blok blok farkı ≤ −0,10; oyun kurucu pas payı ≥ 0,12 (yeni tanımla ölçüldü;
+0,09 takımların %70'inde tetikleniyordu). Kullanıcının onayladığı sezonluk `oyun-kurucuyu-baskila` kuralı aynı öneriyi
+verdiği için `bastirir: [oyun-kurucuyu-kapat]` ile öncelikli: yeni kural yalnız o tetiklenmeyince görünür.
+
 ## 5. Asistan
 
 ### 5.1 Yeni araçlar (`assistant/araclar.py`)

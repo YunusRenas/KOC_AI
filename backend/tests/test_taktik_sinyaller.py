@@ -285,6 +285,9 @@ def test_oyun_kanat_ve_ucte_bir_paylari():
     assert s["hucum_ucte_bir_payi"].deger == pytest.approx(0.35)
     assert s["kendi_ucte_bir_payi"].deger == pytest.approx(0.20)
     assert (s["sol_kanat_payi"].ornek, s["sol_kanat_payi"].tur) == (10, "mac")
+    # Kullanıcı kararı (Task 4): kurallar kanat/blok farkına bakar (paylar takımlar arasında çok dar aralıkta)
+    assert s["kanat_farki"].deger == pytest.approx(0.22)            # sol − sağ
+    assert s["blok_farki"].deger == pytest.approx(0.15)             # hücum − kendi üçte biri
 
 
 def test_bek_ileri_metre():
@@ -308,8 +311,10 @@ def test_bek_yoksa_bos():
 
 
 def test_oyun_kurucu():
-    s = oyun_sinyalleri(oyun_verisi_(_oyun(pasorler=[{"player_id": 9, "name": "Elitim", "pass_share": 14,
-                                                     "chances_created": 1.51}], dokunus=0)))
+    # Oyun kurucu = kilit pasörler arasında takım paslarından en büyük payı alan (pozisyon sırası değil)
+    pasorler = [{"player_id": 3, "name": "Boutrah", "pass_share": 8, "chances_created": 2.67},
+                {"player_id": 9, "name": "Elitim", "pass_share": 14, "chances_created": 1.51}]
+    s = oyun_sinyalleri(oyun_verisi_(_oyun(pasorler=pasorler, dokunus=0)))
     assert s["oyun_kurucu_pas_payi"].deger == pytest.approx(0.14) and s["oyun_kurucu_pas_payi"].etiket == "Elitim"
     assert s["oyun_kurucu_pozisyon"].deger == pytest.approx(1.51)
     assert s["oyun_kurucu_pas_payi"].ornek == 10
@@ -319,7 +324,7 @@ def test_oyun_kurucu():
 
 def test_oyun_yoksa_hepsi_bos():
     s = oyun_sinyalleri(oyun_verisi_(None))
-    assert set(s) == set(OYUN_SINYAL_ADLARI) and len(OYUN_SINYAL_ADLARI) == 9
+    assert set(s) == set(OYUN_SINYAL_ADLARI) and len(OYUN_SINYAL_ADLARI) == 11
     assert all(v.deger is None for v in s.values())
 
 

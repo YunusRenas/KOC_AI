@@ -1,7 +1,8 @@
 # Oyun yapısı (8.7c): rakibin son maçlarındaki gerçek oyunu — hangi kanattan oynadığı, beklerinin ne kadar önde
 # durduğu, oyunun sahanın neresinde döndüğü, oyunu kimin kurduğu (8.7b rakip oyun yapısıyla aynı hesap).
 # Kanat/blok/bek kuralları ısı haritası olmayan liglerde "veri yok" der; oyun kurucu kuralı maç istatistiğiyle çalışır.
-# Eşikler taktik.dagilim ile takımların ~%10-30'unda tetiklenecek şekilde kalibre edilir.
+# Eşikler 440 takımda kalibre edildi (2026-11-01, kullanıcı onayı): her kural takımların ~%10-25'inde tetiklenir.
+# Kanat ve blok payları takımlar arasında dar aralıkta olduğu için koşullar farka bakar (kanat_farki, blok_farki).
 
 - id: rakip-sol-kanat-agirlikli
   baslik: {tr: "Rakip sol kanattan yükleniyor", en: "They build down their left"}
@@ -9,13 +10,13 @@
   durum: taslak
   yazar: claude
   oncelik: 2
-  kosul: rakip.sol_kanat_payi >= 0.40 ve rakip.mac_sayisi >= 5
+  kosul: rakip.kanat_farki >= 0.04 ve rakip.mac_sayisi >= 5
   oneri:
     tr: "Sağ tarafını güçlendir: sağ kanat oyuncun savunmada beke yardım etsin, sağ stoper dışarı kaymaya hazır olsun; topu kazanınca onların boşalan sağ tarafına çık."
     en: "Strengthen your right side: your right winger helps the full-back defend and your right centre-back is ready to slide across; when you win the ball, attack the space they leave on their right."
   neden:
-    tr: "Son maçlarda dokunuşlarının {rakip.sol_kanat_payi:yuzde|si} sol kanatta."
-    en: "{rakip.sol_kanat_payi:yuzde} of their touches in recent matches were on the left."
+    tr: "Son maçlarda dokunuşlarının {rakip.sol_kanat_payi:yuzde|si} sol kanatta, {rakip.sag_kanat_payi:yuzde|si} sağda."
+    en: "In recent matches {rakip.sol_kanat_payi:yuzde} of their touches were on the left and {rakip.sag_kanat_payi:yuzde} on the right."
 
 - id: rakip-sag-kanat-agirlikli
   baslik: {tr: "Rakip sağ kanattan yükleniyor", en: "They build down their right"}
@@ -23,13 +24,13 @@
   durum: taslak
   yazar: claude
   oncelik: 2
-  kosul: rakip.sag_kanat_payi >= 0.40 ve rakip.mac_sayisi >= 5
+  kosul: rakip.kanat_farki <= -0.04 ve rakip.mac_sayisi >= 5
   oneri:
     tr: "Sol tarafını güçlendir: sol kanat oyuncun savunmada beke yardım etsin, sol stoper dışarı kaymaya hazır olsun; topu kazanınca onların boşalan sol tarafına çık."
     en: "Strengthen your left side: your left winger helps the full-back defend and your left centre-back is ready to slide across; when you win the ball, attack the space they leave on their left."
   neden:
-    tr: "Son maçlarda dokunuşlarının {rakip.sag_kanat_payi:yuzde|si} sağ kanatta."
-    en: "{rakip.sag_kanat_payi:yuzde} of their touches in recent matches were on the right."
+    tr: "Son maçlarda dokunuşlarının {rakip.sag_kanat_payi:yuzde|si} sağ kanatta, {rakip.sol_kanat_payi:yuzde|si} solda."
+    en: "In recent matches {rakip.sag_kanat_payi:yuzde} of their touches were on the right and {rakip.sol_kanat_payi:yuzde} on the left."
 
 - id: rakip-sol-bek-ileride
   baslik: {tr: "Sol beklerinin arkası boş", en: "Space behind their left-back"}
@@ -38,7 +39,7 @@
   yazar: claude
   oncelik: 2
   bastirir: [sol-bek-arkasi]
-  kosul: rakip.sol_bek_ileri_m >= 15 ve rakip.mac_sayisi >= 5
+  kosul: rakip.sol_bek_ileri_m >= 20 ve rakip.mac_sayisi >= 5
   oneri:
     tr: "Rakibin sol beki çok önde oynuyor: topu kazanınca sağ kanattan onun arkasına hızlı koşu ve dikine pas; sağ kanat oyuncun yüksekte kalsın."
     en: "Their left-back plays very high: when you win the ball, attack the space behind them down your right with quick runs and vertical passes; keep your right winger high."
@@ -53,7 +54,7 @@
   yazar: claude
   oncelik: 2
   bastirir: [sag-bek-arkasi]
-  kosul: rakip.sag_bek_ileri_m >= 15 ve rakip.mac_sayisi >= 5
+  kosul: rakip.sag_bek_ileri_m >= 20 ve rakip.mac_sayisi >= 5
   oneri:
     tr: "Rakibin sağ beki çok önde oynuyor: topu kazanınca sol kanattan onun arkasına hızlı koşu ve dikine pas; sol kanat oyuncun yüksekte kalsın."
     en: "Their right-back plays very high: when you win the ball, attack the space behind them down your left with quick runs and vertical passes; keep your left winger high."
@@ -67,13 +68,13 @@
   durum: taslak
   yazar: claude
   oncelik: 2
-  kosul: rakip.hucum_ucte_bir_payi >= 0.35 ve rakip.mac_sayisi >= 5
+  kosul: rakip.blok_farki >= 0.01 ve rakip.mac_sayisi >= 5
   oneri:
     tr: "Savunma arkasına uzun top ve hızlı forvetle derinlik koşusu kullan; ilk baskıyı bir iki pasla kırınca önünde geniş alan olacak."
     en: "Use balls in behind and a quick striker running into depth; once you play through their first press with one or two passes, there will be plenty of space ahead."
   neden:
-    tr: "Son maçlarda dokunuşlarının {rakip.hucum_ucte_bir_payi:yuzde|si} hücum üçte birinde."
-    en: "{rakip.hucum_ucte_bir_payi:yuzde} of their touches in recent matches were in the final third."
+    tr: "Son maçlarda dokunuşlarının {rakip.hucum_ucte_bir_payi:yuzde|si} hücum üçte birinde, {rakip.kendi_ucte_bir_payi:yuzde|si} kendi üçte birinde."
+    en: "In recent matches {rakip.hucum_ucte_bir_payi:yuzde} of their touches were in the final third and {rakip.kendi_ucte_bir_payi:yuzde} in their own third."
 
 - id: rakip-derin-blok
   baslik: {tr: "Rakip derin blokta bekliyor", en: "They sit in a deep block"}
@@ -81,13 +82,13 @@
   durum: taslak
   yazar: claude
   oncelik: 2
-  kosul: rakip.kendi_ucte_bir_payi >= 0.40 ve rakip.mac_sayisi >= 5
+  kosul: rakip.blok_farki <= -0.10 ve rakip.mac_sayisi >= 5
   oneri:
     tr: "Sabırlı top dolaştır, kanatları genişleterek bloğu aç; ceza sahası dışından şut ve duran toplar önemli olacak, kontraya karşı arkada iki oyuncu bırak."
     en: "Move the ball patiently and stretch the block with width; shots from outside the box and set pieces will matter, and keep two players back against the counter."
   neden:
-    tr: "Son maçlarda dokunuşlarının {rakip.kendi_ucte_bir_payi:yuzde|si} kendi üçte birinde."
-    en: "{rakip.kendi_ucte_bir_payi:yuzde} of their touches in recent matches were in their own third."
+    tr: "Son maçlarda dokunuşlarının {rakip.kendi_ucte_bir_payi:yuzde|si} kendi üçte birinde, yalnız {rakip.hucum_ucte_bir_payi:yuzde|si} hücum üçte birinde."
+    en: "In recent matches {rakip.kendi_ucte_bir_payi:yuzde} of their touches were in their own third and only {rakip.hucum_ucte_bir_payi:yuzde} in the final third."
 
 - id: oyun-kurucuyu-kapat
   baslik: {tr: "Oyun kurucuyu kapat", en: "Shut down their playmaker"}
@@ -95,7 +96,7 @@
   durum: taslak
   yazar: claude
   oncelik: 2
-  kosul: rakip.oyun_kurucu_pas_payi >= 0.15 ve rakip.mac_sayisi >= 5
+  kosul: rakip.oyun_kurucu_pas_payi >= 0.12 ve rakip.mac_sayisi >= 5
   oneri:
     tr: "Oyunu {rakip.oyun_kurucu_pas_payi:ad} kuruyor: 10 numaran ya da öndeki 6 numaran onu yakından takip etsin, ona giden pas açısını kapat; top ona gelince hemen baskı yap."
     en: "{rakip.oyun_kurucu_pas_payi:ad} runs their game: have your number 10 or your more advanced 6 track them closely and cut the passing lanes into them; press as soon as they receive."

@@ -255,3 +255,5 @@ def test_oyun_yapisi_kurallari_yuklenir():
     assert all("rakip.mac_sayisi" in r.kosul.sinyaller for r in oyun.values())
     assert oyun["rakip-sol-bek-ileride"].bastirir == ("sol-bek-arkasi",)
     assert oyun["rakip-sag-bek-ileride"].bastirir == ("sag-bek-arkasi",)
+    # Kullanıcının onayladığı sezonluk oyun kurucu kuralı öncelikli (aynı öneri iki kez görünmesin)
+    assert {r.id: r for r in k.kurallar}["oyun-kurucuyu-baskila"].bastirir == ("oyun-kurucuyu-kapat",)

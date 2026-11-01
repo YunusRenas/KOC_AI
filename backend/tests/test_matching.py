@@ -6,6 +6,7 @@ from ingest.matching import (
     match_clubs,
     match_players,
     match_players_same_birthday,
+    match_players_from_lineups,
     match_players_same_club,
     name_score,
     normalize_name,
@@ -139,3 +140,67 @@ def test_ucuncu_tur_ayni_kulup_ve_ayni_dogum_tarihinde_lakabi_eslestirir():
     sonuc = match_players_same_birthday(kaynak, hedef)
 
     assert {k: h for k, (h, _) in sonuc.items()} == {1: 10, 2: 20}
+
+
+# ---- Kadro sayfası olmayan takımlar: maç kadrolarından (doğum tarihi yok) ----
+
+def test_maç_kadrolarindan_kulup_ve_oyuncu_eslestirme():
+    # FotMob takımı "U" ↔ TM kulübü 501, "K" ↔ 502; isimler aksan/sıra farklı yazılmış
+    kaynak = [
+        oyuncu(1, "Cihan Topaloglu", kulup="U"), oyuncu(2, "Mustafa Eser", kulup="U"),
+        oyuncu(3, "Tomislav Glumac", kulup="U"), oyuncu(4, "Ahmet Yilmaz", kulup="U"),
+        oyuncu(5, "Lois Diony", kulup="K"), oyuncu(6, "Emre Demir", kulup="K"),
+        oyuncu(7, "Burak Kaplan", kulup="K"), oyuncu(8, "Mehmet Kaya", kulup="K"),
+    ]
+    hedef = [
+        oyuncu(10, "Cihan Topaloğlu", kulup=501), oyuncu(20, "Mustafa Eser", kulup=501),
+        oyuncu(30, "Tomislav Glumac", kulup=501), oyuncu(40, "Ahmet Yılmaz", kulup=501),
+        oyuncu(41, "Ahmet Yılmaz", kulup=502),     # adaşı: lig genelinde tek değil
+        oyuncu(50, "Lois Diony", kulup=502), oyuncu(60, "Emre Demir", kulup=502),
+        oyuncu(70, "Kaplan Burak", kulup=502), oyuncu(80, "Mehmet Kaya", kulup=999),  # transfer
+    ]
+
+    oyuncular, kulupler = match_players_from_lineups(kaynak, hedef)
+
+    assert kulupler == {"U": 501, "K": 502}
+    # Adaş Ahmet Yılmaz kulüp eşleşince doğru kişiye gider; başka kulübe geçen Mehmet Kaya eşleşmez
+    assert {k: h for k, (h, _) in oyuncular.items()} == {1: 10, 2: 20, 3: 30, 4: 40, 5: 50, 6: 60, 7: 70}
+
+
+def test_maç_kadrolarinda_bir_tm_kulubu_tek_fotmob_takimina_baglanir():
+    # Küme düşen eski takım "X"in 3 oyuncusu 501'e geçmiş; 501'in asıl takımı "U" daha çok oy alır
+    kaynak = ([oyuncu(i, f"Eski Oyuncu{i}", kulup="X") for i in (1, 2, 3)]
+              + [oyuncu(i, f"Yeni Oyuncu{i}", kulup="U") for i in (4, 5, 6, 7)])
+    hedef = ([oyuncu(i * 10, f"Eski Oyuncu{i}", kulup=501) for i in (1, 2, 3)]
+             + [oyuncu(i * 10, f"Yeni Oyuncu{i}", kulup=501) for i in (4, 5, 6, 7)])
+
+    oyuncular, kulupler = match_players_from_lineups(kaynak, hedef)
+
+    assert kulupler == {"U": 501}
+    assert set(oyuncular) == {4, 5, 6, 7}
+
+
+def test_maç_kadrolarinda_eksik_ikinci_ad_ayni_kulupte_tek_adayla_eslesir():
+    taban_k = [oyuncu(i, f"Taban Oyuncu{i}", kulup="U") for i in (1, 2, 3)]
+    taban_h = [oyuncu(i * 10, f"Taban Oyuncu{i}", kulup=501) for i in (1, 2, 3)]
+    kaynak = taban_k + [
+        oyuncu(4, "Erdem Polat", kulup="U"),       # TM'de ikinci adla
+        oyuncu(5, "Douglas", kulup="U"),           # tek ad, kulüpte tek aday
+        oyuncu(6, "Mehmet", kulup="U"),            # kulüpte iki aday → belirsiz
+    ]
+    hedef = taban_h + [
+        oyuncu(40, "Erdem Can Polat", kulup=501), oyuncu(50, "Douglas Tanque", kulup=501),
+        oyuncu(60, "Mehmet Ali Kaya", kulup=501), oyuncu(61, "Mehmet Demir", kulup=501),
+        oyuncu(70, "Erdem Polat", kulup=999),      # adaşı başka kulüpte: aynı kulüp önce
+    ]
+
+    oyuncular, _ = match_players_from_lineups(kaynak, hedef)
+
+    assert {k: h for k, (h, _) in oyuncular.items()} == {1: 10, 2: 20, 3: 30, 4: 40, 5: 50}
+
+
+def test_maç_kadrolarinda_az_oy_kulup_eslestirmez():
+    kaynak = [oyuncu(1, "Cihan Topaloglu", kulup="U"), oyuncu(2, "Mustafa Eser", kulup="U")]
+    hedef = [oyuncu(10, "Cihan Topaloğlu", kulup=501), oyuncu(20, "Mustafa Eser", kulup=501)]
+
+    assert match_players_from_lineups(kaynak, hedef) == ({}, {})

@@ -175,6 +175,65 @@ def match_players_same_birthday(kaynak, hedef):
     return sonuc
 
 
+def match_players_from_lineups(kaynak, hedef, min_oy=KULUP_MIN_OY):
+    """Kadro sayfası olmayan takımlar (FotMob TUR2 vb.): maç kadrolarından eşleştirme.
+
+    kaynak: [{"id", "name", "club": fotmob_takim_id}] (doğum tarihi yok)
+    hedef:  [{"id", "name", "club": tm_kulup_id}]
+    1) Lig genelinde iki tarafta da tek adayı olan, ismi neredeyse birebir oyuncular
+       kulüpler için oy verir; her TM kulübü en çok oyu alan tek FotMob takımına bağlanır
+       (küme düşen eski takımın oraya geçen oyuncuları kulübü kaçırmasın).
+    2) Kulüp eşleşince aynı kulüpte ismi neredeyse birebir olanlar eşleşir.
+    Dönen: ({kaynak_id: (hedef_id, skor)}, {fotmob_takim_id: tm_kulup_id})
+    """
+
+    adaylar_k, adaylar_h = defaultdict(list), defaultdict(list)
+
+    for k in kaynak:
+        for h in hedef:
+            if fuzz.token_sort_ratio(normalize_name(k["name"]), normalize_name(h["name"])) >= ISIM_ESIGI_AYNI_KULUP:
+                adaylar_k[k["id"]].append(h)
+                adaylar_h[h["id"]].append(k)
+
+    oylar = Counter()
+
+    for k in kaynak:
+        if len(adaylar_k[k["id"]]) == 1:
+            h = adaylar_k[k["id"]][0]
+
+            if len(adaylar_h[h["id"]]) == 1 and k.get("club") is not None and h.get("club") is not None:
+                oylar[(k["club"], h["club"])] += 1
+
+    kulupler, kullanilan_h = {}, set()
+
+    for (k_kulup, h_kulup), oy in sorted(oylar.items(), key=lambda x: x[1], reverse=True):
+        if oy >= min_oy and k_kulup not in kulupler and h_kulup not in kullanilan_h:
+            kulupler[k_kulup] = h_kulup
+            kullanilan_h.add(h_kulup)
+
+    eslesik = [{**k, "club": kulupler.get(k.get("club"))} for k in kaynak]
+    sonuc = match_players_same_club(eslesik, hedef)
+
+    # 3) Aynı kulüpte bir adın tamamı diğerinde geçiyor ('Erdem Polat' ↔ 'Erdem Can Polat',
+    #    'Douglas' ↔ 'Douglas Tanque'): iki tarafta da tek aday varsa eşleşir
+    kullanilan_h = {h_id for h_id, _ in sonuc.values()}
+    kalan_k = [k for k in eslesik if k["id"] not in sonuc and k["club"] is not None]
+    kalan_h = [h for h in hedef if h["id"] not in kullanilan_h]
+    icerik_k, icerik_h = defaultdict(list), defaultdict(list)
+
+    for k in kalan_k:
+        for h in kalan_h:
+            if k["club"] == h.get("club") and fuzz.token_set_ratio(normalize_name(k["name"]), normalize_name(h["name"])) == 100:
+                icerik_k[k["id"]].append(h["id"])
+                icerik_h[h["id"]].append(k["id"])
+
+    for k_id, h_listesi in icerik_k.items():
+        if len(h_listesi) == 1 and len(icerik_h[h_listesi[0]]) == 1:
+            sonuc[k_id] = (h_listesi[0], 100)
+
+    return sonuc, kulupler
+
+
 def match_clubs(oyuncu_eslesmeleri, kaynak_kulup, hedef_kulup, min_oy=KULUP_MIN_OY):
     """Eşleşen oyuncuların kulüplerinden çoğunluk oyu ile kulüp eşleştirmesi.
 

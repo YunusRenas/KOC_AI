@@ -65,7 +65,13 @@ def collect(key, client, run, sezon_sayisi=SEZON_SAYISI):
 
             try:
                 satirlar, eslesmeyen = parse_heatmap(client.get_text(BASE + yol, max_age=365 * GUN), esleme, m["match_id"])
-            except (FetchError, ParseError) as hata:
+            except FetchError as hata:
+                # 404: FotMob bu maça ısı haritası yayınlamamış (kalıcı) → hata değil
+                if hata.status_code == 404:
+                    run.skipped(f"{key} maç {m['match_id']}: ısı haritası kaynakta yok")
+                else:
+                    run.failed(f"{key} maç {m['match_id']} ısı haritası: {hata}")
+            except ParseError as hata:
                 run.failed(f"{key} maç {m['match_id']} ısı haritası: {hata}")
             else:
                 sonuc["touches"].extend(satirlar)

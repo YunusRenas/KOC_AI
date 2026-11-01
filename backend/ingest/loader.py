@@ -22,7 +22,13 @@ from psycopg2.extras import execute_values
 from db import get_connection
 from features.injury_types import normalize_injury, severity
 from ingest.leagues import BY_KEY, LEAGUES, sync_competitions
-from ingest.matching import match_clubs, match_players, match_players_same_birthday, match_players_same_club
+from ingest.matching import (
+    match_clubs,
+    match_players,
+    match_players_from_lineups,
+    match_players_same_birthday,
+    match_players_same_club,
+)
 from ingest.parquet_store import latest_snapshot, snapshot_path
 from ingest.runs import ingest_run
 
@@ -175,10 +181,7 @@ def load_fotmob_squad(cur, key, fm, tm, gun):
         [h for h in kalan_hedef if h["id"] not in eslesen_tm],
     ))
 
-    for fm_takim, tm_kulup_id in kulup_eslesme.items():
-        cur.execute("UPDATE core.clubs SET fotmob_id = NULL WHERE fotmob_id = %s AND tm_id <> %s;",
-                    (fm_takim, tm_kulup_id))
-        cur.execute("UPDATE core.clubs SET fotmob_id = %s WHERE tm_id = %s;", (fm_takim, tm_kulup_id))
+    _eslesmeleri_yaz(cur, kulup_eslesme, eslesme, gun)
 
     # TM karşılığı bulunamayan FotMob takımları kendi kaydıyla eklenir
     eslesmeyen_takimlar = fm[~fm.team_fotmob_id.isin(list(kulup_eslesme))][
@@ -192,14 +195,6 @@ def load_fotmob_squad(cur, key, fm, tm, gun):
             """,
             (int(r.team_fotmob_id), r.team_name, BY_KEY[key].country, key),
         )
-
-    # Eşleşen oyuncular: TM kaydına fotmob_id yaz (varsa eski tm_id'siz kopyayı temizle)
-    for fm_id, (tm_id, _) in eslesme.items():
-        cur.execute("DELETE FROM core.players WHERE fotmob_id = %s AND tm_id IS NULL;", (fm_id,))
-        cur.execute("UPDATE core.players SET fotmob_id = NULL WHERE fotmob_id = %s AND tm_id <> %s;",
-                    (fm_id, tm_id))
-        cur.execute("UPDATE core.players SET fotmob_id = %s, last_seen_date = GREATEST(last_seen_date, %s) "
-                    "WHERE tm_id = %s;", (fm_id, gun, tm_id))
 
     # Eşleşmeyenler: sadece FotMob kimliğiyle ekle
     cur.execute("SELECT fotmob_id, id FROM core.clubs WHERE fotmob_id = ANY(%s);",
@@ -236,6 +231,65 @@ def load_fotmob_squad(cur, key, fm, tm, gun):
         )
 
     return len(eslesme), len(satirlar), len(kulup_eslesme)
+
+
+def _eslesmeleri_yaz(cur, kulup_eslesme, eslesme, gun):
+    """Kulüp ve oyuncu eşleşmelerini TM kayıtlarına fotmob_id olarak yazar."""
+
+    for fm_takim, tm_kulup_id in kulup_eslesme.items():
+        cur.execute("UPDATE core.clubs SET fotmob_id = NULL WHERE fotmob_id = %s AND tm_id <> %s;",
+                    (fm_takim, tm_kulup_id))
+        cur.execute("UPDATE core.clubs SET fotmob_id = %s WHERE tm_id = %s;", (fm_takim, tm_kulup_id))
+
+    # Eşleşen oyuncular: TM kaydına fotmob_id yaz (varsa eski tm_id'siz kopyayı temizle)
+    for fm_id, (tm_id, _) in eslesme.items():
+        cur.execute("DELETE FROM core.players WHERE fotmob_id = %s AND tm_id IS NULL;", (fm_id,))
+        cur.execute("UPDATE core.players SET fotmob_id = NULL WHERE fotmob_id = %s AND tm_id <> %s;",
+                    (fm_id, tm_id))
+        cur.execute("UPDATE core.players SET fotmob_id = %s, last_seen_date = GREATEST(last_seen_date, %s) "
+                    "WHERE tm_id = %s;", (fm_id, gun, tm_id))
+
+
+def kadro_maclardan(lineups, info, haric_takimlar=()):
+    """Maç kadroları → eşleştirme kaynağı: her oyuncu en son maçındaki takımıyla (doğum tarihi yok)."""
+
+    if lineups is None or not len(lineups):
+        return []
+
+    df = lineups[~lineups.team_fotmob_id.isin(list(haric_takimlar))]
+    df = df.merge(info[["match_id", "date"]], on="match_id", how="left").sort_values("date")
+    son = df.drop_duplicates("player_fotmob_id", keep="last")
+
+    return [{"id": int(r.player_fotmob_id), "name": r.name, "club": int(r.team_fotmob_id), "date_of_birth": None}
+            for r in son.itertuples()]
+
+
+def load_fotmob_lineups(cur, key, lineups, info, tm, fm, gun):
+    """Kadro sayfası yayınlanmayan takımlar (FotMob TUR2 vb.): maç kadrolarından eşleştirme.
+
+    Eşleşmeyen oyuncular eklenmez: doğum tarihi/mevki olmadan ayrı kayıt açmak profili bozar.
+    """
+
+    if tm is None or not len(tm):
+        return 0, 0
+
+    kadrolu = set(fm.team_fotmob_id.astype(int)) if fm is not None and len(fm) else set()
+    kaynak = kadro_maclardan(lineups, info, kadrolu)
+
+    if not kaynak:
+        return 0, 0
+
+    # Kadro sayfasından zaten FotMob takımına bağlanmış TM kulüpleri hedef dışı
+    cur.execute("SELECT tm_id FROM core.clubs WHERE competition_key = %s AND fotmob_id = ANY(%s);",
+                (key, list(kadrolu)))
+    bagli = {r[0] for r in cur.fetchall()}
+    hedef = [{"id": int(r.tm_id), "name": r.name, "club": int(r.club_tm_id), "date_of_birth": None}
+             for r in tm.drop_duplicates("tm_id").itertuples() if int(r.club_tm_id) not in bagli]
+
+    eslesme, kulup_eslesme = match_players_from_lineups(kaynak, hedef)
+    _eslesmeleri_yaz(cur, kulup_eslesme, eslesme, gun)
+
+    return len(eslesme), len(kulup_eslesme)
 
 
 # ---------------- 3. Sakatlıklar ----------------
@@ -477,6 +531,8 @@ def load_league(conn, key):
     matches, _ = _oku("fotmob", "matches", key)
     shots, _ = _oku("fotmob", "shots", key)
     positions, _ = _oku("fotmob", "positions", key)
+    lineups, lineups_gun = _oku("fotmob", "match_lineups", key)
+    info, _ = _oku("fotmob", "match_info", key)
 
     rapor = {}
 
@@ -491,6 +547,12 @@ def load_league(conn, key):
         if fm is not None and len(fm):
             eslesen, sadece_fm, kulup = load_fotmob_squad(cur, key, fm, tm, fm_gun)
             rapor.update(fm_eslesen=eslesen, fm_eslesmeyen=sadece_fm, kulup_eslesen=kulup)
+
+        if lineups is not None and info is not None:
+            eslesen, kulup = load_fotmob_lineups(cur, key, lineups, info, tm, fm, lineups_gun)
+
+            if eslesen or kulup:
+                rapor.update(kadrodan_eslesen=eslesen, kadrodan_kulup=kulup)
 
         if injuries is not None and len(injuries):
             rapor["sakatlik"] = load_injuries(cur, injuries)

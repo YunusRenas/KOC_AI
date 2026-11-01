@@ -153,6 +153,11 @@ def test_dizilis_sikligi_kaggle_games_ile_birebir():
             "GROUP BY 1, 2, 3;"
         )
         bizde = {(r[1], r[2]): r[3] for r in cur.fetchall()}
+        cur.execute(
+            "SELECT tm.season, count(*) FROM core.team_matches tm JOIN core.clubs c ON c.id = tm.club_id "
+            "WHERE tm.source = 'fotmob' AND c.tm_id = 449 GROUP BY 1;"
+        )
+        fotmob_sezon = dict(cur.fetchall())
     conn.close()
 
     if not bizde:
@@ -169,8 +174,13 @@ def test_dizilis_sikligi_kaggle_games_ile_birebir():
         if dizilis(ham):
             kaynakta[(sezon, dizilis(ham))] = kaynakta.get((sezon, dizilis(ham)), 0) + 1
 
-    # Süper Lig takvim yılı ligi değil: Kaggle (≤ Temmuz 2026) ile FotMob (bu sezon) çakışmaz,
-    # tekilleştirme Trabzonspor'un Kaggle satırı silmemiş olmalı
+    # FotMob'un kapsadığı sezonlarda (8.7a'dan beri son 2 sezon) tekilleştirme Kaggle satırını
+    # siler: o sezonların maçları FotMob'da aynı sayıda olmalı. Kalan sezonlar Kaggle ile birebir.
+    for sezon in {s for s, _ in kaynakta} & set(fotmob_sezon):
+        mac = sum(n for (s, _), n in kaynakta.items() if s == sezon)
+        assert fotmob_sezon[sezon] >= mac, f"{sezon}: Kaggle {mac} maç, FotMob {fotmob_sezon[sezon]}"
+        kaynakta = {k: n for k, n in kaynakta.items() if k[0] != sezon}
+
     assert bizde == kaynakta
 
 

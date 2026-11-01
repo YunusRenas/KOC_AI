@@ -77,10 +77,22 @@ def test_isi_haritasi_ve_istatistik_toplanir(monkeypatch):
 def test_isi_haritasi_hatasi_maci_dusurmez(monkeypatch):
     istemci, run = _kur(monkeypatch, [5904767], {
         matches.mac_adresi(5904767): TUR_SAYFA,
-        TUR_ISI: FetchError(TUR_ISI, "HTTP 404", 404),
+        TUR_ISI: FetchError(TUR_ISI, "HTTP 503", 503),
     })
     sonuc = matches.collect("TUR1", istemci, run)
     assert run.items_failed == 1
+    assert {r["match_id"] for r in sonuc["player_stats"]} == {5904767}
+    assert sonuc["touches"] == []
+
+
+def test_isi_haritasi_404_kaynakta_yok_sayilir(monkeypatch):
+    # FotMob bazı maçlara ısı haritası yayınlamıyor (ITA1 4803342): hata değil, "kaynakta yok"
+    istemci, run = _kur(monkeypatch, [5904767], {
+        matches.mac_adresi(5904767): TUR_SAYFA,
+        TUR_ISI: FetchError(TUR_ISI, "HTTP 404", 404),
+    })
+    sonuc = matches.collect("TUR1", istemci, run)
+    assert run.items_failed == 0 and run.items_skipped == 1
     assert {r["match_id"] for r in sonuc["player_stats"]} == {5904767}
     assert sonuc["touches"] == []
 

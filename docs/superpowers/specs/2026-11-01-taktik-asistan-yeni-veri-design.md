@@ -86,7 +86,7 @@ Rakip ve kendi takım için hesaplanır (`rakip.<ad>`, `biz.<ad>`). Kaynak `Taki
 
 Kural dosyasında isteğe bağlı alan: `bastirir: [kural-id, ...]`. Motor tetiklenen kuralları topladıktan sonra, tetiklenmiş
 bir kuralın `bastirir` listesindeki kuralları sonuçtan çıkarır (çıkarılan kural "tetiklenmedi" sayılmaz; sayfadaki
-"veri yokluğundan çalışmayan kurallar" listesine de girmez). Kitap yüklenirken (`taktik.kitap` / `taktik.dogrula`):
+"veri yokluğundan çalışmayan kurallar" listesine de girmez). Kitap yüklenirken (`taktik.kitap`):
 bilinmeyen id ve kendini bastırma hata.
 
 Gerekçe: mevcut `sol-bek-arkasi` / `sag-bek-arkasi` bekin orta + ceza sahası yüzdeliğine, yeni kurallar bekin gerçek
@@ -105,7 +105,7 @@ her kural takımların yaklaşık **%10–30'unda** tetiklenecek şekilde E1–E
 | Araç | Girdi | Ne döner |
 |---|---|---|
 | `opponent_play` | `club`, `last` (vars. 10) | `oyun_verisi` cevabı (diziliş, bölgeler, kilit pasörler, zayıf halkalar, kapsam) |
-| `player_match_profile` | `player` | `/api/v2/players/{id}/match-profile` cevabı + ısı haritası özeti (§5.3) |
+| `player_match_profile` | `player` | `/api/v2/players/{id}/match-profile` cevabı + ısı haritası özeti (§5.3) + son 5 maç satırı (`core.match_player_stats`: tarih, lig, dakika, reyting, gol, asist, xG) |
 
 ### 5.2 Konu seçimi (yeni niyet yok)
 
@@ -169,7 +169,8 @@ Eski model yedeği eğitimden önce alınır; ölçüt tutmazsa eski model geri 
 - Saf (TDD): `oyun_sinyalleri` (kanat/üçte bir/bek/oyun kurucu, eksik veri, 3'lü savunma), `bastirir` (bastırma,
   bilinmeyen id hatası, kendini bastırma hatası), ısı haritası özeti, konu seçimi (TR/EN, öncelik sırası,
   `player_profile` ile karışmama), yeni cevap metinleri (TR ekleri, veri yok notları).
-- Kural kitabı: `taktik.dogrula` yeni dosyayı da doğrular (tanımsız sinyal, eksik çeviri, şablon alanları).
+- Kural kitabı: `taktik.kitap` yükleyicisi yeni dosyayı da doğrular (tanımsız sinyal, eksik çeviri, şablon alanları,
+  `bastirir`); yeni başlık `oyun_yapisi` arayüzde sekme olur ("Oyun yapısı" / "Playing style").
 - DB: `/opponent/{id}/play` taşımadan sonra aynı cevap (mevcut rota testleri); `yukle()` `oyun` alanını doldurur.
 - Asistan: yeni ~12 soru (`tests/` sabit liste) + 30 soruluk geliştirme seti.
 

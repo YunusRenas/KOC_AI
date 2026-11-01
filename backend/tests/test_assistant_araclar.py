@@ -5,7 +5,7 @@ from assistant.araclar import ARACLAR, calistir
 
 BEKLENEN = {"player_profile", "player_stats", "player_injuries", "player_goals", "compare_players", "find_players",
             "similar_players", "team_analysis", "next_match", "predict_match", "watchlist", "watchlist_add",
-            "watchlist_remove"}
+            "watchlist_remove", "opponent_play", "player_match_profile"}
 
 
 def test_arac_kaydi_ve_aciklamalar():
@@ -63,3 +63,58 @@ def test_oyuncu_bulma_filtreleri():
     r = calistir("find_players", {"position": "Defender", "age_max": 24, "limit": 5})
     assert r["ok"] and len(r["players"]) <= 5
     assert all(p["age"] <= 24 for p in r["players"])
+
+
+
+# ---------------- 8.7c: rakip oyunu ve oyuncu maç profili ----------------
+
+def test_opponent_play_hata_no_data(monkeypatch):
+    import db
+    import opponent_play_veri
+
+    class Baglanti:
+        def close(self):
+            pass
+
+    def bozuk(conn, club_id, last, analiz=None):
+        raise RuntimeError("beklenmeyen veri")
+
+    monkeypatch.setattr(db, "get_connection", lambda: Baglanti())
+    monkeypatch.setattr(opponent_play_veri, "oyun_verisi", bozuk)
+    sonuc = calistir("opponent_play", {"club": 1})
+    assert sonuc["ok"] is False and sonuc["reason"] == "no_data" and sonuc["detail"] == "play_failed"
+
+
+def _ilk(sorgu):
+    from db import get_connection
+
+    conn = get_connection()
+    with conn.cursor() as cur:
+        cur.execute(sorgu)
+        satir = cur.fetchone()
+    conn.close()
+    if not satir:
+        pytest.skip("Veri yok")
+    return satir[0]
+
+
+@pytest.mark.db
+def test_opponent_play_araci():
+    kid = _ilk("SELECT id FROM core.clubs WHERE fotmob_id IS NOT NULL AND competition_key = 'ENG1' ORDER BY id LIMIT 1;")
+    sonuc = calistir("opponent_play", {"club": kid, "topic": "kanat"})
+    assert sonuc["ok"] is True and sonuc["club"]["id"] == kid and sonuc["club"]["name"]
+    assert set(sonuc["coverage"]) == {"stats", "touches"} and "playmakers" in sonuc
+
+
+@pytest.mark.db
+def test_player_match_profile_araci():
+    pid = _ilk("SELECT player_id FROM core.player_match_profile WHERE competition_ref = 'ENG1' "
+               "ORDER BY season DESC, minutes DESC LIMIT 1;")
+    sonuc = calistir("player_match_profile", {"player": pid, "topic": "saha"})
+    assert sonuc["ok"] is True and sonuc["player"]["id"] == pid
+    assert 1 <= len(sonuc["recent"]) <= 5
+    tarihler = [m["date"] for m in sonuc["recent"]]
+    assert tarihler == sorted(tarihler, reverse=True)
+    assert set(sonuc["recent"][0]) == {"date", "competition", "minutes", "rating", "goals", "assists", "xg"}
+    assert sonuc["heat_window"] in ("season", "last5")
+    assert sum(sonuc["heat_summary"]["lanes"].values()) == 100

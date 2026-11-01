@@ -105,6 +105,26 @@ def ortalama_dizilis(xi, dokunuslar, takim_ref):
     return {"formation": xi["formation"], "players": oyuncular, "notes": [n for _, n in adaylar[:NOT_SAYISI]]}
 
 
+def izgara_ozeti(izgara):
+    """Oyuncunun ısı haritası ızgarası (21 sütun x × 14 satır y, satır satır) → kanat ve üçte bir yüzdeleri.
+
+    Şerit satır merkezinin y'sine göre (takımla aynı sınırlar: 68/3), üçte bir sütuna göre (35 m = 7 sütun).
+    Boş ızgara → None.
+    """
+
+    if not izgara or not sum(izgara):
+        return None
+
+    dizi = np.asarray(izgara, dtype=float).reshape(SATIR, SUTUN)
+    merkez_y = (np.arange(SATIR) + 0.5) * SAHA_Y / SATIR
+    serit = np.digitize(merkez_y, [SAHA_Y / 3, 2 * SAHA_Y / 3])
+    satir_toplami, sutun_toplami = dizi.sum(axis=1), dizi.sum(axis=0)
+    ucte_bir = np.arange(SUTUN) // 7
+
+    return {"lanes": _yuzdeler([float(satir_toplami[serit == i].sum()) for i in range(3)], ["left", "center", "right"]),
+            "thirds": _yuzdeler([float(sutun_toplami[ucte_bir == i].sum()) for i in range(3)], ["own", "middle", "final"])}
+
+
 def bolgeler(dokunuslar, takim_ref, kaleci_refler, xi=None):
     """Takımın dokunuş ısı ızgarası (maç başına) + kanat ve üçte bir yüzdeleri (kaleci hariç)."""
 

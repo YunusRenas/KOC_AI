@@ -318,6 +318,18 @@ def sezon_etiketi(season, competition_ref):
     return f"{season}/{(season + 1) % 100:02d}"
 
 
+def son_maclar(cur, player_id, n=5):
+    """Oyuncunun FotMob maç satırları, yeniden eskiye (asistanın "son maçlarda nasıl" cevabı için)."""
+
+    cur.execute(
+        "SELECT date, competition_ref, minutes, rating, goals, assists, xg FROM core.match_player_stats "
+        "WHERE source = 'fotmob' AND player_id = %s AND minutes > 0 ORDER BY date DESC, match_id DESC LIMIT %s;",
+        (player_id, n),
+    )
+    return [{"date": str(d), "competition": lig, "minutes": dk, "rating": r, "goals": g, "assists": a, "xg": xg}
+            for d, lig, dk, r, g, a, xg in cur.fetchall()]
+
+
 @router.get("/{player_id}/match-profile")
 def get_player_match_profile(player_id: int):
     """Maç istatistikleri özeti (90 dk değeri, yüzdelik) ve ısı haritası; oyuncunun kulübünün liginin son sezonu."""

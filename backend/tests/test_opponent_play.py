@@ -399,3 +399,22 @@ def test_oyun_yapisi_haric():
     profiller = {11: _profil(dribbled_past=5)}
     s = oyun_yapisi(None, ist, _dokunus([]), profiller, AKRAN, TAKIM, 10, haric=frozenset({"fm:11"}))
     assert [p["player_id"] for p in s["playmakers"]] == [10] and s["weak_links"] == []
+
+
+# ---------------- oyuncu ısı haritası özeti (8.7c) ----------------
+
+def test_izgara_ozeti_serit_ve_ucte_bir():
+    from opponent_play import izgara_ozeti
+
+    izgara = [0] * 294
+    izgara[0 * 21 + 18] = 10            # satır 0 (y 0-4,9 m: sol şerit), sütun 18 (x 90-95 m: hücum üçte biri)
+    izgara[13 * 21 + 3] = 10            # satır 13 (sağ şerit), sütun 3 (kendi üçte biri)
+    assert izgara_ozeti(izgara) == {"lanes": {"left": 50, "center": 0, "right": 50},
+                                    "thirds": {"own": 50, "middle": 0, "final": 50}}
+
+
+def test_izgara_ozeti_bos():
+    from opponent_play import izgara_ozeti
+
+    assert izgara_ozeti([0] * 294) is None
+    assert izgara_ozeti(None) is None

@@ -9,6 +9,7 @@ Sayılar her zaman servislerden gelir; araçlar hesap yapmaz, sadece seçip sade
 (istisna: gol dökümü ve artı/eksi, kendi saf modüllerinde test edilir).
 """
 
+import logging
 from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Callable, Literal
@@ -20,6 +21,8 @@ from pydantic import BaseModel, Field
 from assistant.cozumle import kulup_bul, oyuncu_bul
 from db import get_connection
 
+
+log = logging.getLogger(__name__)
 
 Pozisyon = Literal["Goalkeeper", "Defender", "Midfield", "Attack"]
 
@@ -307,6 +310,39 @@ def benzer_oyuncular(g, v):
     return {**sonuc, "player": _kimlik(p), "max_value": butce}
 
 
+class ProfilGirdi(OyuncuGirdi):
+    topic: str | None = Field(None, description="form | yuzdelik | saha (cevap yalnız o konuyu anlatır)")
+
+
+@arac("player_match_profile", ProfilGirdi)
+@_cozumlu
+def oyuncu_mac_profili(g, v):
+    """Maç başı istatistik özeti (90 dk + ligindeki aynı mevkide yüzdelik), son 5 maç ve ısı haritası özeti."""
+
+    from db import get_connection
+    from opponent_play import izgara_ozeti
+    from players_v2_routes import get_player_match_profile, son_maclar
+
+    pid = oyuncu_coz(g.player, g.club, v)
+    p = _profil(pid)
+    profil = get_player_match_profile(pid)
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            son = son_maclar(cur, pid)
+    finally:
+        conn.close()
+
+    pencere, ozet = None, None
+    for ad in ("season", "last5"):
+        izgara = ((profil.get("heatmap") or {}).get(ad) or {}).get("grid")
+        if (ozet := izgara_ozeti(izgara)) is not None:
+            pencere = ad
+            break
+    return {"ok": True, "player": _kimlik(p), "profile": profil, "recent": son, "heat_summary": ozet,
+            "heat_window": pencere}
+
+
 # ---------------- takım ----------------
 
 class KulupGirdi(BaseModel):
@@ -315,6 +351,36 @@ class KulupGirdi(BaseModel):
 
 class TakimGirdi(KulupGirdi):
     last: int = Field(10, ge=3, le=60)
+
+
+class OyunGirdi(TakimGirdi):
+    topic: str | None = Field(None, description="kanat | blok | oyun_kurucu | zayif_halka (cevap yalnız o konuyu anlatır)")
+
+
+@arac("opponent_play", OyunGirdi)
+@_cozumlu
+def rakip_oyunu(g, v):
+    """Takımın son maçlardaki gerçek oyunu: ortalama diziliş, kanat ve saha bölgesi payları, kilit pasörler, zayıf halkalar."""
+
+    import opponent_play_veri
+    from db import get_connection
+
+    kid = kulup_coz(g.club, v)
+    conn = get_connection()
+    try:
+        try:
+            govde = opponent_play_veri.oyun_verisi(conn, kid, g.last)
+        except HTTPException:
+            raise
+        except Exception:
+            log.exception("oyun yapısı hesaplanamadı (kulüp %s)", kid)
+            return {"ok": False, "reason": "no_data", "detail": "play_failed"}
+        with conn.cursor() as cur:
+            cur.execute("SELECT name FROM core.clubs WHERE id = %s;", (kid,))
+            satir = cur.fetchone()
+    finally:
+        conn.close()
+    return {"ok": True, "club": {"id": kid, "name": satir[0] if satir else None}, **govde}
 
 
 @arac("team_analysis", TakimGirdi)

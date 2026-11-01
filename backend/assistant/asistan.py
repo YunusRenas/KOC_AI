@@ -13,6 +13,7 @@ import threading
 from dataclasses import asdict, dataclass, field
 
 from assistant.araclar import calistir
+from assistant.konu import oyuncu_konusu, takim_konusu
 from assistant.veri_uret import bilinen_kelimeler
 from assistant.varliklar import _EKLER, KULUP_ETIKETI, OYUNCU_ETIKETI, cikar, ek_soy, sozlukte
 
@@ -132,6 +133,8 @@ def karar(niyet, v, norm, baglam):
             p |= {"max_value": v.filters.get("max_value"), "cheaper": bool(_UCUZ.search(norm))}
         if niyet == "player_goals" and v.last_n:
             p["days"] = max(30, v.last_n * 7)
+        if niyet == "player_stats" and (konu := oyuncu_konusu(norm)):
+            return "player_match_profile", {**p, "topic": konu}      # son maçlar / yüzdelik / sahada nerede
         return niyet, p                  # bu niyetlerde araç adı niyetle aynı
 
     if niyet == "compare_players":
@@ -157,6 +160,8 @@ def karar(niyet, v, norm, baglam):
             return None, "club"
         if niyet == "next_match":
             return "next_match", {"club": kulupler[0]}
+        if konu := takim_konusu(norm):                              # kanat / blok / oyun kurucu / zayıf halka
+            return "opponent_play", {"club": kulupler[0], "last": v.last_n or 10, "topic": konu}
         return "team_analysis", {"club": kulupler[0], "last": v.last_n or 10}
 
     if niyet == "predict_match":
@@ -231,6 +236,9 @@ def sor(metin, baglam=None):
             cevap.context["club_id"] = parametre["club"]
         if arac == "tactics" and parametre.get("mode") == "opponent" and (k := cevap.result.get("club")):
             cevap.context["club_id"] = k["id"]                        # "sıradaki rakip" çözüldüyse o kulüp
+        if arac == "team_analysis":
+            # Genel takım sorusu: kısa oyun yapısı özeti de (diziliş, kanat, blok, oyun kurucu)
+            cevap.result["play"] = calistir("opponent_play", {"club": parametre["club"], "last": parametre["last"]})
         if arac == "next_match" and (m := cevap.result.get("match")) and m.get("opponent_club_id"):
             cevap.context["club_id"] = m["opponent_club_id"]       # "rakip takım" artık sıradaki rakip
             # "sıradaki rakibin dizilişi, hocası, kilit oyuncuları": rakibin analizi de eklenir

@@ -154,3 +154,55 @@ def test_bilinmeyen_kelimeler_ad_adayini_verir():
     # Kesme işaretinden kalan ek ("nin") ve soru kelimeleri ad adayı değil
     assert bilinmeyen_kelimeler("icardi nin sakatliklari ne") == ["icardi"]
     assert bilinmeyen_kelimeler("OYUNCUADI kac yasinda") == []
+
+
+# ---------------- 8.7c: konu → yeni araçlar ----------------
+
+def test_kanat_sorusu_opponent_play_cagirir():
+    assert karar("team_analysis", v(kulupler=[7]), "kulupadi hangi kanattan oynuyor", {}) == \
+        ("opponent_play", {"club": 7, "last": 10, "topic": "kanat"})
+    # konusuz soru eskisi gibi takım analizi
+    assert karar("team_analysis", v(kulupler=[7]), "kulupadi analiz et", {}) == ("team_analysis", {"club": 7, "last": 10})
+
+
+def test_adsiz_kanat_sorusu_baglamdaki_kulup():
+    # Rakip sayfasında "hangi kanattan oynuyor?" → açık sayfadaki kulüp
+    assert karar("team_analysis", v(), "hangi kanattan oynuyor", {"club_id": 142}) == \
+        ("opponent_play", {"club": 142, "last": 10, "topic": "kanat"})
+
+
+def test_form_sorusu_mac_profili_cagirir():
+    assert karar("player_stats", v([5]), "oyuncuadi son 5 macta nasil", {}) == \
+        ("player_match_profile", {"player": 5, "topic": "form"})
+    assert karar("player_stats", v([5]), "oyuncuadi sahanin neresinde oynuyor", {}) == \
+        ("player_match_profile", {"player": 5, "topic": "saha"})
+    assert karar("player_stats", v([5]), "oyuncuadi bu sezon kac gol atti", {}) == ("player_stats", {"player": 5})
+
+
+def test_konusuz_takim_analizine_oyun_eklenir(monkeypatch):
+    from assistant import asistan
+
+    class Model:
+        esik = 0.0
+
+        def tahmin(self, metin, k=3):
+            return [("team_analysis", 0.9), ("next_match", 0.05), ("tactical_advice", 0.05)]
+
+    def sahte_cikar(metin):
+        x = v(kulupler=[7])
+        x.masked = "KULUPADI analiz et"
+        return x
+
+    cagrilar = []
+
+    def sahte_calistir(arac, parametre):
+        cagrilar.append((arac, parametre))
+        return {"tool": arac, "ok": True, "club": {"id": 7, "name": "K7"}}
+
+    monkeypatch.setattr(asistan, "tahminci", lambda: Model())
+    monkeypatch.setattr(asistan, "cikar", sahte_cikar)
+    monkeypatch.setattr(asistan, "calistir", sahte_calistir)
+    monkeypatch.setattr(asistan, "anlamsiz", lambda v: False)
+    c = asistan.sor("KULUPADI analiz et")
+    assert [a for a, _ in cagrilar] == ["team_analysis", "opponent_play"]
+    assert cagrilar[1][1] == {"club": 7, "last": 10} and c.result["play"]["tool"] == "opponent_play"

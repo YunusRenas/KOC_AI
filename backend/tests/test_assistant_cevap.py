@@ -224,3 +224,128 @@ def test_sakatlik_olasiligi_yuzde_99_ustunu_kesinmis_gibi_gostermez():
 
     assert "%99+" in cevapla(c("player_injuries", r), "tr")["text"]
     assert "99%+" in cevapla(c("player_injuries", r), "en")["text"]
+
+
+
+# ---------------- 8.7c: rakip oyunu ve oyuncu maç profili ----------------
+
+def oyun(dokunus=10, lanes=(46, 30, 24), thirds=(20, 45, 35), pasorler=None, zayif=None):
+    return {"ok": True, "club": {"id": 177, "name": "Bursaspor"},
+            "coverage": {"stats": True, "touches": dokunus > 0},
+            "based_on": {"stats": 10, "touches": dokunus, "requested": 10},
+            "average_shape": {"formation": "4-2-3-1", "players": [], "notes": []} if dokunus else None,
+            "zones": ({"lanes": dict(zip(("left", "center", "right"), lanes)),
+                       "thirds": dict(zip(("own", "middle", "final"), thirds)), "grid": []} if dokunus else None),
+            "playmakers": pasorler if pasorler is not None else [
+                {"player_id": 3, "name": "Amine Boutrah", "pass_share": 8, "chances_created": 2.67},
+                {"player_id": 9, "name": "Juergen Elitim", "pass_share": 14, "chances_created": 1.51},
+                {"player_id": 4, "name": "Lincoln", "pass_share": 9, "chances_created": 2.57}],
+            "weak_links": zayif if zayif is not None else [
+                {"player_id": 5, "name": "Eyüp Akcan", "position_group": "MID", "signal": "aerial_lost", "percentile": 1},
+                {"player_id": 6, "name": "Barış Gök", "position_group": "DEF", "signal": "dispossessed", "percentile": 4}]}
+
+
+def ct(tool, result, topic, **kw):
+    return {**c(tool, result, **kw), "params": {"topic": topic}}
+
+
+def test_rakip_kanat_tr_en():
+    tr = cevapla(ct("opponent_play", oyun(), "kanat"), "tr")["text"]
+    assert tr == "Bursaspor son 10 maçta en çok sol kanattan oynuyor: dokunuşların %46'sı solda, %30'u ortada, %24'ü sağda."
+    en = cevapla(ct("opponent_play", oyun(), "kanat"), "en")["text"]
+    assert en == ("Bursaspor mostly play down the left in the last 10 matches: 46% of touches on the left, "
+                  "30% in the centre, 24% on the right.")
+    dengeli = cevapla(ct("opponent_play", oyun(lanes=(35, 32, 33)), "kanat"), "tr")["text"]
+    assert dengeli.startswith("Bursaspor son 10 maçta kanatlara dengeli dağılıyor")
+
+
+def test_rakip_blok():
+    assert cevapla(ct("opponent_play", oyun(thirds=(20, 45, 35)), "blok"), "tr")["text"] == \
+        "Bursaspor önde oynuyor: dokunuşların %35'i hücum üçte birinde, %20'si kendi üçte birinde."
+    assert cevapla(ct("opponent_play", oyun(thirds=(40, 35, 25)), "blok"), "en")["text"] == \
+        "Bursaspor sit in a deep block: 25% of touches in the final third, 40% in their own third."
+    assert "orta blokta" in cevapla(ct("opponent_play", oyun(thirds=(30, 40, 30)), "blok"), "tr")["text"]
+
+
+def test_rakip_oyun_kurucu_en_buyuk_pas_payi():
+    tr = cevapla(ct("opponent_play", oyun(dokunus=0), "oyun_kurucu"), "tr")
+    assert tr["text"] == ("Bursaspor oyununu Juergen Elitim kuruyor: pasların %14'ü, 90 dakikada 1,5 pozisyon. "
+                          "Sonra: Lincoln, Amine Boutrah.")
+    assert tr["link"] == "/rakip?rakip=177"
+    en = cevapla(ct("opponent_play", oyun(dokunus=0), "oyun_kurucu"), "en")["text"]
+    assert en.startswith("Juergen Elitim runs Bursaspor's game: 14% of passes, 1.5 chances created per 90.")
+
+
+def test_rakip_zayif_halka():
+    assert cevapla(ct("opponent_play", oyun(), "zayif_halka"), "tr")["text"] == \
+        ("Bursaspor'un zayıf halkaları: Eyüp Akcan (hava topu, yüzdelik 1), "
+         "Barış Gök (topa dokunuşuna göre top kaybı, yüzdelik 4).")
+    bos = cevapla(ct("opponent_play", oyun(zayif=[]), "zayif_halka"), "en")["text"]
+    assert bos == "No clear weak link at Bursaspor compared with same-position players in their league."
+
+
+def test_kanat_dokunus_yok_notu():
+    assert cevapla(ct("opponent_play", oyun(dokunus=0), "kanat"), "tr")["text"] == \
+        "Bu ligde ısı haritası verisi yok; Bursaspor için kanat ve blok bilgisi çıkarılamıyor."
+
+
+def test_oyun_yapisi_hesaplanamadi():
+    r = {"ok": False, "reason": "no_data", "detail": "play_failed"}
+    assert cevapla(c("opponent_play", r, status="no_data"), "tr")["text"] == "Oyun yapısı şu an hesaplanamadı."
+
+
+def profil(isi=True, dakika=760, recent=True):
+    izgara = {"lanes": {"left": 10, "center": 35, "right": 55}, "thirds": {"own": 15, "middle": 45, "final": 40}}
+    return {"ok": True, "player": {"id": 1297, "name": "Bukayo Saka"},
+            "profile": {"coverage": {"stats": True, "heatmap": isi}, "competition_name": "Premier League",
+                        "season_label": "2026/27", "minutes": dakika, "min_minutes": 450,
+                        "groups": [{"key": "passing", "stats": [
+                            {"key": "passes", "p90": 31.2, "pct": 80, "percentile": 40},
+                            {"key": "chances_created", "p90": 2.1, "pct": None, "percentile": 88}]},
+                            {"key": "attack", "stats": [{"key": "total_shots", "p90": 2.9, "pct": None, "percentile": 75}]}]},
+            "recent": [{"date": "2026-10-26", "competition": "ENG1", "minutes": 90, "rating": 7.44, "goals": 1,
+                        "assists": 0, "xg": 0.4},
+                       {"date": "2026-10-19", "competition": "ENG1", "minutes": 75, "rating": 6.8, "goals": 0,
+                        "assists": 1, "xg": 0.1}] if recent else [],
+            "heat_summary": izgara if isi else None, "heat_window": "season" if isi else None}
+
+
+def test_mac_profili_form():
+    tr = cevapla(ct("player_match_profile", profil(), "form"), "tr")["text"]
+    assert tr == ("Bukayo Saka'nın son 2 maçı: 26 Ekim 2026 · 90 dk · reyting 7,4 · 1 gol; "
+                  "19 Ekim 2026 · 75 dk · reyting 6,8 · 1 asist.")
+    assert cevapla(ct("player_match_profile", profil(recent=False), "form"), "en")["text"] == \
+        "No per-match stats for Bukayo Saka."
+
+
+def test_mac_profili_yuzdelik_istenen_ve_esik():
+    tr = cevapla(ct("player_match_profile", profil(), "yuzdelik"), "tr", soru="oyuncuadi 90 dakikada kac pas atiyor")["text"]
+    assert tr == "Bukayo Saka (Premier League, 2026/27): Pas: 90 dk'da 31,2 (liginde aynı mevkide yüzdelik 40)."
+    # istenen yoksa en yüksek yüzdelikler
+    genel = cevapla(ct("player_match_profile", profil(), "yuzdelik"), "en", soru="what is his percentile")["text"]
+    assert genel.startswith("Bukayo Saka (Premier League, 2026/27): Chances created: 2.1 per 90 (percentile 88")
+    az = cevapla(ct("player_match_profile", profil(dakika=300), "yuzdelik"), "tr", soru="liginde kacinci")["text"]
+    assert az.endswith("Yüzdelik için en az 450 dakika gerekiyor (şu an 300 dk).")
+
+
+def test_mac_profili_saha():
+    cv = cevapla(ct("player_match_profile", profil(), "saha"), "tr")
+    assert cv["text"] == "Bukayo Saka bu sezon sağ kanat ağırlıklı oynuyor (%55); dokunuşlarının %40'ı hücum üçte birinde."
+    assert cv["link"] == "/oyuncular/1297"
+
+
+def test_saha_isi_haritasi_yok_notu():
+    assert cevapla(ct("player_match_profile", profil(isi=False), "saha"), "tr")["text"] == \
+        "Bu ligde FotMob ısı haritası yayınlamıyor; Bukayo Saka için saha bölgesi çıkarılamıyor."
+
+
+def test_takim_cevabina_oyun_ozeti_eklenir():
+    r = {"club": {"id": 177, "name": "Bursaspor"},
+         "analysis": {"summary": {"matches": 10, "w": 5, "d": 3, "l": 2, "goals_for": 15, "goals_against": 9,
+                                  "coach": None}, "formations": [], "probable_xi": None, "key_players": [],
+                      "goal_timing": {"bins": [], "scored": [], "conceded": []}, "goal_types": {}},
+         "unavailable": [], "play": oyun()}
+    tr = cevapla(c("team_analysis", r), "tr")["text"]
+    assert tr.endswith("Oyun yapısı: 4-2-3-1, sol kanat ağırlıklı, önde oynuyor, oyunu Juergen Elitim kuruyor.")
+    en = cevapla(c("team_analysis", r), "en")["text"]
+    assert en.endswith("Playing style: 4-2-3-1, left-leaning, plays high, Juergen Elitim runs the game.")

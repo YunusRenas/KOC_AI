@@ -528,6 +528,9 @@ def _takim(r, e, dil, baslik_onek=""):
         adlar = ", ".join(u["name"] for u in eksik[:5])
         cumleler.append(f"Eksikler: {adlar}." if dil == "tr" else f"Absentees: {adlar}.")
 
+    if ozet := _oyun_ozeti(r.get("play"), dil):
+        cumleler.append(ozet)
+
     return {"text": " ".join(cumleler), "link": link}
 
 
@@ -679,11 +682,248 @@ EKSIK = {"tr": {"player": "Hangi oyuncuyu kastettiğini anlayamadım; adını ya
 VERI_YOK = {"tr": {"fixtures_not_collected": "Fikstür verisi henüz toplanmadı; sıradaki maçı bilemiyorum.",
                    "no_upcoming_match": "Bu takımın planlanmış bir sonraki maçı fikstürde yok.",
                    "club_not_on_fotmob": "Bu kulübün fikstürü kaynağımızda yok.",
-                   "similarity_profile_missing": "Bu oyuncunun benzerlik profili yok (yetersiz veri)."},
+                   "similarity_profile_missing": "Bu oyuncunun benzerlik profili yok (yetersiz veri).",
+                   "play_failed": "Oyun yapısı şu an hesaplanamadı."},
             "en": {"fixtures_not_collected": "Fixtures haven't been collected yet, so I don't know the next match.",
                    "no_upcoming_match": "No upcoming match for this team in the fixtures.",
                    "club_not_on_fotmob": "This club's fixtures aren't in our source.",
-                   "similarity_profile_missing": "This player has no similarity profile (not enough data)."}}
+                   "similarity_profile_missing": "This player has no similarity profile (not enough data).",
+                   "play_failed": "Playing style could not be computed right now."}}
+
+
+
+# ---------------- 8.7c: rakip oyunu ve oyuncu maç profili ----------------
+# Eşikler taktik kurallarıyla aynı (kurallar/oyun_yapisi.yaml): kanat farkı 4 puan, önde blok farkı ≥ 1, derin ≤ −10.
+KANAT_FARK, BLOK_ONDE, BLOK_DERIN = 4, 1, -10
+
+ZAYIF_SINYAL = {"tr": {"dribbled_past": "çalımla geçiliyor", "dispossessed": "topa dokunuşuna göre top kaybı",
+                       "aerial_lost": "hava topu", "ground_lost": "yer ikilisi"},
+                "en": {"dribbled_past": "dribbled past", "dispossessed": "dispossessed for their touches",
+                       "aerial_lost": "aerial duels", "ground_lost": "ground duels"}}
+
+MAC_STAT = {
+    "tr": {"passes": "Pas", "passes_final_third": "Son üçte birde pas", "chances_created": "Yaratılan şans",
+           "long_balls": "Uzun pas", "crosses": "Orta", "xa": "Beklenen asist (xA)", "touches": "Topla buluşma",
+           "touches_opp_box": "Rakip ceza sahasında topla buluşma", "dribbles": "Dribling", "total_shots": "Şut",
+           "xg": "Beklenen gol (xG)", "dispossessed": "Topu kaptırma", "tackles": "Top çalma",
+           "interceptions": "Pas arası", "recoveries": "Top kazanma", "clearances": "Uzaklaştırma", "blocks": "Blok",
+           "dribbled_past": "Çalım yeme", "duels_won": "Kazanılan mücadele", "ground_duels": "Yerden mücadele",
+           "aerial_duels": "Hava mücadelesi", "was_fouled": "Kazanılan faul", "fouls": "Yaptığı faul",
+           "saves": "Kurtarış", "goals_prevented": "Engellenen gol", "goals_conceded": "Yenen gol"},
+    "en": {"passes": "Passes", "passes_final_third": "Passes into the final third", "chances_created": "Chances created",
+           "long_balls": "Long balls", "crosses": "Crosses", "xa": "Expected assists (xA)", "touches": "Touches",
+           "touches_opp_box": "Touches in the opposition box", "dribbles": "Dribbles", "total_shots": "Shots",
+           "xg": "Expected goals (xG)", "dispossessed": "Dispossessed", "tackles": "Tackles",
+           "interceptions": "Interceptions", "recoveries": "Recoveries", "clearances": "Clearances", "blocks": "Blocks",
+           "dribbled_past": "Dribbled past", "duels_won": "Duels won", "ground_duels": "Ground duels",
+           "aerial_duels": "Aerial duels", "was_fouled": "Fouls won", "fouls": "Fouls committed",
+           "saves": "Saves", "goals_prevented": "Goals prevented", "goals_conceded": "Goals conceded"},
+}
+
+# Soruda adı geçen istatistik (maç profili anahtarları); yoksa en yüksek yüzdelikli 4 istatistik
+MAC_ISTENEN = [
+    (r"kilit pas|sans|chance", ["chances_created"]),
+    (r"son ucte|final third", ["passes_final_third"]),
+    (r"uzun pas|uzun top|long ball", ["long_balls"]),
+    (r"\bpas\w*|\bpass\w*", ["passes"]),
+    (r"\borta\w*|cross", ["crosses"]),
+    (r"\bxg\b|beklenen gol", ["xg"]),
+    (r"\bsut\w*|shot", ["total_shots", "xg"]),
+    (r"top kazan|recover", ["recoveries"]),
+    (r"top kayb|kaptir|dispossess", ["dispossessed"]),
+    (r"calim\w*|dribbl", ["dribbles"]),
+    (r"hava topu|aerial", ["aerial_duels"]),
+    (r"ikili|duel", ["duels_won", "ground_duels", "aerial_duels"]),
+    (r"top calma|tackle", ["tackles"]),
+]
+
+
+def _kanat_yonu(sol, sag):
+    if sol - sag >= KANAT_FARK:
+        return "sol"
+    if sag - sol >= KANAT_FARK:
+        return "sag"
+    return None
+
+
+def _blok(onde, kendi):
+    if onde - kendi >= BLOK_ONDE:
+        return "onde"
+    if onde - kendi <= BLOK_DERIN:
+        return "derin"
+    return "orta"
+
+
+def _oyun_kurucu(pasorler):
+    """Kilit pasörler arasında takım paslarından en büyük payı alan (taktik sinyaliyle aynı tanım) + diğerleri."""
+    adaylar = [p for p in pasorler or [] if p.get("pass_share") is not None]
+    if not adaylar:
+        return None, []
+    kurucu = max(adaylar, key=lambda p: p["pass_share"])
+    digerleri = sorted((p for p in adaylar if p is not kurucu), key=lambda p: -p["pass_share"])
+    return kurucu, digerleri
+
+
+def _rakip_oyunu(r, dil, konu):
+    ad, n = r["club"]["name"], r["based_on"]["touches"]
+    link = f"/rakip?rakip={r['club']['id']}"
+    tr = dil == "tr"
+
+    if konu in ("kanat", "blok") and not r["coverage"]["touches"]:
+        return {"text": (f"Bu ligde ısı haritası verisi yok; {ad} için kanat ve blok bilgisi çıkarılamıyor." if tr
+                         else f"No heatmap data in this league, so wing and block can't be worked out for {ad}."),
+                "link": link}
+
+    if konu == "kanat":
+        z = r["zones"]["lanes"]
+        sol, orta, sag = z["left"], z["center"], z["right"]
+        yon = _kanat_yonu(sol, sag)
+        if tr:
+            bas = (f"{ad} son {n} maçta en çok {'sol' if yon == 'sol' else 'sağ'} kanattan oynuyor" if yon
+                   else f"{ad} son {n} maçta kanatlara dengeli dağılıyor")
+            metin = f"{bas}: dokunuşların %{ek(sol, 'si')} solda, %{ek(orta, 'si')} ortada, %{ek(sag, 'si')} sağda."
+        else:
+            bas = (f"{ad} mostly play down the {'left' if yon == 'sol' else 'right'} in the last {_say(n, 'match', 'matches')}"
+                   if yon else f"{ad} spread evenly across the flanks in the last {_say(n, 'match', 'matches')}")
+            metin = f"{bas}: {sol}% of touches on the left, {orta}% in the centre, {sag}% on the right."
+        return {"text": metin, "link": link}
+
+    if konu == "blok":
+        t = r["zones"]["thirds"]
+        onde, kendi = t["final"], t["own"]
+        b = _blok(onde, kendi)
+        if tr:
+            bas = {"onde": "önde oynuyor", "derin": "derin blokta bekliyor", "orta": "orta blokta oynuyor"}[b]
+            metin = (f"{ad} {bas}: dokunuşların %{ek(onde, 'si')} hücum üçte birinde, "
+                     f"%{ek(kendi, 'si')} kendi üçte birinde.")
+        else:
+            bas = {"onde": "play high", "derin": "sit in a deep block", "orta": "play in a mid block"}[b]
+            metin = f"{ad} {bas}: {onde}% of touches in the final third, {kendi}% in their own third."
+        return {"text": metin, "link": link}
+
+    if konu == "oyun_kurucu":
+        kurucu, digerleri = _oyun_kurucu(r.get("playmakers"))
+        if kurucu is None:
+            return {"text": (f"{ad} için maç başı istatistik yok." if tr else f"No per-match stats for {ad}."),
+                    "link": link}
+        sonra = ", ".join(p["name"] for p in digerleri[:2])
+        poz = ondalik(kurucu.get("chances_created"), dil, 1)
+        if tr:
+            metin = (f"{ad} oyununu {kurucu['name']} kuruyor: pasların %{ek(kurucu['pass_share'], 'si')}, "
+                     f"90 dakikada {poz} pozisyon." + (f" Sonra: {sonra}." if sonra else ""))
+        else:
+            metin = (f"{kurucu['name']} runs {ad}'s game: {kurucu['pass_share']}% of passes, "
+                     f"{poz} chances created per 90." + (f" Next: {sonra}." if sonra else ""))
+        return {"text": metin, "link": link}
+
+    # zayıf halka
+    zayif = r.get("weak_links") or []
+    if not zayif:
+        return {"text": (f"{ad} için ligindeki aynı mevkideki oyunculara göre belirgin bir zayıf halka yok." if tr
+                         else f"No clear weak link at {ad} compared with same-position players in their league."),
+                "link": link}
+    liste = ", ".join(f"{z['name']} ({ZAYIF_SINYAL[dil].get(z['signal'], z['signal'])}, "
+                      f"{'yüzdelik' if tr else 'percentile'} {z['percentile']})" for z in zayif)
+    return {"text": (f"{ek(ad, 'in')} zayıf halkaları: {liste}." if tr else f"Weak links at {ad}: {liste}."),
+            "link": link}
+
+
+def _oyun_ozeti(play, dil):
+    """Genel takım cevabının sonuna tek satır: diziliş, ağırlıklı kanat, blok, oyun kurucu (veri olmayan parça atlanır)."""
+    if not play or not play.get("ok"):
+        return ""
+    tr = dil == "tr"
+    parcalar = []
+    if (sekil := play.get("average_shape")) and sekil.get("formation"):
+        parcalar.append(sekil["formation"])
+    if z := play.get("zones"):
+        yon = _kanat_yonu(z["lanes"]["left"], z["lanes"]["right"])
+        parcalar.append({"sol": "sol kanat ağırlıklı", "sag": "sağ kanat ağırlıklı", None: "kanatları dengeli"}[yon] if tr
+                        else {"sol": "left-leaning", "sag": "right-leaning", None: "balanced across the flanks"}[yon])
+        b = _blok(z["thirds"]["final"], z["thirds"]["own"])
+        parcalar.append({"onde": "önde oynuyor", "derin": "derin blokta", "orta": "orta blokta"}[b] if tr
+                        else {"onde": "plays high", "derin": "sits deep", "orta": "mid block"}[b])
+    kurucu, _ = _oyun_kurucu(play.get("playmakers"))
+    if kurucu:
+        parcalar.append(f"oyunu {kurucu['name']} kuruyor" if tr else f"{kurucu['name']} runs the game")
+    if not parcalar:
+        return ""
+    return ("Oyun yapısı: " if tr else "Playing style: ") + ", ".join(parcalar) + "."
+
+
+def _mac_satiri(m, dil):
+    tr = dil == "tr"
+    parca = [tarih(m["date"], dil), f"{int(m['minutes'] or 0)} {'dk' if tr else 'min'}"]
+    if m.get("rating") is not None:
+        parca.append(f"{'reyting' if tr else 'rating'} {ondalik(m['rating'], dil, 1)}")
+    if m.get("goals"):
+        parca.append(f"{int(m['goals'])} gol" if tr else _say(int(m["goals"]), "goal", "goals"))
+    if m.get("assists"):
+        parca.append(f"{int(m['assists'])} asist" if tr else _say(int(m["assists"]), "assist", "assists"))
+    return " · ".join(parca)
+
+
+def _mac_profili(r, dil, konu, soru):
+    p, prof = r["player"], r.get("profile") or {}
+    ad, tr = p["name"], dil == "tr"
+    link = f"/oyuncular/{p['id']}"
+
+    if konu == "saha":
+        o = r.get("heat_summary")
+        if not o:
+            return {"text": (f"Bu ligde FotMob ısı haritası yayınlamıyor; {ad} için saha bölgesi çıkarılamıyor." if tr
+                             else f"FotMob doesn't publish heatmaps for this league, so I can't tell where {ad} plays."),
+                    "link": link}
+        serit = max(("left", "center", "right"), key=lambda k: o["lanes"][k])
+        pay, onde = o["lanes"][serit], o["thirds"]["final"]
+        donem = {"season": ("bu sezon", "this season"), "last5": ("son 5 maçta", "in the last 5 matches")}[r["heat_window"]]
+        if tr:
+            yer = {"left": "sol kanat", "center": "merkez", "right": "sağ kanat"}[serit]
+            metin = (f"{ad} {donem[0]} {yer} ağırlıklı oynuyor (%{pay}); dokunuşlarının %{ek(onde, 'si')} "
+                     f"hücum üçte birinde.")
+        else:
+            yer = {"left": "the left", "center": "the centre", "right": "the right"}[serit]
+            metin = f"{ad} plays mostly on {yer} {donem[1]} ({pay}%); {onde}% of their touches are in the final third."
+        return {"text": metin, "link": link}
+
+    if konu == "form":
+        son = r.get("recent") or []
+        if not son:
+            return {"text": (f"{ad} için maç başı istatistik yok." if tr else f"No per-match stats for {ad}."),
+                    "link": link}
+        satirlar = "; ".join(_mac_satiri(m, dil) for m in son)
+        return {"text": (f"{ek(ad, 'in')} son {len(son)} maçı: {satirlar}." if tr
+                         else f"Last {_say(len(son), 'match', 'matches')} for {ad}: {satirlar}."), "link": link}
+
+    # yüzdelik (konu "yuzdelik" ya da belirsiz)
+    if not (prof.get("coverage") or {}).get("stats"):
+        return {"text": (f"{ad} için maç başı istatistik yok." if tr else f"No per-match stats for {ad}."), "link": link}
+    tum = {s["key"]: s for g in prof.get("groups") or [] for s in g["stats"] if s["key"] in MAC_STAT[dil]}
+    istenen = []
+    for desen, anahtarlar in MAC_ISTENEN:
+        if re.search(desen, soru + " "):
+            istenen += [k for k in anahtarlar if k in tum and k not in istenen]
+            break
+    if not istenen:
+        istenen = [k for k, _ in sorted(tum.items(), key=lambda kv: -(kv[1].get("percentile") or 0))[:4]]
+    yeterli = (prof.get("minutes") or 0) >= (prof.get("min_minutes") or 0)
+
+    def satir(k):
+        s = tum[k]
+        deger = ondalik(s.get("p90"), dil, 1)
+        if tr:
+            ek_ = f" (liginde aynı mevkide yüzdelik {s['percentile']})" if yeterli and s.get("percentile") is not None else ""
+            return f"{MAC_STAT[dil][k]}: 90 dk'da {deger}{ek_}"
+        ek_ = (f" (percentile {s['percentile']} among same-position players in the league)"
+               if yeterli and s.get("percentile") is not None else "")
+        return f"{MAC_STAT[dil][k]}: {deger} per 90{ek_}"
+
+    bas = f"{ad} ({prof.get('competition_name')}, {prof.get('season_label')}): "
+    metin = bas + "; ".join(satir(k) for k in istenen) + "."
+    if not yeterli:
+        metin += (f" Yüzdelik için en az {prof.get('min_minutes')} dakika gerekiyor (şu an {int(prof.get('minutes') or 0)} dk)."
+                  if tr else f" Percentiles need at least {prof.get('min_minutes')} minutes (currently {int(prof.get('minutes') or 0)}).")
+    return {"text": metin, "link": link}
 
 
 def cevapla(c, dil="tr", soru=""):
@@ -748,6 +988,10 @@ def cevapla(c, dil="tr", soru=""):
         cevap = _benzer(r, e, dil)
     elif arac == "team_analysis":
         cevap = _takim(r, e, dil)
+    elif arac == "opponent_play":
+        cevap = _rakip_oyunu(r, dil, (c.get("params") or {}).get("topic"))
+    elif arac == "player_match_profile":
+        cevap = _mac_profili(r, dil, (c.get("params") or {}).get("topic"), soru)
     elif arac == "tactics":
         cevap = _taktik(r, e, dil)
     elif arac == "next_match":

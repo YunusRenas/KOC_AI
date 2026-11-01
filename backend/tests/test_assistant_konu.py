@@ -1,0 +1,57 @@
+"""Asistan konu seçimi (8.7c): team_analysis / player_stats niyetinde sorunun hangi konuyu sorduğu."""
+
+import pytest
+
+from assistant.cozumle import normalize
+from assistant.konu import oyuncu_konusu, takim_konusu
+
+
+# (soru, beklenen niyet, beklenen konu). Task 7 bunları eğitilmiş modelle de ölçer; şablonlara birebir yazılmaz.
+YENI_SORULAR = [
+    ("Bursaspor hangi kanattan oynuyor", "team_analysis", "kanat"),
+    ("Arsenal önde mi oynuyor", "team_analysis", "blok"),
+    ("Trabzonspor'un oyununu kim kuruyor", "team_analysis", "oyun_kurucu"),
+    ("Trabzonspor'un zayıf halkası kim", "team_analysis", "zayif_halka"),
+    ("which wing does Arsenal attack from", "team_analysis", "kanat"),
+    ("who is Bursaspor's playmaker", "team_analysis", "oyun_kurucu"),
+    ("Icardi son 5 maçta nasıl", "player_stats", "form"),
+    ("Elitim 90 dakikada kaç pas atıyor liginde kaçıncı", "player_stats", "yuzdelik"),
+    ("Saka sahanın neresinde oynuyor", "player_stats", "saha"),
+    ("Saka'nın ısı haritası", "player_stats", "saha"),
+    ("Salah's recent form", "player_stats", "form"),
+    ("where on the pitch does Saka play", "player_stats", "saha"),
+]
+
+
+@pytest.mark.parametrize("soru, konu", [
+    ("rakip hangi kanattan atak yapiyor", "kanat"), ("daha cok sol taraftan mi oynuyorlar", "kanat"),
+    ("which flank do they use", "kanat"),
+    ("onde mi basiyorlar", "blok"), ("derin blokta mi bekliyorlar", "blok"), ("do they play a high line", "blok"),
+    ("oyunu kim kuruyor", "oyun_kurucu"), ("paslari kim dagitiyor", "oyun_kurucu"), ("who is their playmaker", "oyun_kurucu"),
+    ("zayif halkasi kim", "zayif_halka"), ("kime yuklenelim", "zayif_halka"), ("what is their weak spot", "zayif_halka"),
+    ("son 10 maci nasil", None), ("hocasi kim", None),
+])
+def test_takim_konusu(soru, konu):
+    assert takim_konusu(normalize(soru)) == konu
+
+
+@pytest.mark.parametrize("soru, konu", [
+    ("son 5 macta nasil oynadi", "form"), ("son maclarda formu nasil", "form"), ("how has he played lately", "form"),
+    ("90 dakikada kac top kazaniyor", "yuzdelik"), ("liginde kacinci", "yuzdelik"), ("what is his percentile", "yuzdelik"),
+    ("sahanin neresinde oynuyor", "saha"), ("isi haritasini goster", "saha"), ("show his heatmap", "saha"),
+    ("bu sezon kac gol atti", None), ("kac yasinda", None),
+])
+def test_oyuncu_konusu(soru, konu):
+    assert oyuncu_konusu(normalize(soru)) == konu
+
+
+def test_yeni_sorularin_konusu():
+    for soru, niyet, konu in YENI_SORULAR:
+        bul = takim_konusu if niyet == "team_analysis" else oyuncu_konusu
+        assert bul(normalize(soru)) == konu, soru
+
+
+def test_nerede_oynuyor_saha_konusu_degil():
+    # "nerede oynuyor" kulübü sorar (player_profile); saha konusu yalnız "sahanın neresinde / bölge / ısı haritası"
+    assert oyuncu_konusu(normalize("Saka nerede oynuyor")) is None
+    assert oyuncu_konusu(normalize("where does Saka play")) is None

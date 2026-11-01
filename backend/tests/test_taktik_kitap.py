@@ -127,7 +127,8 @@ def test_dosya_degisince_yeniden_yuklenir(tmp_path):
 
 # ---------------- gerçek kural kitabı (Görev 7) ----------------
 
-KATEGORILER = {"savunma", "hucum", "duran_top", "baski", "son_dakikalar", "eksikler", "eslesmeler", "dizilis"}
+KATEGORILER = {"savunma", "hucum", "oyun_yapisi", "duran_top", "baski", "son_dakikalar", "eksikler", "eslesmeler",
+               "dizilis"}
 
 
 def ornek_sinyaller():
@@ -163,7 +164,7 @@ def test_gercek_kitap_sifir_hata():
 
 def test_gercek_kitap_kapsami():
     k = kitap()
-    assert 25 <= len(k.kurallar) <= 30
+    assert 25 <= len(k.kurallar) <= 40           # 8.7c: +7 oyun yapısı kuralı
     sayim = {kat: sum(r.kategori == kat for r in k.kurallar) for kat in KATEGORILER}
     assert set(r.kategori for r in k.kurallar) == KATEGORILER and min(sayim.values()) >= 2, sayim
     assert len(k.kartlar) >= 10
@@ -222,3 +223,35 @@ def test_bilinmeyen_baslik_dosyasi_reddedilir(tmp_path):
     yaz(tmp_path, "genel.yaml", [kural("g1")])
     k = kitap(tmp_path)
     assert k.kurallar == [] and k.hatalar[0]["dosya"] == "genel.yaml" and "başlık" in k.hatalar[0]["mesaj"]
+
+
+# ---------------- bastirir (8.7c) ----------------
+
+def test_bastirir_okunur(tmp_path):
+    yaz(tmp_path, "hucum.yaml", [kural("yeni", bastirir=["eski"]), kural("eski")])
+    k = kitap(tmp_path)
+    assert k.hatalar == [] and [r.bastirir for r in k.kurallar] == [("eski",), ()]
+
+
+def test_bastirir_bilinmeyen_id_hata(tmp_path):
+    yaz(tmp_path, "hucum.yaml", [kural("yeni", bastirir=["yok-boyle"]), kural("eski")])
+    k = kitap(tmp_path)
+    assert [r.id for r in k.kurallar] == ["eski"]
+    assert k.hatalar[0]["id"] == "yeni" and "bastirir" in k.hatalar[0]["mesaj"]
+
+
+def test_bastirir_kendini_hata(tmp_path):
+    yaz(tmp_path, "hucum.yaml", [kural("yeni", bastirir=["yeni"])])
+    k = kitap(tmp_path)
+    assert k.kurallar == [] and "bastirir" in k.hatalar[0]["mesaj"]
+
+
+def test_oyun_yapisi_kurallari_yuklenir():
+    k = kitap()
+    oyun = {r.id: r for r in k.kurallar if r.kategori == "oyun_yapisi"}
+    assert set(oyun) == {"rakip-sol-kanat-agirlikli", "rakip-sag-kanat-agirlikli", "rakip-sol-bek-ileride",
+                         "rakip-sag-bek-ileride", "rakip-onde-oynuyor", "rakip-derin-blok", "oyun-kurucuyu-kapat"}
+    assert all(r.durum == "taslak" and r.yazar == "claude" and r.taraf == "rakip" for r in oyun.values())
+    assert all("rakip.mac_sayisi" in r.kosul.sinyaller for r in oyun.values())
+    assert oyun["rakip-sol-bek-ileride"].bastirir == ("sol-bek-arkasi",)
+    assert oyun["rakip-sag-bek-ileride"].bastirir == ("sag-bek-arkasi",)

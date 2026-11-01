@@ -25,7 +25,7 @@ DURUMLAR = {"taslak", "onayli"}
 ONCELIKLER = {1, 2, 3}
 DIZILIS_DOSYASI = "dizilis.yaml"
 # Kural dosyası adı = başlık (kategori); arayüzdeki sekmeler de bu listeden (frontend/src/lib/tactics.js)
-KATEGORILER = ("eslesmeler", "savunma", "hucum", "duran_top", "baski", "son_dakikalar", "eksikler", "dizilis")
+KATEGORILER = ("eslesmeler", "savunma", "hucum", "oyun_yapisi", "duran_top", "baski", "son_dakikalar", "eksikler", "dizilis")
 
 
 @dataclass
@@ -42,6 +42,7 @@ class Kural:
     neden: dict
     dizilis_etkisi: dict
     dosya: str
+    bastirir: tuple = ()          # ikisi birden tetiklenince gizlenen kural id'leri (aynı öneri, zayıf kanıt)
 
 
 @dataclass
@@ -113,10 +114,17 @@ def _kural(ham, dosya):
     if not isinstance(etki, dict) or not all(isinstance(v, (int, float)) for v in etki.values()):
         raise _Hata("dizilis_etkisi {\"3-5-2\": 0.1} biçiminde olmalı")
 
+    bastirir = ham.get("bastirir") or []
+    if not isinstance(bastirir, list) or not all(isinstance(b, str) and b.strip() for b in bastirir):
+        raise _Hata("bastirir kural id'lerinden oluşan bir liste olmalı")
+    if ham["id"] in bastirir:
+        raise _Hata("bastirir: kural kendini bastıramaz")
+
     return Kural(id=ham["id"], kategori=Path(dosya).stem, baslik=metinler["baslik"], taraf=taraf,
                  durum=_secim(ham, "durum", DURUMLAR), yazar=str(ham.get("yazar") or "—"),
                  oncelik=_secim(ham, "oncelik", ONCELIKLER), kosul=kosul, oneri=metinler["oneri"],
-                 neden=metinler["neden"], dizilis_etkisi={str(k): float(v) for k, v in etki.items()}, dosya=dosya)
+                 neden=metinler["neden"], dizilis_etkisi={str(k): float(v) for k, v in etki.items()}, dosya=dosya,
+                 bastirir=tuple(bastirir))
 
 
 def _kart(ham, dosya):
@@ -164,6 +172,12 @@ def _oku(klasor):
                               "mesaj": f"bilinmeyen başlık dosyası; dosya adı şunlardan biri olmalı: {', '.join(KATEGORILER)}"})
             continue
         k.kurallar += _dosya_oku(yol, _kural, k, gorulen)
+    # bastirir yalnız var olan kuralları gösterebilir (yazım hatası sessizce hiçbir şeyi gizlemesin)
+    idler = {r.id for r in k.kurallar}
+    for r in [r for r in k.kurallar if set(r.bastirir) - idler]:
+        k.hatalar.append({"dosya": r.dosya, "id": r.id,
+                          "mesaj": f"bastirir: bilinmeyen kural {', '.join(sorted(set(r.bastirir) - idler))}"})
+        k.kurallar.remove(r)
     if (klasor / "kartlar.yaml").exists():
         k.kartlar = _dosya_oku(klasor / "kartlar.yaml", _kart, k, {})
     return k

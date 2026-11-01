@@ -46,6 +46,9 @@ def calistir(sinyaller, kitap, dil, biz_var, kategori=None):
         for dizilis, puan in k.dizilis_etkisi.items():
             etkiler[dizilis] = etkiler.get(dizilis, 0.0) + puan
 
+    # Aynı öneriyi daha güçlü kanıtla veren kural tetiklendiyse zayıfı gizlenir (calismayanlar'a da girmez)
+    bastirilan = {b for k in kitap.kurallar if k.bastirir and any(o["id"] == k.id for o in oneriler) for b in k.bastirir}
+    oneriler = [o for o in oneriler if o["id"] not in bastirilan]
     oneriler.sort(key=lambda o: (o["oncelik"], -SIRA[o["guven"]["seviye"]], o["id"]))
     return {"oneriler": oneriler, "kisa_liste": oneriler[:KISA_LISTE], "calismayanlar": calismayanlar,
             "hatalar": hatalar, "dizilis_etkileri": etkiler,

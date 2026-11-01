@@ -125,3 +125,24 @@ def test_sinyal_hesabi_hatasi_o_grubu_bos_birakir(monkeypatch):
 def test_ayni_takim_ozel_hata():
     with pytest.raises(motor.AyniTakim):
         motor.oneriler(5, kendi_id=5)
+
+
+# ---------------- bastirir (8.7c) ----------------
+
+def test_bastirilan_kural_gizlenir(tmp_path):
+    yaz(tmp_path, "hucum.yaml", [kural("yeni", "rakip.gol_ort > 0", bastirir=["eski"]), kural("eski", "rakip.puan_ort > 0")])
+    c = motor.calistir(sinyaller(), kitap(tmp_path), "tr", biz_var=False)
+    assert [o["id"] for o in c["oneriler"]] == ["yeni"] and [o["id"] for o in c["kisa_liste"]] == ["yeni"]
+
+
+def test_bastiran_tetiklenmezse_bastirilan_gorunur(tmp_path):
+    yaz(tmp_path, "hucum.yaml", [kural("yeni", "rakip.yenen_ort > 0", bastirir=["eski"]), kural("eski", "rakip.puan_ort > 0")])
+    c = motor.calistir(sinyaller(), kitap(tmp_path), "tr", biz_var=False)
+    assert [o["id"] for o in c["oneriler"]] == ["eski"]
+    assert [x["id"] for x in c["calismayanlar"]] == ["yeni"]
+
+
+def test_bastirilan_calismayanlara_girmez(tmp_path):
+    yaz(tmp_path, "hucum.yaml", [kural("yeni", "rakip.gol_ort > 0", bastirir=["eski"]), kural("eski", "rakip.puan_ort > 0")])
+    c = motor.calistir(sinyaller(), kitap(tmp_path), "tr", biz_var=False)
+    assert c["calismayanlar"] == []

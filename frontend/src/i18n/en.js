@@ -278,7 +278,7 @@ export default {
     draft: "draft",
     confidence: { saglam: "Solid data", orta: "Moderate confidence", az: "Little data" },
     category: {
-      eslesmeler: "Matchups", savunma: "Defence", hucum: "Attack", duran_top: "Set pieces", baski: "Pressing",
+      eslesmeler: "Matchups", savunma: "Defence", hucum: "Attack", oyun_yapisi: "Playing style", duran_top: "Set pieces", baski: "Pressing",
       son_dakikalar: "Match timing", eksikler: "Absentees", dizilis: "Formation",
     },
     notRun: "Rules that couldn't run for lack of data ({{count}})",

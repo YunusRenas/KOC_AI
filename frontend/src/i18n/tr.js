@@ -275,7 +275,7 @@ export default {
     draft: "taslak",
     confidence: { saglam: "Sağlam veri", orta: "Orta güven", az: "Az veri" },
     category: {
-      eslesmeler: "Eşleşmeler", savunma: "Savunma", hucum: "Hücum", duran_top: "Duran top", baski: "Baskı",
+      eslesmeler: "Eşleşmeler", savunma: "Savunma", hucum: "Hücum", oyun_yapisi: "Oyun yapısı", duran_top: "Duran top", baski: "Baskı",
       son_dakikalar: "Maçın zamanlaması", eksikler: "Eksikler", dizilis: "Diziliş",
     },
     notRun: "Veri yokluğundan çalışmayan kurallar ({{count}})",

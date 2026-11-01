@@ -1,8 +1,14 @@
 """Taktik motoru için takım verisini veritabanından yükler (rakip analiziyle aynı kaynak)."""
 
+import logging
+
 from db import get_connection
+from opponent_play_veri import oyun_verisi
 from opponent_routes import takim_analizi
 from taktik.sinyaller import TakimVerisi, baski_toplami
+
+
+log = logging.getLogger(__name__)
 
 
 def istatistikler(cur, player_ids):
@@ -74,7 +80,14 @@ def yukle(club_id, son=10, lig_onbellegi=None):
             ids = {int(x) for x in oyuncular.player_id.dropna()} if not oyuncular.empty else set()
             ist = istatistikler(cur, ids)
             lig, kendi = lig_baski_degerleri(cur, t["club"].get("competition_key"), club_id, lig_onbellegi)
+        try:
+            # Rakip sayfasıyla aynı hesap, aynı "son N maç"; bozulursa eski sinyallerle devam
+            oyun = oyun_verisi(conn, club_id, son, analiz=t)
+        except Exception:
+            log.exception("oyun yapısı hesaplanamadı (kulüp %s)", club_id)
+            oyun = None
     finally:
         conn.close()
 
-    return TakimVerisi(t["club"], t["analysis"], maclar, oyuncular, olaylar, sutlar, t["unavailable"], ist, lig, kendi)
+    return TakimVerisi(t["club"], t["analysis"], maclar, oyuncular, olaylar, sutlar, t["unavailable"], ist, lig, kendi,
+                       oyun)

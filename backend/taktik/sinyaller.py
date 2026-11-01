@@ -37,6 +37,7 @@ class TakimVerisi:
     istatistik: dict = field(default_factory=dict)       # player_id → player_season_stats.stats
     lig_baski: list = field(default_factory=list)        # aynı ligdeki diğer takımların baskı toplamları
     baski_kendi: float | None = None                     # kendi baskı toplamı, lig tablosuyla aynı yöntemle
+    oyun: dict | None = None                             # 8.7b oyun yapısı (opponent_play_veri.oyun_verisi)
 
 
 # FotMob şut koordinatları metre: x 0–105 (rakip kaleye doğru), y 0–68. Ceza sahası: x ≥ 88,5 ve y 13,84–54,16
@@ -335,14 +336,72 @@ def oyuncu_sinyalleri(t, kendi_mi):
     return sonuc
 
 
+# ---------------- oyun yapısından (8.7c) ----------------
+# Son N maçın dokunuşları (kanat / üçte bir payları, bekin gerçek konumu) ve maç istatistikleri (oyun kurucu).
+# Pay sinyalleri 0-1; bek ileri çıkışı metre (gerçek ortalama x − kâğıttaki x). Örnek: dayandığı maç sayısı.
+
+OYUN_SINYAL_ADLARI = ["sol_kanat_payi", "orta_payi", "sag_kanat_payi", "hucum_ucte_bir_payi", "kendi_ucte_bir_payi",
+                      "sol_bek_ileri_m", "sag_bek_ileri_m", "oyun_kurucu_pas_payi", "oyun_kurucu_pozisyon"]
+
+
+def _bek_ileri(xi, sekil):
+    """Taraf → bekin kâğıttan ne kadar önde oynadığı (m). Yuva yoksa ya da gerçek konum yoksa None."""
+
+    konum = {o["player_id"]: o for o in (sekil or {}).get("players") or []}
+    sonuc = {"sol": None, "sag": None}
+    for taraf, secim in (("sol", lambda o: o["y"] < 0.5), ("sag", lambda o: o["y"] >= 0.5)):
+        bekler = [o for o in xi if bek_yuvasi_mi(o) and secim(o)]
+        if not bekler:
+            continue
+        bek = max(bekler, key=lambda o: abs(o["y"] - 0.5))
+        k = konum.get(bek["player_id"])
+        if k and k.get("real") and k.get("paper"):
+            sonuc[taraf] = k["real"]["x"] - k["paper"]["x"]
+    return sonuc
+
+
+def oyun_sinyalleri(t):
+    """Ön eksiz adlar. `t.oyun` yoksa ya da ilgili bölüm boşsa sinyal "veri yok"."""
+
+    sonuc = {ad: _bos("mac") for ad in OYUN_SINYAL_ADLARI}
+    o = t.oyun
+    if not o:
+        return sonuc
+    dokunus, istat = (o.get("based_on") or {}).get("touches", 0), (o.get("based_on") or {}).get("stats", 0)
+
+    bolge = o.get("zones") or {}
+    for ad, grup, anahtar in (("sol_kanat_payi", "lanes", "left"), ("orta_payi", "lanes", "center"),
+                              ("sag_kanat_payi", "lanes", "right"), ("hucum_ucte_bir_payi", "thirds", "final"),
+                              ("kendi_ucte_bir_payi", "thirds", "own")):
+        deger = (bolge.get(grup) or {}).get(anahtar)
+        if deger is not None:
+            sonuc[ad] = Sinyal(deger / 100, dokunus, "mac")
+
+    for taraf, metre in _bek_ileri(_xi(t), o.get("average_shape")).items():
+        if metre is not None:
+            sonuc[f"{taraf}_bek_ileri_m"] = Sinyal(metre, dokunus, "mac")
+
+    pasorler = o.get("playmakers") or []
+    if pasorler:
+        p = pasorler[0]
+        if p.get("pass_share") is not None:
+            sonuc["oyun_kurucu_pas_payi"] = Sinyal(p["pass_share"] / 100, istat, "mac", p.get("name"))
+        if p.get("chances_created") is not None:
+            sonuc["oyun_kurucu_pozisyon"] = Sinyal(p["chances_created"], istat, "mac", p.get("name"))
+    return sonuc
+
+
 def hesapla(rakip, biz=None):
-    sonuc = {f"rakip.{k}": v for k, v in (mac_sinyalleri(rakip) | oyuncu_sinyalleri(rakip, False)).items()}
+    def taraf(t, kendi_mi):
+        return mac_sinyalleri(t) | oyuncu_sinyalleri(t, kendi_mi) | oyun_sinyalleri(t)
+
+    sonuc = {f"rakip.{k}": v for k, v in taraf(rakip, False).items()}
     if biz is not None:
-        sonuc |= {f"biz.{k}": v for k, v in (mac_sinyalleri(biz) | oyuncu_sinyalleri(biz, True)).items()}
+        sonuc |= {f"biz.{k}": v for k, v in taraf(biz, True).items()}
     return sonuc
 
 
 BILINEN_SINYALLER = frozenset(
-    [f"{kok}.{ad}" for kok in ("rakip", "biz") for ad in MAC_SINYAL_ADLARI + OYUNCU_SINYAL_ADLARI]
+    [f"{kok}.{ad}" for kok in ("rakip", "biz") for ad in MAC_SINYAL_ADLARI + OYUNCU_SINYAL_ADLARI + OYUN_SINYAL_ADLARI]
     + [f"biz.{ad}" for ad in BIZ_SINYAL_ADLARI]
 )

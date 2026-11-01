@@ -253,3 +253,79 @@ def test_ilk_11_eksikleri():
     assert s["eksik_ilk11_pozisyonlar"].deger == ["Centre-Back"]                 # yedek bek sayılmaz
     assert s["eksik_pozisyonlar"].deger == ["Centre-Back", "Left-Back", "Right-Back"]
     assert "rakip.eksik_ilk11_pozisyonlar" in BILINEN_SINYALLER
+
+
+# ---------------- oyun yapısından (8.7c) ----------------
+
+from taktik.sinyaller import OYUN_SINYAL_ADLARI, oyun_sinyalleri  # noqa: E402
+
+
+def oyun_verisi_(oyun, sema=SEMA):
+    t = xi_verisi({})
+    if sema is not SEMA:
+        t.analiz["probable_xi"]["players"] = [{"player_id": i + 1, "name": f"O{i + 1}", "position": str(i), "x": x, "y": y}
+                                              for i, (x, y) in enumerate(sema)]
+    t.oyun = oyun
+    return t
+
+
+def _oyun(lanes=None, thirds=None, sekil=None, pasorler=None, dokunus=10, istat=10):
+    return {"coverage": {"stats": istat > 0, "touches": dokunus > 0},
+            "based_on": {"stats": istat, "touches": dokunus, "requested": 10},
+            "zones": {"lanes": lanes, "thirds": thirds, "grid": []} if lanes else None,
+            "average_shape": {"formation": "4-4-2", "players": sekil or [], "notes": []} if sekil is not None else None,
+            "playmakers": pasorler or [], "weak_links": []}
+
+
+def test_oyun_kanat_ve_ucte_bir_paylari():
+    s = oyun_sinyalleri(oyun_verisi_(_oyun(lanes={"left": 46, "center": 30, "right": 24},
+                                           thirds={"own": 20, "middle": 45, "final": 35})))
+    assert s["sol_kanat_payi"].deger == pytest.approx(0.46)
+    assert s["orta_payi"].deger == pytest.approx(0.30) and s["sag_kanat_payi"].deger == pytest.approx(0.24)
+    assert s["hucum_ucte_bir_payi"].deger == pytest.approx(0.35)
+    assert s["kendi_ucte_bir_payi"].deger == pytest.approx(0.20)
+    assert (s["sol_kanat_payi"].ornek, s["sol_kanat_payi"].tur) == (10, "mac")
+
+
+def test_bek_ileri_metre():
+    # SEMA: 5 numara sol bek (y 0.125), 2 numara sağ bek (y 0.875)
+    sekil = [{"player_id": 5, "paper": {"x": 30.7, "y": 8.5}, "real": {"x": 50.0, "y": 13.2}},
+             {"player_id": 2, "paper": {"x": 30.7, "y": 59.5}, "real": None}]
+    s = oyun_sinyalleri(oyun_verisi_(_oyun(lanes={"left": 34, "center": 33, "right": 33},
+                                           thirds={"own": 30, "middle": 40, "final": 30}, sekil=sekil)))
+    assert s["sol_bek_ileri_m"].deger == pytest.approx(19.3)
+    assert s["sag_bek_ileri_m"].deger is None
+
+
+def test_bek_yoksa_bos():
+    # Üçlü savunma, kanatlar orta saha hattında: hiçbir yuva bek değil (x 0.15-0.55 ve |y − 0.5| ≥ 0.3 yok)
+    uclu = [(0.1, 0.5), (0.292, 0.25), (0.292, 0.5), (0.292, 0.75), (0.6, 0.95), (0.6, 0.05),
+            (0.485, 0.6), (0.485, 0.4), (0.7, 0.5), (0.87, 0.6), (0.87, 0.4)]
+    sekil = [{"player_id": i, "paper": {"x": 30.0, "y": 34.0}, "real": {"x": 50.0, "y": 34.0}} for i in range(1, 12)]
+    s = oyun_sinyalleri(oyun_verisi_(_oyun(lanes={"left": 34, "center": 33, "right": 33},
+                                           thirds={"own": 30, "middle": 40, "final": 30}, sekil=sekil), sema=uclu))
+    assert s["sol_bek_ileri_m"].deger is None and s["sag_bek_ileri_m"].deger is None
+
+
+def test_oyun_kurucu():
+    s = oyun_sinyalleri(oyun_verisi_(_oyun(pasorler=[{"player_id": 9, "name": "Elitim", "pass_share": 14,
+                                                     "chances_created": 1.51}], dokunus=0)))
+    assert s["oyun_kurucu_pas_payi"].deger == pytest.approx(0.14) and s["oyun_kurucu_pas_payi"].etiket == "Elitim"
+    assert s["oyun_kurucu_pozisyon"].deger == pytest.approx(1.51)
+    assert s["oyun_kurucu_pas_payi"].ornek == 10
+    # Dokunuş yok: kanat/blok/bek sinyalleri boş, oyun kurucu dolu
+    assert s["sol_kanat_payi"].deger is None and s["sol_bek_ileri_m"].deger is None
+
+
+def test_oyun_yoksa_hepsi_bos():
+    s = oyun_sinyalleri(oyun_verisi_(None))
+    assert set(s) == set(OYUN_SINYAL_ADLARI) and len(OYUN_SINYAL_ADLARI) == 9
+    assert all(v.deger is None for v in s.values())
+
+
+def test_hesapla_oyun_sinyallerini_iki_tarafa_ekler():
+    t = oyun_verisi_(_oyun(lanes={"left": 46, "center": 30, "right": 24}, thirds={"own": 20, "middle": 45, "final": 35}))
+    t.analiz["summary"] = {"matches": 0}
+    sonuc = hesapla(t, t)
+    assert sonuc["rakip.sol_kanat_payi"].deger == pytest.approx(0.46) and "biz.sol_kanat_payi" in sonuc
+    assert {"rakip.oyun_kurucu_pas_payi", "biz.sag_bek_ileri_m"} <= BILINEN_SINYALLER

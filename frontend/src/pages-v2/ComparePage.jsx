@@ -1,62 +1,23 @@
 import { useQueries } from "@tanstack/react-query";
-import clsx from "clsx";
 import { HeartPulse, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
 
 import { api } from "../api/client";
+import { Bolum, DilimCubugu, Satir } from "../components/dilim";
 import { PlayerPicker } from "../components/picker";
 import { DataLevel, Empty, ErrorBox } from "../components/ui";
 import { WatchButton } from "../components/watch";
 import { useDomain, useFormat } from "../i18n";
 import { TERS, enIyiler } from "../lib/macVerisi";
 import { POZISYON_ISTATISTIKLERI, yuzde } from "../lib/stats";
+import MacVerisiBolumu from "./KarsilastirMacVerisi";
 
 const EN_FAZLA = 4;
 
 function kimlikler(params) {
   return [...new Set((params.get("ids") ?? "").split(",").map(Number).filter((x) => Number.isInteger(x) && x > 0))]
     .slice(0, EN_FAZLA);
-}
-
-function Bolum({ baslik, sutun }) {
-  return (
-    <tr>
-      <th scope="colgroup" colSpan={sutun + 1}
-          className="pb-2 pt-6 text-left font-display text-base font-semibold tracking-wide">
-        {baslik}
-      </th>
-    </tr>
-  );
-}
-
-function Satir({ etiket, hucreler, enIyi = new Set() }) {
-  return (
-    <tr className="border-b border-line align-top">
-      <th scope="row" className="py-2 pr-4 text-left text-xs font-normal text-muted">{etiket}</th>
-      {hucreler.map((h, i) => (
-        <td key={i} className={clsx("num py-2 pr-4", enIyi.has(i) && "font-semibold text-accent")}>{h ?? "—"}</td>
-      ))}
-    </tr>
-  );
-}
-
-function DilimCubugu({ pct, per90, value, birim, enIyi }) {
-  const f = useFormat();
-
-  if (pct == null) return "—";
-
-  return (
-    <div>
-      <div className="flex items-baseline justify-between gap-2">
-        <span>{birim === "%" ? f.yuzde(value) : f.ondalik(per90 ?? value, 2)}</span>
-        <span className={clsx("text-xs", enIyi ? "text-accent" : "text-muted")}>{Math.round(pct)}</span>
-      </div>
-      <div className="mt-1 h-1 rounded-full bg-panel-2" aria-hidden>
-        <div className={clsx("h-full rounded-full", enIyi ? "bg-accent" : "bg-line-strong")} style={{ width: `${pct}%` }} />
-      </div>
-    </div>
-  );
 }
 
 function Tablo({ oyuncular, cikar }) {
@@ -135,6 +96,8 @@ function Tablo({ oyuncular, cikar }) {
           <Satir etiket={t("watch.risk12")}
                  hucreler={risk.map((r) => r != null && f.olasilik(r))}
                  enIyi={enIyiler(risk, false)} />
+
+          <MacVerisiBolumu oyuncular={oyuncular} />
 
           <Bolum baslik={t("compare.season")} sutun={n} />
           <Satir etiket={t("compare.seasonLabel")} hucreler={oyuncular.map((p) => p.current_season?.season)} />

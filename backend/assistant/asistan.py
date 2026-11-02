@@ -13,6 +13,7 @@ import threading
 from dataclasses import asdict, dataclass, field
 
 from assistant.araclar import calistir
+from assistant.cevap import sezona_dus
 from assistant.konu import oyuncu_konusu, takim_konusu
 from assistant.veri_uret import bilinen_kelimeler
 from assistant.varliklar import _EKLER, KULUP_ETIKETI, OYUNCU_ETIKETI, cikar, ek_soy, sozlukte
@@ -223,6 +224,11 @@ def sor(metin, baglam=None):
         parametre = {**parametre, "lang": baglam.get("lang", "tr")}      # öneri metinleri motorda doldurulur
     cevap.tool, cevap.params = arac, parametre
     cevap.result = calistir(arac, parametre)
+    if (arac == "player_match_profile" and parametre.get("topic") == "yuzdelik" and cevap.result.get("ok")
+            and sezona_dus(cevap.result, v.masked.lower())):
+        arac, parametre = "player_stats", {"player": parametre["player"]}
+        cevap.tool, cevap.params = arac, parametre
+        cevap.result = calistir(arac, parametre)
 
     if not cevap.result.get("ok", False):
         cevap.status = cevap.result.get("reason", "tool_error")

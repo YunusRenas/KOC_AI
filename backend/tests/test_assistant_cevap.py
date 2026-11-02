@@ -300,9 +300,9 @@ def test_oyun_ozeti_belirgin_kurucu_yoksa_yazmaz():
                       "goal_timing": {"bins": [], "scored": [], "conceded": []}, "goal_types": {}},
          "unavailable": [], "play": oyun(pasorler=dar)}
     assert cevapla(c("team_analysis", r), "tr")["text"].endswith(
-        "Oyun yapısı: 4-2-3-1, sol kanat ağırlıklı, önde oynuyor, belirgin oyun kurucu yok.")
+        "Oyun yapısı: sol kanat ağırlıklı, önde oynuyor, belirgin oyun kurucu yok.")
     assert cevapla(c("team_analysis", r), "en")["text"].endswith(
-        "Playing style: 4-2-3-1, left-leaning, plays high, no clear playmaker.")
+        "Playing style: left-leaning, plays high, no clear playmaker.")
 
 
 def test_rakip_zayif_halka():
@@ -375,9 +375,9 @@ def test_takim_cevabina_oyun_ozeti_eklenir():
                       "goal_timing": {"bins": [], "scored": [], "conceded": []}, "goal_types": {}},
          "unavailable": [], "play": oyun()}
     tr = cevapla(c("team_analysis", r), "tr")["text"]
-    assert tr.endswith("Oyun yapısı: 4-2-3-1, sol kanat ağırlıklı, önde oynuyor, oyunu Juergen Elitim kuruyor.")
+    assert tr.endswith("Oyun yapısı: sol kanat ağırlıklı, önde oynuyor, oyunu Juergen Elitim kuruyor.")
     en = cevapla(c("team_analysis", r), "en")["text"]
-    assert en.endswith("Playing style: 4-2-3-1, left-leaning, plays high, Juergen Elitim runs the game.")
+    assert en.endswith("Playing style: left-leaning, plays high, Juergen Elitim runs the game.")
 
 
 def test_oyun_kurucu_esigi_kuralla_ayni():
@@ -435,3 +435,11 @@ def test_esikler_kurallarla_ayni():
     assert -esik("rakip-sag-kanat-agirlikli", r"kanat_farki <= -([\d.]+)") == -KANAT_FARK
     assert esik("rakip-onde-oynuyor", r"blok_farki >= ([\d.]+)") == BLOK_ONDE
     assert -esik("rakip-derin-blok", r"blok_farki <= -([\d.]+)") == BLOK_DERIN
+
+
+def test_mac_profili_birden_fazla_istatistik():
+    # "pas ve şut": ikisi de (inceleme c); "kilit pas" ayrıca pas sayılmaz
+    tr = cevapla(ct("player_match_profile", profil(), "yuzdelik"), "tr", soru="oyuncuadi 90 dakikada pas ve sut sayisi")["text"]
+    assert "Pas:" in tr and "Şut:" in tr
+    tr = cevapla(ct("player_match_profile", profil(), "yuzdelik"), "tr", soru="oyuncuadi 90 dakikada kac kilit pas")["text"]
+    assert "Yaratılan şans:" in tr and "Pas:" not in tr

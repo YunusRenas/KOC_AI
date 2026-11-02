@@ -699,6 +699,33 @@ VERI_YOK = {"tr": {"fixtures_not_collected": "Fikstür verisi henüz toplanmadı
 KANAT_FARK, BLOK_ONDE, BLOK_DERIN = 4, 1, -10
 OYUN_KURUCU_PAY = 12          # oyun-kurucuyu-kapat: pas payı ≥ %12; altında "belirgin oyun kurucu yok"
 
+# Yalnız sezon istatistiğinde olan (maç profilinde karşılığı yok): soruda geçerse sezon istatistiğine düşülür
+SEZONA_OZEL = r"hatlar ar|hat kiran|line break|delici|dikine|verimli|pas isabet|pass acc"
+
+
+def mac_istenen(soru):
+    """Soruda istenen maç profili istatistikleri (anahtar listeleri, sırayla). Birden çok istatistik istenebilir
+    ("pas ve şut"); daha özel kalıbın kapladığı yer ("kilit pas") genel kalıba ("pas") ikinci kez sayılmaz."""
+
+    alinan, sonuc = [], []
+    for desen, anahtarlar in MAC_ISTENEN:
+        for m in re.finditer(desen, (soru or "") + " "):
+            if not any(m.start() < bitis and bas < m.end() for bas, bitis in alinan):
+                alinan.append(m.span())
+                sonuc.append(anahtarlar)
+                break
+    return sonuc
+
+
+def sezona_dus(sonuc, soru):
+    """Yüzdelik sorusu maç profili yerine sezon istatistiğiyle mi cevaplanmalı: ligde maç istatistiği yoksa ya da
+    istenen istatistik yalnız sezon verisinde varsa (URU1/BUL1 gibi liglerde eski cevap kaybolmasın)."""
+
+    if not (((sonuc.get("profile") or {}).get("coverage") or {}).get("stats")):
+        return True
+    return bool(re.search(SEZONA_OZEL, soru or ""))
+
+
 ZAYIF_SINYAL = {"tr": {"dribbled_past": "çalımla geçiliyor", "dispossessed": "topa dokunuşuna göre top kaybı",
                        "aerial_lost": "hava topu", "ground_lost": "yer ikilisi"},
                 "en": {"dribbled_past": "dribbled past", "dispossessed": "dispossessed for their touches",
@@ -837,13 +864,12 @@ def _rakip_oyunu(r, dil, konu):
 
 
 def _oyun_ozeti(play, dil):
-    """Genel takım cevabının sonuna tek satır: diziliş, ağırlıklı kanat, blok, oyun kurucu (veri olmayan parça atlanır)."""
+    """Genel takım cevabının sonuna tek satır: ağırlıklı kanat, blok, oyun kurucu (veri olmayan parça atlanır).
+    Diziliş yazılmaz: cevabın başında "en çok kullandığı diziliş" zaten var, muhtemel 11'inki onunla çelişebilir."""
     if not play or not play.get("ok"):
         return ""
     tr = dil == "tr"
     parcalar = []
-    if (sekil := play.get("average_shape")) and sekil.get("formation"):
-        parcalar.append(sekil["formation"])
     if z := play.get("zones"):
         yon = _kanat_yonu(z["lanes"]["left"], z["lanes"]["right"])
         parcalar.append({"sol": "sol kanat ağırlıklı", "sag": "sağ kanat ağırlıklı", None: "kanatları dengeli"}[yon] if tr
@@ -910,10 +936,8 @@ def _mac_profili(r, dil, konu, soru):
         return {"text": (f"{ad} için maç başı istatistik yok." if tr else f"No per-match stats for {ad}."), "link": link}
     tum = {s["key"]: s for g in prof.get("groups") or [] for s in g["stats"] if s["key"] in MAC_STAT[dil]}
     istenen = []
-    for desen, anahtarlar in MAC_ISTENEN:
-        if re.search(desen, soru + " "):
-            istenen += [k for k in anahtarlar if k in tum and k not in istenen]
-            break
+    for anahtarlar in mac_istenen(soru):
+        istenen += [k for k in anahtarlar if k in tum and k not in istenen]
     if not istenen:
         istenen = [k for k, _ in sorted(tum.items(), key=lambda kv: -(kv[1].get("percentile") or 0))[:4]]
     yeterli = (prof.get("minutes") or 0) >= (prof.get("min_minutes") or 0)

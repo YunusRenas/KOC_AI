@@ -206,3 +206,53 @@ def test_konusuz_takim_analizine_oyun_eklenir(monkeypatch):
     c = asistan.sor("KULUPADI analiz et")
     assert [a for a, _ in cagrilar] == ["team_analysis", "opponent_play"]
     assert cagrilar[1][1] == {"club": 7, "last": 10} and c.result["play"]["tool"] == "opponent_play"
+
+
+# ---------------- 8.7c inceleme (a): yüzdelik sorusu sezon istatistiğine düşer ----------------
+
+def _yuzdelik_sor(monkeypatch, masked, kapsam):
+    from assistant import asistan
+
+    class Model:
+        esik = 0.0
+
+        def tahmin(self, metin, k=3):
+            return [("player_stats", 0.9), ("player_profile", 0.05), ("compare_players", 0.05)]
+
+    def sahte_cikar(metin):
+        x = v([5])
+        x.masked = masked
+        return x
+
+    cagrilar = []
+
+    def sahte_calistir(arac, parametre):
+        cagrilar.append((arac, parametre))
+        if arac == "player_match_profile":
+            return {"tool": arac, "ok": True, "player": {"id": 5, "name": "O5"},
+                    "profile": {"coverage": {"stats": kapsam, "heatmap": False}}}
+        return {"tool": arac, "ok": True, "player": {"id": 5, "name": "O5"}}
+
+    monkeypatch.setattr(asistan, "tahminci", lambda: Model())
+    monkeypatch.setattr(asistan, "cikar", sahte_cikar)
+    monkeypatch.setattr(asistan, "calistir", sahte_calistir)
+    monkeypatch.setattr(asistan, "anlamsiz", lambda v: False)
+    return asistan.sor(masked), cagrilar
+
+
+def test_mac_istatistigi_yoksa_sezon_istatistigine_duser(monkeypatch):
+    # URU1/BUL1 gibi maç istatistiği olmayan liglerde "liginde kaçıncı" eskisi gibi sezon istatistiğiyle cevaplanır
+    c, cagrilar = _yuzdelik_sor(monkeypatch, "OYUNCUADI 90 dakikada kac pas atiyor liginde kacinci", False)
+    assert [a for a, _ in cagrilar] == ["player_match_profile", "player_stats"]
+    assert c.tool == "player_stats" and c.params == {"player": 5} and c.result["tool"] == "player_stats"
+
+
+def test_yalniz_sezonda_olan_istatistik_sezon_istatistigine_duser(monkeypatch):
+    # "hatlar arası pas" maç profilinde yok; sezon istatistiğinde var
+    c, cagrilar = _yuzdelik_sor(monkeypatch, "OYUNCUADI hatlar arasi pas liginde kacinci", True)
+    assert c.tool == "player_stats"
+
+
+def test_mac_istatistigi_varsa_mac_profili_kalir(monkeypatch):
+    c, cagrilar = _yuzdelik_sor(monkeypatch, "OYUNCUADI 90 dakikada kac pas atiyor liginde kacinci", True)
+    assert [a for a, _ in cagrilar] == ["player_match_profile"] and c.tool == "player_match_profile"

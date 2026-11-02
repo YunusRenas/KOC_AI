@@ -71,3 +71,30 @@ def test_yeni_sorular_modelle(soru, niyet, konu):
     c = sor(soru)
     assert c.intent == niyet, (soru, c.intent, c.alternatives)
     assert c.params.get("topic") == konu, (soru, c.tool, c.params)
+
+
+# ---------------- 8.7c inceleme (c): dar kalıplar ----------------
+
+@pytest.mark.parametrize("soru", [
+    "en yuksek reytingli oyuncusu kim", "taraftar sayisi kac", "who are their wingers", "hangi formasyonla oynuyor",
+])
+def test_takim_konusu_yanlis_tetiklenmez(soru):
+    assert takim_konusu(normalize(soru)) is None
+
+
+@pytest.mark.parametrize("soru, konu", [
+    ("yuksek baski yapiyor mu", "blok"), ("savunma hatti yuksekte mi", "blok"), ("hangi taraftan atak yapiyor", "kanat"),
+    ("which wing do they attack", "kanat"), ("which side do they attack down", "kanat"),
+])
+def test_takim_konusu_dogru(soru, konu):
+    assert takim_konusu(normalize(soru)) == konu
+
+
+@pytest.mark.parametrize("soru", ["formasi kac para", "formasyonu ne", "his former club", "what formation"])
+def test_oyuncu_konusu_forma_degil(soru):
+    assert oyuncu_konusu(normalize(soru)) is None
+
+
+@pytest.mark.parametrize("soru", ["formda mi", "son maclarda formu nasil", "his form lately", "is he in form"])
+def test_oyuncu_konusu_form(soru):
+    assert oyuncu_konusu(normalize(soru)) == "form"

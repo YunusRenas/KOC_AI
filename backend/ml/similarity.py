@@ -1,6 +1,6 @@
 """Benzer oyuncu: oyun profiline göre en yakın oyuncular.
 
-Kullanım:  python -m ml.similarity
+Kullanım:  python -m ml.similarity [--kazanan sezon|mac12]
 
 Profil (pozisyon grubu başına):
   - FotMob güncel sezon istatistiklerinin yüzdelik dilimleri (aynı pozisyondakilere göre, 90 dk başına)
@@ -15,13 +15,19 @@ Kapsam: FotMob'da yüzdelik dilim verisi olan (A/B seviyesi) ve bu sezon ≥ MIN
 oyuncular. C seviyesi liglerde (sadece gol/asist/kart) oyun tarzı benzerliği anlamlı olmadığı için yok.
 """
 
+import argparse
 import json
+import logging
+import re
 
 import numpy as np
 import pandas as pd
 
 from db import get_connection
-from ml.common import KART_DIR, meta_yaz, sql_df
+from ml.common import KART_DIR, meta_oku, meta_yaz, sql_df
+
+log = logging.getLogger(__name__)
+
 
 
 MIN_DAKIKA = 300
@@ -46,6 +52,8 @@ PROFIL = {
                    "keeper_sweeper", "keeper_high_claim", "successful_passes", "successful_passes_accuracy",
                    "long_balls_accurate"],
 }
+GRUP_ESLESME = {"Attack": "ATT", "Midfield": "MID", "Defender": "DEF", "Goalkeeper": "GK"}
+MODELLER = ("sezon", "mac12")
 KONUM_AGIRLIGI = 2.0   # saha konumu, tek bir istatistiğin 2 katı ağırlıkta
 
 
@@ -128,72 +136,279 @@ def alt_pozisyon_uyumu(alt_poz, sira, rng, n=5):
     return float(model), float(rastgele)
 
 
-def main():
+def kur(M, agirliklar):
+    """Bir mevki grubu için gömme + komşular. Satır sırası M.index ile aynıdır."""
+
+    E, bilesen = gomme(M, agirliklar)
+    sira, skor = komsular(E)
+    return {"ids": M.index.to_numpy(), "sira": sira, "skor": skor, "bilesen": int(bilesen)}
+
+
+def uyum_kumede(ids, sira, alt_poz, secili, n=5):
+    """En benzer n komşunun aynı alt pozisyonda olma oranı; yalnız `secili` oyuncuların satırları. Boş → None."""
+
+    oranlar = []
+
+    for i, oyuncu in enumerate(ids):
+        if int(oyuncu) in secili:
+            kendi = alt_poz.get(int(oyuncu), "?")
+            oranlar.append(np.mean([alt_poz.get(int(ids[j]), "?") == kendi for j in sira[i, :n]]))
+
+    return float(np.mean(oranlar)) if oranlar else None
+
+
+def satirlar(sonuc, model):
+    """(player_id, similar_id, score, rank, model) satırları."""
+
+    ids, sira, skor = sonuc["ids"], sonuc["sira"], sonuc["skor"]
+
+    return [(int(ids[i]), int(ids[sira[i, r]]), round(float(skor[i, r]), 4), r + 1, model)
+            for i in range(len(ids)) for r in range(sira.shape[1])]
+
+
+def birlestir(kazanan, diger):
+    """Kazananın kapsadığı oyuncular için kazananın satırları + yalnız diğerinin kapsadıkları için diğerinin satırları."""
+
+    kapsanan = {s[0] for s in kazanan}
+
+    return list(kazanan) + [s for s in diger if s[0] not in kapsanan]
+
+
+def yaz(conn, satirlar, tablo="core.player_similar"):
+    """Tabloyu tek işlemde yeniden yazar (DELETE + INSERT). Hata → rollback, günlük, yeniden fırlatılır."""
+
     from psycopg2.extras import execute_values
+
+    # tablo adı içeride sabit; yine de SQL'e basmadan önce yalın tanımlayıcı mı diye bak
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?", tablo):
+        raise ValueError(f"geçersiz tablo adı: {tablo!r}")
+
+    try:
+        with conn.cursor() as cur:
+            cur.execute(f"DELETE FROM {tablo};")
+            execute_values(cur, f"INSERT INTO {tablo} (player_id, similar_id, score, rank, model) VALUES %s",
+                           satirlar, page_size=10000)
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        log.exception("%s yazılamadı; tablo değişmedi", tablo)
+        raise
+
+
+def _modelleri_kur(sezon_df, mac_df):
+    """{model: {grup: sonuc}}; grupta KOMSU + 5'ten az oyuncu varsa o model o grupta yok."""
+
+    from ml.similarity_mac12 import BOLGE_AGIRLIGI, BOLGE_SUTUNLARI, MAC12_PROFIL, mac12_matrisi
+
+    konum = {"konum_x": KONUM_AGIRLIGI, "konum_y": KONUM_AGIRLIGI}
+    bolge = {c: BOLGE_AGIRLIGI for c in BOLGE_SUTUNLARI}
+    sonuc = {"sezon": {}, "mac12": {}}
+
+    for grup, kisa in GRUP_ESLESME.items():
+        M = profil_matrisi(sezon_df[sezon_df.position == grup], PROFIL[grup])
+        if len(M) >= KOMSU + 5:
+            sonuc["sezon"][grup] = kur(M, konum)
+
+        M = mac12_matrisi(mac_df[mac_df.position_group == kisa], MAC12_PROFIL[kisa])
+        if len(M) >= KOMSU + 5:
+            sonuc["mac12"][grup] = kur(M, bolge)
+
+    return sonuc
+
+
+def _metrikler(modeller, alt_poz, rng):
+    """Model + grup başına alt mevki uyumu; ortak kümede iki modelin uyumu."""
+
+    metrik, ortak = {m: {} for m in MODELLER}, {}
+
+    for m in MODELLER:
+        for grup, s in modeller[m].items():
+            uyum, rastgele = alt_pozisyon_uyumu([alt_poz.get(int(i), "?") for i in s["ids"]], s["sira"], rng)
+            metrik[m][grup] = {"oyuncu": int(len(s["ids"])), "pca_bilesen": s["bilesen"],
+                               "alt_pozisyon_uyumu_top5": round(uyum, 3), "rastgele": round(rastgele, 3)}
+
+    for grup in modeller["sezon"]:
+        if grup not in modeller["mac12"]:
+            continue
+
+        kume = set(map(int, modeller["sezon"][grup]["ids"])) & set(map(int, modeller["mac12"][grup]["ids"]))
+        degerler = {m: uyum_kumede(modeller[m][grup]["ids"], modeller[m][grup]["sira"], alt_poz, kume) for m in MODELLER}
+        ortak[grup] = {"oyuncu": len(kume), **{m: None if v is None else round(v, 3) for m, v in degerler.items()}}
+
+    return metrik, ortak
+
+
+def _kapsam(modeller, lig):
+    """{model: {lig: oyuncu}}; lig = oyuncunun kulübünün competition_key'i."""
+
+    kapsam = {}
+
+    for m in MODELLER:
+        sayac = {}
+        for s in modeller[m].values():
+            for i in s["ids"]:
+                anahtar = lig.get(int(i)) or "?"
+                sayac[anahtar] = sayac.get(anahtar, 0) + 1
+        kapsam[m] = dict(sorted(sayac.items(), key=lambda x: -x[1]))
+
+    return kapsam
+
+
+def _komsu_kimlikleri(modeller, m, oyuncu, n=5):
+    for s in modeller[m].values():
+        konum = np.flatnonzero(s["ids"] == oyuncu)
+        if len(konum):
+            return [int(s["ids"][j]) for j in s["sira"][konum[0], :n]]
+    return []
+
+
+def _ornekler(conn, modeller, mac_df, lig):
+    """Haaland, Saka, TUR2 ve SRB1 örnekleri; bulunamayan atlanır."""
+
+    adaylar = []
+
+    for etiket in ("Haaland", "Saka"):
+        d = sql_df(conn, "SELECT id FROM core.players WHERE name ILIKE %s AND is_active "
+                         "ORDER BY market_value_eur DESC NULLS LAST LIMIT 1", (f"%{etiket}%",))
+        if len(d):
+            adaylar.append((etiket, int(d.id.iloc[0])))
+
+    kapsanan = {int(i) for s in modeller["mac12"].values() for i in s["ids"]}
+    for kod in ("TUR2", "SRB1"):
+        d = mac_df[mac_df.player_id.isin(kapsanan) & mac_df.player_id.map(lambda i: lig.get(int(i)) == kod)]
+        if len(d):
+            adaylar.append((kod, int(d.sort_values("minutes", ascending=False).player_id.iloc[0])))
+
+    ham = [(e, o, {m: _komsu_kimlikleri(modeller, m, o) for m in MODELLER}) for e, o in adaylar]
+    ham = [x for x in ham if any(x[2].values())]
+    ids = {o for _, o, _ in ham} | {i for _, _, l in ham for v in l.values() for i in v}
+
+    if not ids:
+        return []
+
+    ad = dict(sql_df(conn, "SELECT id, name FROM core.players WHERE id = ANY(%s)", (sorted(ids),)).values.tolist())
+
+    return [{"etiket": e, "oyuncu": ad.get(o, "?"), **{m: [ad.get(i, "?") for i in l[m]] for m in MODELLER}}
+            for e, o, l in ham]
+
+
+def _kart_yaz(rapor, kazanan, secildi):
+    def tablo(m):
+        return "\n".join(f"| {g} | {r['oyuncu']:,} | {r['pca_bilesen']} | **{r['alt_pozisyon_uyumu_top5']:.1%}** | {r['rastgele']:.1%} |"
+                         for g, r in rapor["metrics"][m].items())
+
+    def yuzde(v):
+        return "—" if v is None else f"{v:.1%}"
+
+    kapsam_s, kapsam_m = rapor["coverage"]["sezon"], rapor["coverage"]["mac12"]
+    ortak = "\n".join(f"| {g} | {r['oyuncu']:,} | {yuzde(r['sezon'])} | {yuzde(r['mac12'])} |"
+                      for g, r in rapor["common"].items())
+    ligler = sorted(set(kapsam_s) | set(kapsam_m), key=lambda k: -(kapsam_s.get(k, 0) + kapsam_m.get(k, 0)))
+    kapsam = "\n".join(f"| {k} | {kapsam_s.get(k, 0)} | {kapsam_m.get(k, 0)} |" for k in ligler)
+    ornek = "\n".join(f"| {e['etiket']} ({e['oyuncu']}) | {', '.join(e['sezon']) or '—'} | {', '.join(e['mac12']) or '—'} |"
+                      for e in rapor["examples"])
+    karar = (f"Kazanan: **{kazanan}** (kayıtlı karar)." if secildi
+             else f"Kazanan henüz seçilmedi; geçici olarak **{kazanan}** kullanıldı. "
+                  "Seçmek için: `python -m ml.similarity --kazanan sezon|mac12`.")
+
+    (KART_DIR / "similarity.md").write_text(f"""# Model kartı: Benzer oyuncu
+
+`python -m ml.similarity [--kazanan sezon|mac12]`
+
+## Ne yapar
+Oyuncunun oyun profiline en yakın 50 oyuncuyu bulur. Sadece aynı pozisyon grubunda arar.
+İki model kurulur ve karşılaştırılır:
+
+- **sezon**: FotMob güncel sezon istatistiklerinin yüzdelik dilimleri + ana konumun saha koordinatı
+  (konuma ×{KONUM_AGIRLIGI} ağırlık). Kapsam: bu sezon ≥ {MIN_DAKIKA} dk (A/B seviyesi ligler).
+- **mac12**: son 12 ayın maç verisinden yüzdelikler (`core.player_profile_12m`) + sahadaki yer
+  (ısı haritası şerit/üçte bir payları, yoksa Transfermarkt konumundan). Kapsam: ≥ 450 dk.
+
+Ortak yöntem: eksik dilim = 50 → standartlaştırma → ağırlık → PCA (%{int(PCA_VARYANS * 100)} varyans) → kosinüs.
+Bir grupta {KOMSU + 5}'ten az oyuncu varsa o model o grupta yok.
+
+## Karar
+{karar}
+
+`core.player_similar`: kazananın kapsadığı oyuncular için kazananın listesi; kazananın kapsamadığı ama diğer
+modelin kapsadığı oyuncular için diğerinin listesi (`model` sütunu hangisi olduğunu söyler).
+
+## Doğrulama: en benzer 5 oyuncu aynı alt pozisyonda mı?
+### sezon
+| Grup | Oyuncu | PCA bileşeni | Benzerlik modeli | Rastgele 5 |
+|---|---|---|---|---|
+{tablo('sezon')}
+
+### mac12
+| Grup | Oyuncu | PCA bileşeni | Benzerlik modeli | Rastgele 5 |
+|---|---|---|---|---|
+{tablo('mac12')}
+
+### Ortak kapsanan oyuncular
+| Grup | Ortak oyuncu | sezon | mac12 |
+|---|---|---|---|
+{ortak}
+
+## Kapsam (lig başına oyuncu)
+| Lig | sezon | mac12 |
+|---|---|---|
+{kapsam}
+
+## Örnekler (ilk 5)
+| Oyuncu | sezon | mac12 |
+|---|---|---|
+{ornek}
+
+## Sınırlar
+- sezon modeli yalnız güncel sezonu görür; sezon başında profiller az maça dayanır.
+- C seviyesi liglerde (sadece gol/asist/kart) sezon modeli yok; TUR2 gibi ligler artık `mac12` ile
+  kapsanıyor (maç verisi olan oyuncular).
+- Benzerlik "oyun tarzı"dır, "kalite" değil: zayıf ligdeki benzer profilli oyuncu daha düşük seviyede
+  olabilir; öneri motoru lig gücü ve adil değeri ayrıca hesaba katar.
+""", encoding="utf-8")
+
+
+def main(argv=None):
+    from ml.similarity_mac12 import mac12_veri
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--kazanan", choices=MODELLER)
+    arg = ap.parse_args(argv)
+
+    onceki = meta_oku("similarity") or {}
+    kazanan = arg.kazanan or onceki.get("winner")
+    secildi = kazanan in MODELLER
+    kazanan = kazanan if secildi else "sezon"
+    diger = "mac12" if kazanan == "sezon" else "sezon"
 
     conn = get_connection()
     rng = np.random.default_rng(0)
-    rapor, satirlar = {}, []
 
     try:
-        df = veri(conn)
+        sezon_df, mac_df = veri(conn), mac12_veri(conn)
+        modeller = _modelleri_kur(sezon_df, mac_df)
 
-        for grup, istatistikler in PROFIL.items():
-            alt = df[df.position == grup]
-            M = profil_matrisi(alt, istatistikler)
+        oyuncular = sql_df(conn, "SELECT p.id, p.sub_position, cl.competition_key FROM core.players p "
+                                 "LEFT JOIN core.clubs cl ON cl.id = p.current_club_id")
+        alt_poz = {int(i): (a or "?") for i, a in zip(oyuncular.id, oyuncular.sub_position)}
+        lig = {int(i): k for i, k in zip(oyuncular.id, oyuncular.competition_key) if k}
 
-            if len(M) < KOMSU + 5:
-                continue
+        metrik, ortak = _metrikler(modeller, alt_poz, rng)
+        rapor = {"metrics": metrik, "common": ortak, "coverage": _kapsam(modeller, lig),
+                 "examples": _ornekler(conn, modeller, mac_df, lig),
+                 "min_minutes": MIN_DAKIKA, "neighbors": KOMSU}
+        if secildi:
+            rapor["winner"] = kazanan
 
-            E, bilesen = gomme(M)
-            sira, skor = komsular(E)
-            alt_poz = alt.set_index("player_id").loc[M.index, "sub_position"].fillna("?").to_numpy()
-            uyum, rastgele = alt_pozisyon_uyumu(alt_poz, sira, rng)
-            rapor[grup] = {"oyuncu": int(len(M)), "pca_bilesen": int(bilesen),
-                           "alt_pozisyon_uyumu_top5": round(uyum, 3), "rastgele": round(rastgele, 3)}
-
-            kimlik = M.index.to_numpy()
-            for i in range(len(kimlik)):
-                for r in range(sira.shape[1]):
-                    satirlar.append((int(kimlik[i]), int(kimlik[sira[i, r]]), round(float(skor[i, r]), 4), r + 1))
-
-        with conn.cursor() as cur:
-            cur.execute("DELETE FROM core.player_similar;")
-            execute_values(cur, "INSERT INTO core.player_similar (player_id, similar_id, score, rank) VALUES %s",
-                           satirlar, page_size=10000)
-        conn.commit()
+        liste = {m: [s for g in modeller[m].values() for s in satirlar(g, m)] for m in MODELLER}
+        yaz(conn, birlestir(liste[kazanan], liste[diger]))
     finally:
         conn.close()
 
-    meta_yaz("similarity", {"metrics": rapor, "min_minutes": MIN_DAKIKA, "neighbors": KOMSU})
-    satir = "\n".join(f"| {g} | {r['oyuncu']:,} | {r['pca_bilesen']} | **{r['alt_pozisyon_uyumu_top5']:.1%}** | {r['rastgele']:.1%} |"
-                      for g, r in rapor.items())
-    (KART_DIR / "similarity.md").write_text(f"""# Model kartı: Benzer oyuncu
-
-`python -m ml.similarity`
-
-## Ne yapar
-Oyuncunun oyun profiline (FotMob güncel sezon istatistiklerinin pozisyona göre yüzdelik dilimleri
-+ sahadaki ana konumu) en yakın 50 oyuncuyu bulur. Sadece aynı pozisyon grubunda arar.
-
-## Yöntem
-Eksik dilim = 50 (nötr) → standartlaştırma → konuma ×{KONUM_AGIRLIGI} ağırlık → PCA (%{int(PCA_VARYANS * 100)} varyans) → kosinüs.
-Kapsam: bu sezon ≥ {MIN_DAKIKA} dk ve en az {MIN_ISTATISTIK} yüzdelik dilim verisi olan oyuncular (A/B seviyesi ligler).
-
-## Doğrulama: en benzer 5 oyuncu aynı alt pozisyonda mı?
-| Grup | Oyuncu | PCA bileşeni | Benzerlik modeli | Rastgele 5 |
-|---|---|---|---|---|
-{satir}
-
-## Sınırlar
-- Sadece güncel sezon (FotMob geçmiş sezonları normal sayfalarda vermiyor); sezon başında profiller
-  az maça dayanır, sezon ilerledikçe oturur.
-- C seviyesi liglerde (sadece gol/asist/kart) oyun tarzı benzerliği yok.
-- Benzerlik "oyun tarzı"dır, "kalite" değil: zayıf ligdeki benzer profilli oyuncu daha düşük seviyede
-  olabilir — öneri motoru lig gücü ve adil değeri ayrıca hesaba katar.
-""", encoding="utf-8")
-
-    print(json.dumps(rapor, ensure_ascii=False))
+    meta_yaz("similarity", rapor)
+    _kart_yaz(rapor, kazanan, secildi)
+    print(json.dumps({"metrics": metrik, "common": ortak, "winner": kazanan if secildi else None},
+                     ensure_ascii=False))
 
 
 if __name__ == "__main__":

@@ -510,5 +510,7 @@ def get_similar_players(player_id: int, limit: int = Query(default=10, ge=1, le=
     )
 
     secilen = [a for a in adaylar if level == "all" or ayni_seviyede(hedef, a)]
+    model = _sorgula("SELECT model FROM core.player_similar WHERE player_id = %s LIMIT 1;", (player_id,))
 
-    return {"ok": True, "level": level, "candidates": len(adaylar), "players": secilen[:limit]}
+    return {"ok": True, "level": level, "candidates": len(adaylar), "players": secilen[:limit],
+            "model": model[0]["model"] if model else None}

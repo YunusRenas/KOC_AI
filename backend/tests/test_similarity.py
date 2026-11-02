@@ -40,3 +40,77 @@ def test_alt_pozisyon_uyumu():
     uyum, _ = alt_pozisyon_uyumu(alt, sira, np.random.default_rng(0), n=1)
 
     assert uyum == 1.0
+
+
+# --- 8.7d Task 7: iki model, birleştirme, yazım ---
+
+import pytest
+
+from ml.similarity import birlestir, kur, satirlar, uyum_kumede, yaz
+
+
+def test_birlestir_kazanan_onceligi():
+    k = [(1, 2, 0.9, 1, "mac12"), (3, 4, 0.8, 1, "mac12")]
+    d = [(1, 5, 0.7, 1, "sezon"), (6, 7, 0.6, 1, "sezon")]
+
+    assert sorted(birlestir(k, d)) == sorted(k + [(6, 7, 0.6, 1, "sezon")])
+
+
+def test_uyum_kumede_yalniz_ortak_oyuncular():
+    ids = np.array([10, 11, 12, 13])
+    alt = {10: "RW", 11: "RW", 12: "LW", 13: "LW"}
+    sira = np.array([[1], [0], [3], [2]])
+
+    assert uyum_kumede(ids, sira, alt, {10, 11}, n=1) == 1.0
+    assert uyum_kumede(ids, sira, alt, set(), n=1) is None
+    # 10 ve 12 seçili: 10 → 11 (RW, aynı), 12 → 13 (LW, aynı)
+    assert uyum_kumede(ids, sira, alt, {10, 12}, n=1) == 1.0
+    # komşusu farklı alt mevkide
+    assert uyum_kumede(ids, np.array([[2], [3], [0], [1]]), alt, {10, 11}, n=1) == 0.0
+
+
+def test_satirlar_ve_kur():
+    rng = np.random.default_rng(0)
+    M = pd.DataFrame(rng.normal(size=(12, 4)), index=range(100, 112), columns=list("abcd"))
+
+    sonuc = kur(M, {"a": 1.0})
+
+    assert list(sonuc["ids"]) == list(range(100, 112))
+    assert sonuc["sira"].shape == sonuc["skor"].shape and sonuc["bilesen"] >= 1
+
+    s = satirlar(sonuc, "mac12")
+
+    assert len(s) == sonuc["sira"].size
+    assert s[0][4] == "mac12" and s[0][3] == 1 and s[0][0] == 100 and s[0][1] != 100
+
+
+def _gecici_tablo(cur):
+    cur.execute("CREATE TEMP TABLE pytest_benzer (LIKE core.player_similar INCLUDING ALL)")
+
+
+@pytest.mark.db
+def test_yaz_hata_verirse_tablo_degismez():
+    from db import get_connection
+
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            _gecici_tablo(cur)
+        conn.commit()
+
+        yaz(conn, [(1, 2, 0.9, 1, "mac12")], tablo="pytest_benzer")
+
+        with pytest.raises(Exception):
+            yaz(conn, [(5, 6, None, 1, "sezon")], tablo="pytest_benzer")     # score NOT NULL ihlali
+
+        with conn.cursor() as cur:
+            cur.execute("SELECT player_id, similar_id, rank, model FROM pytest_benzer")
+            assert cur.fetchall() == [(1, 2, 1, "mac12")]
+    finally:
+        conn.rollback()
+        conn.close()
+
+
+def test_yaz_gecersiz_tablo_adini_reddeder():
+    with pytest.raises(ValueError):
+        yaz(None, [], tablo="x; DROP TABLE core.players")

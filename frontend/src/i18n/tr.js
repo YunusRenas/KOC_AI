@@ -519,6 +519,7 @@ export default {
       showAll: "Tüm seviyeleri göster",
     },
     noSimilar: "Benzerlik profili yok: bu sezon yeterli süre ya da detaylı istatistik yok.",
+    similarModel: { sezon: "Sezon istatistiklerine göre", mac12: "Son 12 ayın maç verisine göre" },
     transfers: "Transferler",
     noTransfers: "Transfer kaydı yok.",
     free: "bedelsiz",

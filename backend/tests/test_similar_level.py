@@ -51,3 +51,31 @@ def test_uc_nokta_ayni_seviyede_sadece_uygunlari_dondurur(client):
     assert len(hepsi["players"]) == hepsi["candidates"] >= len(ayni["players"])
     assert {p["id"] for p in ayni["players"]} <= {p["id"] for p in hepsi["players"]}
     assert all("league_elo" in p and "market_value_eur" in p for p in hepsi["players"])
+
+
+@pytest.mark.db
+def test_uc_nokta_model_alani(client):
+    from db import get_connection
+
+    conn = get_connection()
+    ids = []
+    try:
+        with conn.cursor() as cur:
+            for ad in ("pytest model a", "pytest model b", "pytest model c"):
+                cur.execute("INSERT INTO core.players (name, is_active) VALUES (%s, true) RETURNING id", (ad,))
+                ids.append(cur.fetchone()[0])
+            cur.execute("INSERT INTO core.player_similar (player_id, similar_id, score, rank, model) "
+                        "VALUES (%s, %s, 0.9, 1, 'mac12')", (ids[0], ids[1]))
+        conn.commit()
+
+        olan = client.get(f"/api/v2/players/{ids[0]}/similar?level=all").json()
+        yok = client.get(f"/api/v2/players/{ids[2]}/similar?level=all").json()
+
+        assert olan["model"] == "mac12"
+        assert yok["model"] is None
+    finally:
+        conn.rollback()
+        with conn.cursor() as cur:
+            cur.execute("DELETE FROM core.players WHERE id = ANY(%s)", (ids,))
+        conn.commit()
+        conn.close()

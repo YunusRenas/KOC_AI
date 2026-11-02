@@ -525,6 +525,7 @@ export default {
       showAll: "Show all levels",
     },
     noSimilar: "No style profile: not enough minutes or detailed stats this season.",
+    similarModel: { sezon: "Based on season stats", mac12: "Based on the last 12 months of match data" },
     transfers: "Transfers",
     noTransfers: "No transfer records.",
     free: "free",

@@ -16,7 +16,7 @@
     en: "{rakip.ad} are in the league's {rakip.baski_dilimi:sira} percentile for winning the ball in the final third."
 
 - id: geride-bekleyen-rakip
-  baslik: {tr: "Rakip geride bekliyor", en: "They do not press"}
+  baslik: {tr: "Rakip önde baskı yapmıyor", en: "They do not press"}
   taraf: rakip
   durum: onayli
   yazar: claude

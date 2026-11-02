@@ -66,11 +66,20 @@ def mac12_veri(conn):
 
 
 def _bolge(zones, pitch_x, pitch_y):
-    if zones and zones.get("lanes") and zones.get("thirds"):
-        seritler, ucteler = zones["lanes"], zones["thirds"]
-        return [seritler["left"], seritler["center"], seritler["right"],
-                ucteler["own"], ucteler["middle"], ucteler["final"]]
-    return tm_bolgeleri(pitch_x, pitch_y)
+    zones = zones if isinstance(zones, dict) else {}
+    seritler = zones.get("lanes") or {}
+    ucteler = zones.get("thirds") or {}
+    degerler = [seritler.get("left"), seritler.get("center"), seritler.get("right"),
+                ucteler.get("own"), ucteler.get("middle"), ucteler.get("final")]
+
+    try:
+        sayilar = [float(d) for d in degerler]
+    except (TypeError, ValueError):
+        return tm_bolgeleri(pitch_x, pitch_y)
+
+    if not np.isfinite(sayilar).all():
+        return tm_bolgeleri(pitch_x, pitch_y)
+    return sayilar
 
 
 def mac12_matrisi(df, istatistikler):

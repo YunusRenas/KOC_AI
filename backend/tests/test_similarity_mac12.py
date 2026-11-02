@@ -52,3 +52,15 @@ def test_gomme_varsayilan_agirlik_degismedi():
     E1, b1 = gomme(M)
     E2, b2 = gomme(M, {"konum_x": KONUM_AGIRLIGI, "konum_y": KONUM_AGIRLIGI})
     assert b1 == b2 and np.allclose(E1, E2)
+
+
+@pytest.mark.parametrize("zones", [
+    {"lanes": {"center": 30, "right": 10}, "thirds": {"own": 20, "middle": 30, "final": 50}},
+    {"lanes": {"left": None, "center": 30, "right": 10}, "thirds": {"own": 20, "middle": 30, "final": 50}},
+    {"lanes": {"left": 60, "center": 30, "right": 10}, "thirds": {"own": 20, "middle": 30}},
+])
+def test_mac12_matrisi_eksik_bolge_konuma_doner(zones):
+    df = pd.DataFrame([_satir(1, 900, 8, zones=zones, x=0.17, y=0.74)])
+    M = mac12_matrisi(df, ISTAT)
+    assert M.loc[1, BOLGE_SUTUNLARI].tolist() == pytest.approx(tm_bolgeleri(0.17, 0.74))
+    assert not M.isna().any().any()

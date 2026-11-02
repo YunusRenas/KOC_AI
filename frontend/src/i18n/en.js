@@ -130,6 +130,8 @@ export default {
       formTitle: "{{date}} · {{league}}",
       heat: "Heat map",
       heatAria: "{{name}}, last 12 months heat map: {{count}} matches, attacking direction up",
+      heatMatches_one: "Touches from {{count}} match",
+      heatMatches_other: "Touches from {{count}} matches",
       noHeatmap: "No heat map for this league",
       empty: "No match data in the last 12 months",
       minMinutes: "Percentiles need at least {{min}} min (currently {{minutes}} min)",

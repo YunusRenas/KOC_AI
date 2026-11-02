@@ -74,6 +74,7 @@ function Isi({ veri, ad }) {
       <HeatMap grid={veri.heat.grid} cols={veri.heat.cols} rows={veri.heat.rows} count={veri.heat.matches}
                ariaLabel={t("compare.match.heatAria", { name: ad, count: veri.heat.matches })} className="mx-auto w-full max-w-[9rem]" />
       {metin && <p className="mt-1 text-center font-sans text-xs text-muted">{metin}</p>}
+      <p className="text-center font-sans text-xs text-muted">{t("compare.match.heatMatches", { count: veri.heat.matches })}</p>
     </div>
   );
 }

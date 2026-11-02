@@ -389,6 +389,61 @@ def get_player_match_profile(player_id: int):
     }
 
 
+@router.get("/{player_id}/profile-12m")
+def get_player_profile_12m(player_id: int):
+    """Son 12 ayın profili: 90 dk değerleri, yüzdelikler, lig kırılımı, ısı haritası, bölgeler, son maçlar."""
+
+    _oyuncu_var_mi(player_id)
+
+    conn = get_connection()
+
+    try:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute("SELECT id, name FROM core.players WHERE id = %s;", (player_id,))
+            oyuncu = cur.fetchone()
+            cur.execute(
+                "SELECT pp.*, c.name AS club_name FROM core.player_profile_12m pp "
+                "LEFT JOIN core.clubs c ON c.id = pp.club_id WHERE pp.player_id = %s;",
+                (player_id,),
+            )
+            s = cur.fetchone()
+
+        with conn.cursor() as cur:
+            recent = son_maclar(cur, player_id)
+    finally:
+        conn.close()
+
+    temel = {"ok": True, "player": {"id": oyuncu["id"], "name": oyuncu["name"]}, "min_minutes": ESIK_DAKIKA}
+
+    if s is None:
+        return {
+            **temel,
+            "coverage": {"stats": False, "heatmap": False},
+            "window": None, "competition": None, "competition_name": None, "club": None, "position_group": None,
+            "matches": None, "minutes": None, "peer_count": None,
+            "leagues": [], "stats": None, "heat": None, "zones": None, "recent": recent,
+        }
+
+    istatistikler = {k: v for k, v in (s["stats"] or {}).items() if v.get("p90") is not None}
+    heat = _isi_haritasi(s["heat"], None, s["heat_matches"])
+    heat = {k: v for k, v in heat.items() if k != "avg"} if heat else None
+
+    return {
+        **temel,
+        "coverage": {"stats": bool(istatistikler), "heatmap": heat is not None},
+        "window": {"start": s["window_start"].isoformat(), "end": s["window_end"].isoformat()},
+        "competition": s["competition_ref"], "competition_name": competition_name(s["competition_ref"]),
+        "club": {"id": s["club_id"], "name": s["club_name"]} if s["club_id"] is not None else None,
+        "position_group": s["position_group"], "matches": s["matches"], "minutes": s["minutes"],
+        "peer_count": s["peer_count"],
+        "leagues": [{**lig, "competition_name": competition_name(lig["competition_ref"])} for lig in s["leagues"] or []],
+        "stats": istatistikler,
+        "heat": heat,
+        "zones": s["zones"] if heat else None,
+        "recent": recent,
+    }
+
+
 LIG_ELO_FARKI = 100
 DEGER_KATI = 4
 

@@ -110,6 +110,16 @@ def test_pencere_sonu_en_son_mac(cur):
 
 
 @pytest.mark.db
+def test_pencere_sonu_dakikasiz_satiri_saymaz(cur):
+    o = _oyuncu(cur, "PD")
+    _stat(cur, o, 71200, tarih="2026-03-10")
+    _stat(cur, o, 71201, dakika=0.0, tarih="2026-10-01")
+    _stat(cur, o, 71202, dakika=None, tarih="2026-10-15")
+
+    assert pencere(cur, oyuncular=[o]) == (date(2025, 3, 10), date(2026, 3, 10))
+
+
+@pytest.mark.db
 def test_lig_degistiren_oyuncu(cur):
     akranlar = _akranlar(cur, 5)
     x = _oyuncu(cur, "LD")

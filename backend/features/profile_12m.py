@@ -36,7 +36,7 @@ def pencere(cur, oyuncular=None):
     """(window_start, window_end): bitiş = istatistiklerdeki en son maç tarihi, başlangıç 365 gün öncesi."""
 
     cur.execute(
-        "SELECT max(date) FROM core.match_player_stats WHERE player_id IS NOT NULL "
+        "SELECT max(date) FROM core.match_player_stats WHERE player_id IS NOT NULL AND minutes > 0 "
         "AND (%(o)s::bigint[] IS NULL OR player_id = ANY(%(o)s));",
         {"o": oyuncular},
     )

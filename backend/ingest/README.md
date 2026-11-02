@@ -66,6 +66,12 @@ sıfırla doldurulmaz.
 dakika ve pozisyonunda en az 5 akran olan oyuncular için 21x14 ızgara profili üretir.
 `python -m ingest.dogrula` 5. bölümde lig başı kapsamı ve oyuncu eşleşme oranını gösterir.
 
+`features.profile_12m` adımı hemen ardından çalışır (sıra: `features.match_profile` →
+`features.profile_12m` → `ml.similarity`): son 12 aydaki bütün ligleri toplayıp oyuncu başına
+`core.player_profile_12m` satırı yazar. Benzerlik eğitimi (`ml.similarity`) diğer ML modelleri gibi
+tarama sonrası adım olarak kalır, haftalık zincire eklenmez. `dogrula` 6. bölümde pencere sonunun
+son maç tarihine eşit olduğunu ve yüzdeliklerin 0-100 aralığında kaldığını denetler.
+
 ## Kaldığı yerden devam
 
 İndirilen her sayfa `data_lake/cache/` altına yazılır. Kadro sayfaları 3-6 gün,

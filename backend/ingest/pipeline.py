@@ -22,7 +22,7 @@ import sys
 from datetime import datetime
 
 from db import get_connection
-from features import match_profile
+from features import match_profile, profile_12m
 from ingest import kaggle_loader, kaggle_tm, loader, match_loader
 from ingest.fotmob import collector as fotmob
 from ingest.fotmob import fixtures as fotmob_fikstur
@@ -121,6 +121,7 @@ def haftalik(league_keys=None, kaynaklar=("tm", "fm")):
 
         _guvenli("maç verisi yükleme", match_loader.calistir)
         _guvenli("maç profili", match_profile.calistir)
+        _guvenli("12 ay profili", profile_12m.calistir)
 
     # Brifing olayları (8.6): tüm oyuncuların fotoğrafı yenisiyle karşılaştırılır
     _guvenli("olay üretici", _olay_uret)

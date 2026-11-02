@@ -8,6 +8,7 @@ Plan doğrulama maddelerini kontrol eder:
   3. Kaynaklar arası eşleşme oranı (FotMob ↔ Transfermarkt)
   4. Veri tazeliği (son başarılı çalışmalar) ve hatalı çalışmalar
   5. Sakatlık ve sezon istatistiği kapsamı
+  6. Son 12 ay profili (pencere güncel mi, yüzdelikler 0-100 mi)
 Her madde GEÇTİ / UYARI / KALDI olarak işaretlenir; kaynağın hiç sunmadığı veriler
 (ör. FotMob'un kadro yayınlamadığı takımlar) hata değil BİLGİ olarak gösterilir.
 
@@ -198,6 +199,43 @@ def istatistik_degerlendir(key, k):
     return []
 
 
+def profil_12m_kapsami(cur):
+    """core.player_profile_12m: satır sayısı, pencere sonu, en son maç, geçersiz yüzdelik, lig başı 450+ dk."""
+
+    cur.execute(
+        """
+        SELECT count(*), max(window_end),
+               (SELECT max(date) FROM core.match_player_stats WHERE minutes > 0),
+               (SELECT count(*) FROM core.player_profile_12m p, jsonb_each(p.stats) AS e
+                WHERE (e.value->>'percentile')::float NOT BETWEEN 0 AND 100)
+        FROM core.player_profile_12m;
+        """
+    )
+    satir, window_end, son_mac, yuzdelik_disi = cur.fetchone()
+    cur.execute(
+        "SELECT competition_ref, count(*) FROM core.player_profile_12m "
+        "WHERE minutes >= 450 GROUP BY competition_ref ORDER BY competition_ref;"
+    )
+    return {"satir": satir, "window_end": window_end, "son_mac": son_mac,
+            "yuzdelik_disi": yuzdelik_disi, "lig_esik": {r[0]: r[1] for r in cur.fetchall()}}
+
+
+def profil_12m_degerlendir(k):
+    if not k["satir"]:
+        return [("fail", "12 ay profili tablosu boş")]
+
+    sonuc = []
+
+    if k["window_end"] != k["son_mac"]:
+        sonuc.append(("fail", f"12 ay profili eski: pencere sonu {k['window_end']}, son maç {k['son_mac']}"))
+
+    if k["yuzdelik_disi"]:
+        sonuc.append(("fail", f"{k['yuzdelik_disi']} yüzdelik değeri 0-100 dışında"))
+
+    sonuc += [("info", f"{lig}: 450+ dk oyuncu {n}") for lig, n in k["lig_esik"].items()]
+    return sonuc
+
+
 def main():
     conn = get_connection()
     sonuclar = []
@@ -267,6 +305,17 @@ def main():
                 print(f"{key:<6}{k['mac']:>6}{k['istatistik_mac']:>8}{k['isi_mac']:>6}"
                       f"{(f'{oran:.0%}' if oran is not None else '—'):>9}")
                 sonuclar += istatistik_degerlendir(key, k)
+
+            print("\n== 6. Son 12 ay profili ==")
+            k12 = profil_12m_kapsami(cur)
+            print(f"satır {k12['satir']}, pencere sonu {k12['window_end']}, son maç {k12['son_mac']}, "
+                  f"yüzdelik dışı {k12['yuzdelik_disi']}")
+            print(f"{'lig':<6}{'450+ dk':>9}")
+
+            for lig, n in k12["lig_esik"].items():
+                print(f"{lig:<6}{n:>9}")
+
+            sonuclar += profil_12m_degerlendir(k12)
     finally:
         conn.close()
 

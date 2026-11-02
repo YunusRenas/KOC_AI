@@ -1,8 +1,10 @@
+from datetime import date
+
 import pytest
 
 from ingest.dogrula import (
     istatistik_degerlendir, kaynakta_olmayanlar_satiri, lig_degerlendir, lig_kapsami,
-    mac_istatistik_kapsami,
+    mac_istatistik_kapsami, profil_12m_degerlendir,
 )
 
 
@@ -102,3 +104,30 @@ def test_mac_istatistik_kapsami_lig_basina_sayilari_verir():
     assert rapor
     for k in rapor.values():
         assert set(k) == {"mac", "istatistik_mac", "isi_mac", "eslesme"}
+
+
+def k12(**degerler):
+    k = {"satir": 9000, "window_end": date(2026, 11, 1), "son_mac": date(2026, 11, 1),
+         "yuzdelik_disi": 0, "lig_esik": {}}
+    return {**k, **degerler}
+
+
+def test_profil_12m_bos_tablo_kaldi():
+    assert profil_12m_degerlendir(k12(satir=0, window_end=None))[0][0] == "fail"
+
+
+def test_profil_12m_eski_pencere_kaldi():
+    sonuc = profil_12m_degerlendir(k12(window_end=date(2026, 10, 25)))
+    fail = [m for d, m in sonuc if d == "fail"]
+    assert fail and "2026-10-25" in fail[0] and "2026-11-01" in fail[0]
+
+
+def test_profil_12m_yuzdelik_disi_kaldi():
+    assert any(d == "fail" for d, _ in profil_12m_degerlendir(k12(yuzdelik_disi=3)))
+
+
+def test_profil_12m_saglam_bilgi_satirlari():
+    sonuc = profil_12m_degerlendir(k12(lig_esik={"ENG1": 310, "TUR2": 250}))
+    assert not any(d == "fail" for d, _ in sonuc)
+    assert ("info", "ENG1: 450+ dk oyuncu 310") in sonuc
+    assert ("info", "TUR2: 450+ dk oyuncu 250") in sonuc

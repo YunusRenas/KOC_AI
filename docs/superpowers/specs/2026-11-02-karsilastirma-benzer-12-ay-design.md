@@ -1,6 +1,6 @@
 # 8.7d — Karşılaştırma + benzer oyuncu: son 12 ayın maç verisi
 
-Tarih: 2026-11-02 · Durum: kullanıcı onayı bekliyor · Dal: `karsilastir-benzer-8-7d`
+Tarih: 2026-11-02 · Durum: uygulandı (2026-11-02, kullanıcı kabulü; 8.7d kapandı) · Dal: `karsilastir-benzer-8-7d`
 
 ## 1. Amaç
 
@@ -176,3 +176,15 @@ Frontend: yeni bileşen için `npm test` (saf yardımcılar: satır seçimi, en 
 - Lig gücüne göre 90 dk düzeltmesi (kullanıcı kararı).
 - Autoencoder (Aşama 9; bu özelliklerle sonra).
 - Asistanın yeni 12 ay verisini kullanması (asistan 8.7c'de bu sezonun maç profilini kullanıyor; gerekirse 8.8 sonrası).
+
+## 9. Kabul notları (2026-11-02)
+
+- `features.profile_12m`: 10.823 oyuncu; `dogrula` 0 KALDI, 0 UYARI.
+- `ml.similarity`: ortak kümede alt mevki uyumu (en benzer 5) ATT %79,5 / MID %59,7 / DEF %93,7 (`sezon`: %68,9 / %48,5 / %88,7);
+  TUR2 333 oyuncuyla kapsamda. **Kullanıcı kararı: kazanan `mac12`** (`models/similarity.json` `winner`).
+- Uygulamada spec'ten sapma: ısı haritası olmayan oyuncunun bölgesi, aynı gruptaki aynı alt mevkideki ısılı oyuncuların
+  ortalamasından (yetmezse saha hücresi ortalaması, en son Transfermarkt koordinatı); düz koordinat ölçeği ısı haritasıyla uyuşmuyordu.
+- Açık iyileştirme adayı: ısı haritası olmayan 7 ligin oyuncuları `mac12`'de birbirine kümeleniyor (forvette en benzer 5'in
+  %77'si yine ısısız; taban %24, `sezon` modelinde %48).
+- Ekran kabulü: Saka–Mbappé, Osimhen–TUR2 forvetleri, iki kaleci, TR/EN, 1280 px ve telefon (kullanıcı); profil sayfası benzer
+  listesi ve model notu.

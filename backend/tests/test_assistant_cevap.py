@@ -276,6 +276,35 @@ def test_rakip_oyun_kurucu_en_buyuk_pas_payi():
     assert en.startswith("Juergen Elitim runs Bursaspor's game: 14% of passes, 1.5 chances created per 90.")
 
 
+def test_rakip_oyun_kurucu_belirgin_degil():
+    # en büyük pay taktik kuralının eşiğinin (%12) altında: "kuruyor" denmez (kabul 2026-11-02, Trabzonspor %7)
+    dar = [{"player_id": 3, "name": "Mohamed Salah", "pass_share": 7, "chances_created": 3.7},
+           {"player_id": 4, "name": "Wagner Pina", "pass_share": 6, "chances_created": 0.8}]
+    tr = cevapla(ct("opponent_play", oyun(dokunus=0, pasorler=dar), "oyun_kurucu"), "tr")["text"]
+    assert tr == ("Bursaspor'da belirgin bir oyun kurucu yok; pas en çok Mohamed Salah'tan geçiyor "
+                  "(pasların %7'si, 90 dakikada 3,7 pozisyon). Sonra: Wagner Pina.")
+    en = cevapla(ct("opponent_play", oyun(dokunus=0, pasorler=dar), "oyun_kurucu"), "en")["text"]
+    assert en == ("Bursaspor have no clear playmaker; most passes go through Mohamed Salah "
+                  "(7% of passes, 3.7 chances created per 90). Next: Wagner Pina.")
+    # eşik dahil: %12 kuruyor sayılır
+    sinir = [{"player_id": 3, "name": "Mohamed Salah", "pass_share": 12, "chances_created": 3.7}]
+    assert "oyununu Mohamed Salah kuruyor" in cevapla(ct("opponent_play", oyun(dokunus=0, pasorler=sinir),
+                                                         "oyun_kurucu"), "tr")["text"]
+
+
+def test_oyun_ozeti_belirgin_kurucu_yoksa_yazmaz():
+    dar = [{"player_id": 3, "name": "Mohamed Salah", "pass_share": 7, "chances_created": 3.7}]
+    r = {"club": {"id": 177, "name": "Bursaspor"},
+         "analysis": {"summary": {"matches": 10, "w": 5, "d": 3, "l": 2, "goals_for": 15, "goals_against": 9,
+                                  "coach": None}, "formations": [], "probable_xi": None, "key_players": [],
+                      "goal_timing": {"bins": [], "scored": [], "conceded": []}, "goal_types": {}},
+         "unavailable": [], "play": oyun(pasorler=dar)}
+    assert cevapla(c("team_analysis", r), "tr")["text"].endswith(
+        "Oyun yapısı: 4-2-3-1, sol kanat ağırlıklı, önde oynuyor, belirgin oyun kurucu yok.")
+    assert cevapla(c("team_analysis", r), "en")["text"].endswith(
+        "Playing style: 4-2-3-1, left-leaning, plays high, no clear playmaker.")
+
+
 def test_rakip_zayif_halka():
     assert cevapla(ct("opponent_play", oyun(), "zayif_halka"), "tr")["text"] == \
         ("Bursaspor'un zayıf halkaları: Eyüp Akcan (hava topu, yüzdelik 1), "
@@ -349,3 +378,23 @@ def test_takim_cevabina_oyun_ozeti_eklenir():
     assert tr.endswith("Oyun yapısı: 4-2-3-1, sol kanat ağırlıklı, önde oynuyor, oyunu Juergen Elitim kuruyor.")
     en = cevapla(c("team_analysis", r), "en")["text"]
     assert en.endswith("Playing style: 4-2-3-1, left-leaning, plays high, Juergen Elitim runs the game.")
+
+
+def test_oyun_kurucu_esigi_kuralla_ayni():
+    import re
+    from pathlib import Path
+
+    import yaml
+
+    from assistant.cevap import OYUN_KURUCU_PAY
+
+    kurallar = yaml.safe_load((Path(__file__).resolve().parents[1] / "taktik/kurallar/oyun_yapisi.yaml")
+                              .read_text(encoding="utf-8"))
+    kosul = next(k["kosul"] for k in kurallar if k["id"] == "oyun-kurucuyu-kapat")
+    assert float(re.search(r"oyun_kurucu_pas_payi >= ([\d.]+)", kosul).group(1)) * 100 == OYUN_KURUCU_PAY
+
+
+def test_ek_ayrilma():
+    assert ek("Mohamed Salah", "den") == "Mohamed Salah'tan"
+    assert ek("Juergen Elitim", "den") == "Juergen Elitim'den"
+    assert ek("Lincoln", "den") == "Lincoln'dan"

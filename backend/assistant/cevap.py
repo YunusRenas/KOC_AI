@@ -46,7 +46,7 @@ def _say(n, tekil, cogul=None):
 
 
 def ek(ad, tur):
-    """tur: "de" (bulunma), "in" (ilgi), "e" (yönelme), "si" (iyelik: golün %40'ı)."""
+    """tur: "de" (bulunma), "den" (ayrılma), "in" (ilgi), "e" (yönelme), "si" (iyelik: golün %40'ı)."""
 
     soz = _okunus(ad)
     unluler = [h for h in soz if h in _KALIN | _INCE]
@@ -57,6 +57,8 @@ def ek(ad, tur):
 
     if tur == "de":
         govde = ("t" if son_harf in _SERT else "d") + iki
+    elif tur == "den":
+        govde = ("t" if son_harf in _SERT else "d") + iki + "n"
     elif tur == "in":
         govde = ("n" if unluyle_biter else "") + dort + "n"
     elif tur == "e":
@@ -695,6 +697,7 @@ VERI_YOK = {"tr": {"fixtures_not_collected": "Fikstür verisi henüz toplanmadı
 # ---------------- 8.7c: rakip oyunu ve oyuncu maç profili ----------------
 # Eşikler taktik kurallarıyla aynı (kurallar/oyun_yapisi.yaml): kanat farkı 4 puan, önde blok farkı ≥ 1, derin ≤ −10.
 KANAT_FARK, BLOK_ONDE, BLOK_DERIN = 4, 1, -10
+OYUN_KURUCU_PAY = 12          # oyun-kurucuyu-kapat: pas payı ≥ %12; altında "belirgin oyun kurucu yok"
 
 ZAYIF_SINYAL = {"tr": {"dribbled_past": "çalımla geçiliyor", "dispossessed": "topa dokunuşuna göre top kaybı",
                        "aerial_lost": "hava topu", "ground_lost": "yer ikilisi"},
@@ -808,12 +811,16 @@ def _rakip_oyunu(r, dil, konu):
                     "link": link}
         sonra = ", ".join(p["name"] for p in digerleri[:2])
         poz = ondalik(kurucu.get("chances_created"), dil, 1)
+        belirgin = kurucu["pass_share"] >= OYUN_KURUCU_PAY
         if tr:
-            metin = (f"{ad} oyununu {kurucu['name']} kuruyor: pasların %{ek(kurucu['pass_share'], 'si')}, "
-                     f"90 dakikada {poz} pozisyon." + (f" Sonra: {sonra}." if sonra else ""))
+            sayilar = f"pasların %{ek(kurucu['pass_share'], 'si')}, 90 dakikada {poz} pozisyon"
+            metin = (f"{ad} oyununu {kurucu['name']} kuruyor: {sayilar}." if belirgin else
+                     f"{ek(ad, 'de')} belirgin bir oyun kurucu yok; pas en çok {ek(kurucu['name'], 'den')} "
+                     f"geçiyor ({sayilar}).") + (f" Sonra: {sonra}." if sonra else "")
         else:
-            metin = (f"{kurucu['name']} runs {ad}'s game: {kurucu['pass_share']}% of passes, "
-                     f"{poz} chances created per 90." + (f" Next: {sonra}." if sonra else ""))
+            sayilar = f"{kurucu['pass_share']}% of passes, {poz} chances created per 90"
+            metin = (f"{kurucu['name']} runs {ad}'s game: {sayilar}." if belirgin else
+                     f"{ad} have no clear playmaker; most passes go through {kurucu['name']} ({sayilar}).") +                 (f" Next: {sonra}." if sonra else "")
         return {"text": metin, "link": link}
 
     # zayıf halka
@@ -844,8 +851,10 @@ def _oyun_ozeti(play, dil):
         parcalar.append({"onde": "önde oynuyor", "derin": "derin blokta", "orta": "orta blokta"}[b] if tr
                         else {"onde": "plays high", "derin": "sits deep", "orta": "mid block"}[b])
     kurucu, _ = _oyun_kurucu(play.get("playmakers"))
-    if kurucu:
+    if kurucu and kurucu["pass_share"] >= OYUN_KURUCU_PAY:
         parcalar.append(f"oyunu {kurucu['name']} kuruyor" if tr else f"{kurucu['name']} runs the game")
+    elif kurucu:
+        parcalar.append("belirgin oyun kurucu yok" if tr else "no clear playmaker")
     if not parcalar:
         return ""
     return ("Oyun yapısı: " if tr else "Playing style: ") + ", ".join(parcalar) + "."

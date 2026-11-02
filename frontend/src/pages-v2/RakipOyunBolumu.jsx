@@ -106,33 +106,33 @@ export function KilitPasorler({ q }) {
       {(v) => {
         if (!v.playmakers.length) return <Empty>{t("opponent.play.noPlaymakers")}</Empty>;
         const xa = v.playmakers.some((p) => p.xa != null);
-        const th = "py-2 pr-3 text-right font-medium";
+        const th = "py-2 pl-2 text-right align-bottom font-medium leading-tight";
 
         return (
           <div className="overflow-x-auto">
             <Kapsam yapilan={v.based_on.stats} istenen={v.based_on.requested} />
-            <table className="w-full min-w-[30rem] text-left text-sm">
+            <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-line-strong text-xs text-muted">
-                  <th scope="col" className="py-2 pr-3 font-medium">{t("opponent.play.colPlayer")}</th>
+                  <th scope="col" className="py-2 align-bottom font-medium">{t("opponent.play.colPlayer")}</th>
                   <th scope="col" className={th}>{t("opponent.play.colMinutes")}</th>
                   <th scope="col" className={th}>{t("opponent.play.colChances")}</th>
                   <th scope="col" className={th}>{t("opponent.play.colFinalThird")}</th>
                   {xa && <th scope="col" className={th}>{t("opponent.play.colXa")}</th>}
                   <th scope="col" className={th}>{t("opponent.play.colPassPct")}</th>
-                  <th scope="col" className="py-2 text-right font-medium">{t("opponent.play.colPassShare")}</th>
+                  <th scope="col" className={th}>{t("opponent.play.colPassShare")}</th>
                 </tr>
               </thead>
               <tbody>
                 {v.playmakers.map((p) => (
                   <tr key={p.player_id ?? p.name} className="border-b border-line">
-                    <td className="py-2 pr-3"><OyuncuAdi o={p} /></td>
-                    <td className="num py-2 pr-3 text-right">{f.sayi(p.minutes)}</td>
-                    <td className="num py-2 pr-3 text-right">{f.ondalik(p.chances_created, 2)}</td>
-                    <td className="num py-2 pr-3 text-right">{f.ondalik(p.passes_final_third, 1)}</td>
-                    {xa && <td className="num py-2 pr-3 text-right">{f.ondalik(p.xa, 2)}</td>}
-                    <td className="num py-2 pr-3 text-right">{f.yuzde(p.pass_pct)}</td>
-                    <td className="num py-2 text-right">{f.yuzde(p.pass_share)}</td>
+                    <td className="py-2"><OyuncuAdi o={p} /></td>
+                    <td className="num py-2 pl-2 text-right">{f.sayi(p.minutes)}</td>
+                    <td className="num py-2 pl-2 text-right">{f.ondalik(p.chances_created, 2)}</td>
+                    <td className="num py-2 pl-2 text-right">{f.ondalik(p.passes_final_third, 1)}</td>
+                    {xa && <td className="num py-2 pl-2 text-right">{f.ondalik(p.xa, 2)}</td>}
+                    <td className="num py-2 pl-2 text-right">{f.yuzde(p.pass_pct)}</td>
+                    <td className="num py-2 pl-2 text-right">{f.yuzde(p.pass_share)}</td>
                   </tr>
                 ))}
               </tbody>

@@ -37,6 +37,7 @@ DL_DIZIN = MODEL_DIR / "intent_dl"
 GELISTIRME = Path(__file__).resolve().parents[2] / "docs" / "asistan_gelistirme_seti.json"
 ETIKETLER = list(NIYETLER)
 HEDEF_KESINLIK = 0.95
+KULLANILAN_ESIK = 0.0
 
 
 # ---------------- veri ----------------
@@ -285,18 +286,21 @@ def olc(model, test, gelistirme):
         "test_report": classification_report(gercek, tahmin, output_dict=True, zero_division=0),
     }
 
-    # Güven eşiği: kabul edilenlerin HEDEF_KESINLIK kadarı doğru olacak en düşük eşik
+    # Bilgi için: kabul edilenlerin HEDEF_KESINLIK kadarı doğru olacak en düşük eşik
     maks = p.max(axis=1)
     dogru = np.array(tahmin) == np.array(gercek)
-    esik = 0.0
+    esik_hedef = None
     for t in np.round(np.arange(0.0, 0.96, 0.05), 2):
         kabul = maks >= t
         if kabul.sum() and dogru[kabul].mean() >= HEDEF_KESINLIK:
-            esik = float(t)
+            esik_hedef = float(t)
             break
-    kabul = maks >= esik
-    sonuc |= {"threshold": esik, "coverage_at_threshold": round(float(kabul.mean()), 4),
-              "precision_at_threshold": round(float(dogru[kabul].mean()), 4) if kabul.any() else None}
+    # Kullanılan eşik sabit (kullanıcı kararı 2026-11-02): asistan her soruya cevap verir; yanlış niyette
+    # "şunu mu demek istediniz" alternatifleri zaten gösteriliyor. Hedef eşik 0,8'de soruların ~%46'sı geri sorulurdu.
+    kabul = maks >= KULLANILAN_ESIK
+    sonuc |= {"threshold": KULLANILAN_ESIK, "coverage_at_threshold": round(float(kabul.mean()), 4),
+              "precision_at_threshold": round(float(dogru[kabul].mean()), 4) if kabul.any() else None,
+              "threshold_for_target_precision": esik_hedef}
 
     if gelistirme:
         gp = model.olasilik([m for m, _, _ in gelistirme])
@@ -358,7 +362,9 @@ görüldüğü için bu sayı iyimserdir; asıl ölçüm kullanıcının yeni, g
 
 Güven eşiği {k['threshold']}: test setinde soruların %{k['coverage_at_threshold'] * 100:.1f}'i kabul edilir,
 kabul edilenlerin %{(k['precision_at_threshold'] or 0) * 100:.1f}'i doğru. Eşiğin altındaki sorularda asistan
-"anlamadım" der ve en olası iki niyeti öneri olarak sunar.
+"anlamadım" der ve en olası iki niyeti öneri olarak sunar. Eşik bilerek düşük tutuluyor (kullanıcı kararı
+2026-11-02): kabul edilenlerin %{HEDEF_KESINLIK * 100:.0f}'i doğru olsun diye gereken eşik
+{k.get('threshold_for_target_precision')} olurdu ve asistan çok sık geri sorardı.
 
 ### Sınıf bazında (kazanan, test)
 | Niyet | Kesinlik | Duyarlılık | F1 |
@@ -463,4 +469,5 @@ class NiyetTahmincisi:
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")      # konsol cp1254 iken "→" yazdırma hatası
     main(sys.argv[1:])

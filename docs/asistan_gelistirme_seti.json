@@ -29,7 +29,7 @@
     {"no": 26, "metin": "İrfan Can Kahveci oyuncusunun topu verimli dikine kullanma yüzdesi.", "niyet": "player_stats", "kapsam": "kısmi"},
     {"no": 27, "metin": "Arda Güler oyuncusunun hatlar arsı delici pas verme miktarı.", "niyet": "player_stats", "kapsam": "tam (A seviyesi liglerde)"},
     {"no": 28, "metin": "Kerem Aktürkoğlu oyuncusunun pas analizini yap.", "niyet": "player_stats", "kapsam": "kısmi"},
-    {"no": 29, "metin": "Mbappe oyuncusnun ısı haritasını çıkar .", "niyet": "out_of_scope", "kapsam": "yok (ısı haritası 8.7'de eklenecek)"},
+    {"no": 29, "metin": "Mbappe oyuncusnun ısı haritasını çıkar .", "niyet": "player_stats", "kapsam": "tam (8.7a ısı haritası; FotMob'un yayımladığı liglerde)"},
     {"no": 30, "metin": "Fenerbahçe son oynadığı maçtan dizlişlerini alarak pozisyon ortalamsı çıkar ortalamasını çıkar.", "niyet": "team_analysis", "kapsam": "kısmi"}
   ]
 }

@@ -193,18 +193,33 @@ NIYETLER = {
     ],
     "out_of_scope": [
         "[avrupa|dünya] liglerinde [başarı|puan] sırasında ilk [5|10] takım [kim|hangileri]",
-        "en çok koşan [takım|oyuncu] [kim|hangisi] [sıralama|]", "{O}'nun [ısı haritası|heatmap] [göster|ver]",
+        "en çok koşan [takım|oyuncu] [kim|hangisi] [sıralama|]",
         "{K}'nin taraftar sayısı", "{K} [ne zaman|hangi yıl] kuruldu", "[şampiyonlar ligini|ligi] kim kazanır",
         "ligin puan tablosu", "{O}'nun sosyal medya hesabı", "[maçı|maçları] nereden izleyebilirim",
         "yarın hava nasıl olacak", "bugün hangi maçlar var tv'de", "bahis için kupon öner",
         "en iyi iddaa tahmini", "{O}'nun kız arkadaşı kim", "{O}'nun maaşı ne kadar", "{O} nerede yaşıyor",
         "transfer dedikoduları neler", "{K}'nin başkanı kim", "{K}'nin stadyumu kaç kişilik", "{K} kaç kere şampiyon oldu",
-        "dünya kupasını kim kazanır", "en iyi pizza tarifi", "bana şiir yaz", "{O}'nun ısı haritasını çıkar",
+        "dünya kupasını kim kazanır", "en iyi pizza tarifi", "bana şiir yaz",
         "avrupada en çok koşan takım hangisi", "{K}'nin koşu mesafesi", "puan durumunu göster", "ligin gol kralı kim",
         "hakemin performansı nasıldı", "{K}'nin bütçesi ne kadar", "{K} hisseleri yükselir mi", "maç bileti nasıl alırım",
         "avrupa liglerinde ilk 5'teki takımların oyun felsefeleri", "var kararları doğru muydu",
         "what's the weather tomorrow", "write me a poem", "who is {O}'s girlfriend", "show the league table",
         "how much does {O} earn", "betting tips for tonight",
+        # 8.7c: çeşitlendirme (başka spor, genel bilgi, kural, ticari, kişisel, yayın, federasyon)
+        "[basketbol|voleybol|tenis] maçlarının sonuçları", "{K}'nin basketbol takımı bu sezon nasıl",
+        "formula 1 yarışını kim kazandı", "bana bir [fıkra|hikaye] anlat", "[python|excel] [kodu|formülü] yaz",
+        "bu [metni|cümleyi] [ingilizceye|türkçeye] çevir", "bugün [dolar|euro] kaç lira",
+        "akşam yemeğinde ne pişireyim", "antrenörlük [lisansı|belgesi] nasıl alınır",
+        "[uefa|tff] lisans kursuna nasıl başvururum", "{K}'nin forma[sını|] nereden alırım", "{K} forması kaç para",
+        "{K}'nin [marşı|logosu|kuruluş hikayesi]", "{O}'nun [instagram|twitter] takipçi sayısı",
+        "{O} hangi [arabayı|evi] aldı", "{O}'nun menajeri kim", "derbiyi hangi kanal [veriyor|yayınlıyor]",
+        "maçın canlı yayın linki", "tff başkanı kim", "federasyon seçimi ne zaman",
+        "[ofsayt|penaltı|el] kuralını açıkla", "geçen haftaki maçın hakemi kimdi", "stadyuma nasıl giderim",
+        "kadın futbol ligi ne zaman başlıyor", "bilgisayarım neden yavaş", "bana bir film öner",
+        "tell me a joke", "translate this to turkish", "who won the formula 1 race", "recommend a good movie",
+        "how do i get a coaching licence", "explain the offside rule", "where can i buy a {K} shirt",
+        "how many followers does {O} have", "who is {O}'s agent", "which channel shows the derby",
+        "what is the dollar rate today",
     ],
 }
 
@@ -241,8 +256,53 @@ ADSIZ = {
     ],
     "team_analysis": [
         "hangi dizilişle oynuyor", "nasıl bir taktikle karşımıza çıkacak", "how do they play",
+        "hangi kanattan atak yapıyor", "oyunu kim kuruyor", "zayıf halkası kim", "önde mi basıyor",
     ],
 }
+ADSIZ["player_stats"] = ADSIZ["player_stats"] + [
+    "son maçlarda nasıl", "sahada hangi bölgede oynuyor", "ısı haritasını göster", "liginde kaçıncı",
+]
+
+# 8.7c: aynı niyetlerin yeni konuları (asistan.konu seçer); test soruları (tests/test_assistant_konu.py) birebir yazılmaz
+KONU_SABLONLARI = {
+    "team_analysis": [
+        # kanat
+        "{K} daha çok hangi [taraftan|kanattan] atak yapıyor", "{K} [sol|sağ] kanadı mı kullanıyor",
+        "{K}'nin hücumları hangi kanattan geliyor", "{K} ataklarını [soldan|sağdan] mı geliştiriyor",
+        "{K} hangi tarafı daha çok kullanıyor", "which side does {K} attack down", "does {K} play down the [left|right]",
+        # blok
+        "{K} geride mi bekliyor", "{K} [yüksek|önde] [baskı|blok] mu yapıyor", "{K} derin blokta mı oynuyor",
+        "{K}'nin savunma hattı [yüksek|derin] mi", "{K} kendi yarı sahasına mı çekiliyor", "does {K} sit deep",
+        "does {K} press high",
+        # oyun kurucu
+        "{K}'de pasları kim dağıtıyor", "{K}'nin oyun kurucusu kim", "{K}'de oyunu [yönlendiren|kuran] oyuncu kim",
+        "{K}'nin pas trafiği kimden geçiyor", "{K}'de topu kim dağıtıyor", "who runs the game for {K}",
+        "who is {K}'s main passer",
+        # zayıf halka
+        "{K}'nin en zayıf oyuncusu kim", "{K}'de kime yüklenelim", "{K}'nin savunmada açık veren oyuncusu kim",
+        "{K}'nin zayıf noktası ne", "{K}'de hangi oyuncu [top kaybediyor|hava toplarında zayıf]",
+        "who is the weak link at {K}", "where is {K} vulnerable",
+    ],
+    "player_stats": [
+        # form
+        "{O} son maçlarda nasıl", "{O}'nun son [3|5|10] maçtaki performansı", "{O} son haftalarda formda mı",
+        "{O}'nun son maçlardaki reytingleri", "{O} son [5|10] maçta kaç dakika oynadı",
+        "how has {O} played in the last [5|10] games", "{O}'s form lately",
+        # yüzdelik
+        "{O} 90 dakika başına kaç top kazanıyor, liginde kaçıncı", "{O}'nun 90 dakikadaki [pas|şut|orta] sayısı ligine göre nasıl",
+        "{O} ligindeki aynı mevkideki oyunculara göre [nasıl|kaçıncı]", "{O}'nun yüzdelik dilimleri",
+        "{O} 90 dk'da kaç [kilit pas|top çalma] yapıyor", "{O} per 90 [passes|shots] percentile",
+        "how does {O} compare to the league per 90",
+        # saha
+        "{O} hangi bölgede oynuyor", "{O}'nun [ısı haritasını|heatmap'ini] [göster|çıkar|ver]", "{O} ısı haritası nasıl",
+        "{O} sahanın [hangi bölgesinde|neresinde] [top alıyor|görev yapıyor|bulunuyor]", "{O}'nun sahadaki bölgeleri", "{O} sahada [hangi kanatta|nerelerde] topla buluşuyor",
+        "{O} daha çok sahanın hangi tarafında", "{O} hücum bölgesinde ne kadar topla buluşuyor", "show {O}'s heatmap",
+        "which side of the pitch does {O} play on",
+    ],
+}
+for _niyet, _sablonlar in KONU_SABLONLARI.items():
+    NIYETLER[_niyet] = NIYETLER[_niyet] + _sablonlar
+
 for _niyet, _sablonlar in ADSIZ.items():
     NIYETLER[_niyet] = NIYETLER[_niyet] + _sablonlar
 

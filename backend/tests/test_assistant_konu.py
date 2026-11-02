@@ -14,7 +14,7 @@ YENI_SORULAR = [
     ("Trabzonspor'un zayıf halkası kim", "team_analysis", "zayif_halka"),
     ("which wing does Arsenal attack from", "team_analysis", "kanat"),
     ("who is Bursaspor's playmaker", "team_analysis", "oyun_kurucu"),
-    ("Icardi son 5 maçta nasıl", "player_stats", "form"),
+    ("Osimhen son 5 maçta nasıl", "player_stats", "form"),   # Icardi veritabanında yok
     ("Elitim 90 dakikada kaç pas atıyor liginde kaçıncı", "player_stats", "yuzdelik"),
     ("Saka sahanın neresinde oynuyor", "player_stats", "saha"),
     ("Saka'nın ısı haritası", "player_stats", "saha"),
@@ -55,3 +55,19 @@ def test_nerede_oynuyor_saha_konusu_degil():
     # "nerede oynuyor" kulübü sorar (player_profile); saha konusu yalnız "sahanın neresinde / bölge / ısı haritası"
     assert oyuncu_konusu(normalize("Saka nerede oynuyor")) is None
     assert oyuncu_konusu(normalize("where does Saka play")) is None
+
+
+@pytest.mark.db
+@pytest.mark.parametrize("soru, niyet, konu", YENI_SORULAR)
+def test_yeni_sorular_modelle(soru, niyet, konu):
+    """Eğitilmiş niyet modeli + gerçek ad çözümü: doğru niyet ve doğru konu (8.7c kabul ölçütü)."""
+
+    from ml.common import MODEL_DIR
+
+    if not (MODEL_DIR / "intent_model.json").exists():
+        pytest.skip("Niyet modeli yok")
+    from assistant.asistan import sor
+
+    c = sor(soru)
+    assert c.intent == niyet, (soru, c.intent, c.alternatives)
+    assert c.params.get("topic") == konu, (soru, c.tool, c.params)

@@ -1,18 +1,19 @@
-"""Benzer oyuncu: oyun profiline göre en yakın oyuncular.
+"""Benzer oyuncu: oyun profiline göre en yakın oyuncular, iki modelle.
 
 Kullanım:  python -m ml.similarity [--kazanan sezon|mac12]
 
-Profil (pozisyon grubu başına):
-  - FotMob güncel sezon istatistiklerinin yüzdelik dilimleri (aynı pozisyondakilere göre, 90 dk başına)
-  - Ana pozisyonun saha koordinatı (sol/sağ, ileri/geri) — rolü ayırt eder
-Yöntem: eksik dilimler 50 (nötr) ile doldurulur → standartlaştırma → PCA → kosinüs benzerliği.
-Sadece aynı pozisyon grubu içinde aranır. Her oyuncu için en benzer 50 → core.player_similar.
+Modeller (pozisyon grubu başına, birbirinden bağımsız kurulur):
+  - sezon: FotMob güncel sezon istatistik yüzdelikleri (aynı pozisyondakilere göre, 90 dk başına)
+    + ana pozisyonun saha koordinatı. Kapsam: A/B seviyesi ligler, ≥ MIN_DAKIKA dk.
+  - mac12: son 12 ayın maç verisi (core.player_profile_12m) yüzdelikleri + sahadaki yer
+    (ısı haritası şerit/üçte bir payları, yoksa Transfermarkt konumu). Kapsam: ≥ 450 dk, TUR2 gibi ligler dahil.
+Yöntem: eksik dilimler 50 (nötr) → standartlaştırma → ağırlık → PCA → kosinüs. Her oyuncu için en benzer 50.
 
-Doğrulama: en benzer 5 oyuncunun alt pozisyonu (Transfermarkt) oyuncuyla aynı olma oranı,
-aynı gruptan rastgele 5 oyuncuya karşı.
+Karşılaştırma: en benzer 5'in alt pozisyonu (Transfermarkt) oyuncuyla aynı mı, rastgele 5'e karşı; her model için,
+bir de iki modelin ortak kapsadığı oyuncularda. Rapor: models/similarity.json + docs/models/similarity.md.
 
-Kapsam: FotMob'da yüzdelik dilim verisi olan (A/B seviyesi) ve bu sezon ≥ MIN_DAKIKA oynamış
-oyuncular. C seviyesi liglerde (sadece gol/asist/kart) oyun tarzı benzerliği anlamlı olmadığı için yok.
+Kazanan: --kazanan ile kaydedilir; argüman yoksa kayıtlı karar, o da yoksa sezon (rapor "seçilmedi" der).
+core.player_similar: kazananın kapsadığı oyuncular için kazananın listesi, kapsamadıkları için diğerinin listesi.
 """
 
 import argparse
@@ -157,6 +158,29 @@ def uyum_kumede(ids, sira, alt_poz, secili, n=5):
     return float(np.mean(oranlar)) if oranlar else None
 
 
+def rastgele_kumede(ids, alt_poz, secili, rng, n=5):
+    """`secili` oyuncular için aynı gruptan (ids) rastgele n oyuncunun aynı alt pozisyonda olma oranı. Boş → None."""
+
+    ids = np.asarray(ids)
+    oranlar = []
+
+    for oyuncu in ids:
+        if int(oyuncu) in secili:
+            aday = ids[ids != oyuncu]
+            kendi = alt_poz.get(int(oyuncu), "?")
+            oranlar.append(np.mean([alt_poz.get(int(j), "?") == kendi for j in rng.choice(aday, n, replace=False)]))
+
+    return float(np.mean(oranlar)) if oranlar else None
+
+
+def _kazanan_sec(arg_kazanan, onceki):
+    """(kazanan, secildi): argüman > kayıtlı `winner` > sezon (seçilmedi)."""
+
+    kazanan = arg_kazanan or (onceki or {}).get("winner")
+
+    return (kazanan, True) if kazanan in MODELLER else ("sezon", False)
+
+
 def satirlar(sonuc, model):
     """(player_id, similar_id, score, rank, model) satırları."""
 
@@ -183,6 +207,9 @@ def yaz(conn, satirlar, tablo="core.player_similar"):
     if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?", tablo):
         raise ValueError(f"geçersiz tablo adı: {tablo!r}")
 
+    if not satirlar:
+        raise ValueError("yazılacak satır yok; tablo değişmedi")
+
     try:
         with conn.cursor() as cur:
             cur.execute(f"DELETE FROM {tablo};")
@@ -190,8 +217,11 @@ def yaz(conn, satirlar, tablo="core.player_similar"):
                            satirlar, page_size=10000)
         conn.commit()
     except Exception:
-        conn.rollback()
         log.exception("%s yazılamadı; tablo değişmedi", tablo)
+        try:
+            conn.rollback()
+        except Exception:
+            log.exception("rollback da başarısız")
         raise
 
 
@@ -233,7 +263,9 @@ def _metrikler(modeller, alt_poz, rng):
 
         kume = set(map(int, modeller["sezon"][grup]["ids"])) & set(map(int, modeller["mac12"][grup]["ids"]))
         degerler = {m: uyum_kumede(modeller[m][grup]["ids"], modeller[m][grup]["sira"], alt_poz, kume) for m in MODELLER}
-        ortak[grup] = {"oyuncu": len(kume), **{m: None if v is None else round(v, 3) for m, v in degerler.items()}}
+        rastgele = rastgele_kumede(modeller["sezon"][grup]["ids"], alt_poz, kume, rng)
+        ortak[grup] = {"oyuncu": len(kume), **{m: None if v is None else round(v, 3) for m, v in degerler.items()},
+                       "rastgele": None if rastgele is None else round(rastgele, 3)}
 
     return metrik, ortak
 
@@ -301,7 +333,7 @@ def _kart_yaz(rapor, kazanan, secildi):
         return "—" if v is None else f"{v:.1%}"
 
     kapsam_s, kapsam_m = rapor["coverage"]["sezon"], rapor["coverage"]["mac12"]
-    ortak = "\n".join(f"| {g} | {r['oyuncu']:,} | {yuzde(r['sezon'])} | {yuzde(r['mac12'])} |"
+    ortak = "\n".join(f"| {g} | {r['oyuncu']:,} | {yuzde(r['sezon'])} | {yuzde(r['mac12'])} | {yuzde(r.get('rastgele'))} |"
                       for g, r in rapor["common"].items())
     ligler = sorted(set(kapsam_s) | set(kapsam_m), key=lambda k: -(kapsam_s.get(k, 0) + kapsam_m.get(k, 0)))
     kapsam = "\n".join(f"| {k} | {kapsam_s.get(k, 0)} | {kapsam_m.get(k, 0)} |" for k in ligler)
@@ -345,8 +377,8 @@ modelin kapsadığı oyuncular için diğerinin listesi (`model` sütunu hangisi
 {tablo('mac12')}
 
 ### Ortak kapsanan oyuncular
-| Grup | Ortak oyuncu | sezon | mac12 |
-|---|---|---|---|
+| Grup | Ortak oyuncu | sezon | mac12 | Rastgele 5 |
+|---|---|---|---|---|
 {ortak}
 
 ## Kapsam (lig başına oyuncu)
@@ -376,9 +408,7 @@ def main(argv=None):
     arg = ap.parse_args(argv)
 
     onceki = meta_oku("similarity") or {}
-    kazanan = arg.kazanan or onceki.get("winner")
-    secildi = kazanan in MODELLER
-    kazanan = kazanan if secildi else "sezon"
+    kazanan, secildi = _kazanan_sec(arg.kazanan, onceki)
     diger = "mac12" if kazanan == "sezon" else "sezon"
 
     conn = get_connection()

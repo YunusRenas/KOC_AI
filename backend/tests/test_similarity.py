@@ -114,3 +114,67 @@ def test_yaz_hata_verirse_tablo_degismez():
 def test_yaz_gecersiz_tablo_adini_reddeder():
     with pytest.raises(ValueError):
         yaz(None, [], tablo="x; DROP TABLE core.players")
+
+
+# --- fix round 1 ---
+
+from ml.similarity import _kazanan_sec, _metrikler, rastgele_kumede
+
+
+def test_rastgele_kumede_yalniz_secili_ve_tekrarlanabilir():
+    ids = np.arange(20)
+    alt = {int(i): "A" if i < 10 else "B" for i in ids}
+
+    a = rastgele_kumede(ids, alt, {0, 1, 2}, np.random.default_rng(0))
+    b = rastgele_kumede(ids, alt, {0, 1, 2}, np.random.default_rng(0))
+
+    assert a == b and 0.0 <= a <= 1.0
+    assert rastgele_kumede(ids, alt, set(), np.random.default_rng(0)) is None
+    assert rastgele_kumede(ids, {int(i): "A" for i in ids}, {0}, np.random.default_rng(0)) == 1.0
+
+
+def test_metrikler_ortak_kumede_rastgele_var():
+    ids = np.arange(6)
+    sira = np.array([[1], [0], [3], [2], [5], [4]])
+    s = {"ids": ids, "sira": sira, "skor": np.ones((6, 1)), "bilesen": 1}
+    alt = {i: "A" if i < 3 else "B" for i in range(6)}
+
+    _, ortak = _metrikler({"sezon": {"Attack": s}, "mac12": {"Attack": s}}, alt, np.random.default_rng(0))
+
+    assert ortak["Attack"]["oyuncu"] == 6 and "rastgele" in ortak["Attack"]
+    assert 0.0 <= ortak["Attack"]["rastgele"] <= 1.0
+
+
+def test_kazanan_sec():
+    assert _kazanan_sec("mac12", {"winner": "sezon"}) == ("mac12", True)
+    assert _kazanan_sec(None, {"winner": "mac12"}) == ("mac12", True)
+    assert _kazanan_sec(None, {}) == ("sezon", False)
+    assert _kazanan_sec(None, None) == ("sezon", False)
+
+
+def test_birlestir_bos_kazananda_digerinin_hepsi_kalir():
+    d = [(1, 2, 0.5, 1, "sezon"), (3, 4, 0.4, 1, "sezon")]
+
+    assert birlestir([], d) == d
+
+
+@pytest.mark.db
+def test_yaz_bos_liste_tabloyu_silmez():
+    from db import get_connection
+
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            _gecici_tablo(cur)
+        conn.commit()
+        yaz(conn, [(1, 2, 0.9, 1, "sezon")], tablo="pytest_benzer")
+
+        with pytest.raises(ValueError):
+            yaz(conn, [], tablo="pytest_benzer")
+
+        with conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM pytest_benzer")
+            assert cur.fetchone()[0] == 1
+    finally:
+        conn.rollback()
+        conn.close()

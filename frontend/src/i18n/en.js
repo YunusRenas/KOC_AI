@@ -129,6 +129,7 @@ export default {
       form: "Form (last 5 match ratings)",
       formTitle: "{{date}} · {{league}}",
       heat: "Heat map",
+      heatAria: "{{name}}, last 12 months heat map: {{count}} matches, attacking direction up",
       noHeatmap: "No heat map for this league",
       empty: "No match data in the last 12 months",
       minMinutes: "Percentiles need at least {{min}} min (currently {{minutes}} min)",

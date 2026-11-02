@@ -327,7 +327,7 @@ def son_maclar(cur, player_id, n=5):
         "ORDER BY date DESC, match_id DESC LIMIT %s;",
         (player_id, n),
     )
-    return [{"date": str(d), "competition": lig, "minutes": dk, "rating": r, "goals": g, "assists": a, "xg": xg}
+    return [{"date": str(d), "competition": lig, "competition_name": competition_name(lig), "minutes": dk, "rating": r, "goals": g, "assists": a, "xg": xg}
             for d, lig, dk, r, g, a, xg in cur.fetchall()]
 
 

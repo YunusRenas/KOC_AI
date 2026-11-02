@@ -115,6 +115,7 @@ def test_player_match_profile_araci():
     assert 1 <= len(sonuc["recent"]) <= 5
     tarihler = [m["date"] for m in sonuc["recent"]]
     assert tarihler == sorted(tarihler, reverse=True)
-    assert set(sonuc["recent"][0]) == {"date", "competition", "minutes", "rating", "goals", "assists", "xg"}
+    assert set(sonuc["recent"][0]) == {"date", "competition", "competition_name", "minutes", "rating", "goals",
+                                       "assists", "xg"}
     assert sonuc["heat_window"] in ("season", "last5")
     assert sum(sonuc["heat_summary"]["lanes"].values()) == 100

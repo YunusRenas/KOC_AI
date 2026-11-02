@@ -109,6 +109,7 @@ def test_dolu_profil_bicimi(client):
     assert len(veri["heat"]["grid"]) == 294 and veri["heat"]["matches"] == 18
     assert sum(veri["zones"]["lanes"].values()) == 100
     assert [m["date"] for m in veri["recent"]] == ["2026-09-01", "2026-08-01"]
+    assert all(m["competition_name"] for m in veri["recent"])
 
 
 @pytest.mark.db

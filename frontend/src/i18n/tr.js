@@ -126,6 +126,7 @@ export default {
       form: "Form (son 5 maç reytingi)",
       formTitle: "{{date}} · {{league}}",
       heat: "Isı haritası",
+      heatAria: "{{name}}, son 12 ay ısı haritası: {{count}} maç, hücum yönü yukarı",
       noHeatmap: "Bu ligde ısı haritası yok",
       empty: "Son 12 ayda maç verisi yok",
       minMinutes: "Yüzdelik için en az {{min}} dk gerekiyor (şu an {{minutes}} dk)",

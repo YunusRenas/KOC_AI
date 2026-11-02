@@ -56,13 +56,13 @@ function Form({ veri }) {
   return (
     <div className="flex flex-wrap gap-x-2 text-xs">
       {maclar.map((m, i) => (
-        <span key={i} title={t("compare.match.formTitle", { date: m.date, league: m.competition })}>{f.ondalik(m.rating, 1)}</span>
+        <span key={i} title={t("compare.match.formTitle", { date: f.tarih(m.date), league: m.competition_name ?? m.competition })}>{f.ondalik(m.rating, 1)}</span>
       ))}
     </div>
   );
 }
 
-function Isi({ veri }) {
+function Isi({ veri, ad }) {
   const { t } = useTranslation();
 
   if (!veri.heat) return <span className="font-sans text-xs text-muted">{t("compare.match.noHeatmap")}</span>;
@@ -72,7 +72,7 @@ function Isi({ veri }) {
   return (
     <div>
       <HeatMap grid={veri.heat.grid} cols={veri.heat.cols} rows={veri.heat.rows} count={veri.heat.matches}
-               period={veri.competition_name} className="mx-auto w-full max-w-[9rem]" />
+               ariaLabel={t("compare.match.heatAria", { name: ad, count: veri.heat.matches })} className="mx-auto w-full max-w-[9rem]" />
       {metin && <p className="mt-1 text-center font-sans text-xs text-muted">{metin}</p>}
     </div>
   );
@@ -146,7 +146,7 @@ export default function MacVerisiBolumu({ oyuncular }) {
         </Fragment>
       ))}
 
-      <Satir etiket={t("compare.match.heat")} hucreler={hucreler((v) => <Isi veri={v} />)} />
+      <Satir etiket={t("compare.match.heat")} hucreler={hucreler((v, i) => <Isi veri={v} ad={oyuncular[i].name ?? v.player?.name} />)} />
       {farkliLig && (
         <tr>
           <td colSpan={n + 1} className="pt-2 text-xs text-muted">{t("compare.match.leagueNote")}</td>

@@ -85,15 +85,20 @@ def profil_matrisi(df, istatistikler):
     return M
 
 
-def gomme(M):
-    """Standartlaştır → konum ağırlıkla → PCA (%90 varyans) → birim uzunluk."""
+def gomme(M, agirliklar=None):
+    """Standartlaştır → sütun ağırlıkla → PCA (%90 varyans) → birim uzunluk.
+
+    agirliklar: {sütun: ağırlık}; None → konum_x / konum_y için KONUM_AGIRLIGI (sezon modeli)."""
 
     from sklearn.decomposition import PCA
     from sklearn.preprocessing import StandardScaler
 
     Z = StandardScaler().fit_transform(M.to_numpy())
-    konum_sutun = [M.columns.get_loc("konum_x"), M.columns.get_loc("konum_y")]
-    Z[:, konum_sutun] *= KONUM_AGIRLIGI
+    if agirliklar is None:
+        agirliklar = {"konum_x": KONUM_AGIRLIGI, "konum_y": KONUM_AGIRLIGI}
+
+    for sutun, agirlik in agirliklar.items():
+        Z[:, M.columns.get_loc(sutun)] *= agirlik
 
     pca = PCA(n_components=PCA_VARYANS, svd_solver="full").fit(Z)
     E = pca.transform(Z)

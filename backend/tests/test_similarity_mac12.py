@@ -1,0 +1,54 @@
+import numpy as np
+import pandas as pd
+import pytest
+
+from ml.similarity import KONUM_AGIRLIGI, gomme
+from ml.similarity_mac12 import BOLGE_SUTUNLARI, MAC12_PROFIL, mac12_matrisi, tm_bolgeleri
+
+ISTAT = MAC12_PROFIL["ATT"][:9]
+
+
+def _stats(n, deger=70.0):
+    return {k: {"p90": 1.0, "pct": 1.0, "percentile": deger} for k in ISTAT[:n]}
+
+
+def _satir(pid, dk, n, zones=None, x=0.5, y=0.1):
+    return {"player_id": pid, "minutes": dk, "stats": _stats(n), "zones": zones, "pitch_x": x, "pitch_y": y}
+
+
+def test_tm_bolgeleri_ornekler():
+    assert tm_bolgeleri(0.17, 0.74) == pytest.approx([80, 20, 0, 80, 20, 0])
+    assert tm_bolgeleri(0.50, 0.10) == pytest.approx([100 / 6, 400 / 6, 100 / 6, 0, 20, 80])
+    assert tm_bolgeleri(0.83, 0.26) == pytest.approx([0, 20, 80, 0, 20, 80])
+    assert tm_bolgeleri(None, None) == tm_bolgeleri(0.5, 0.5)
+
+
+def test_mac12_matrisi_kapsam():
+    df = pd.DataFrame([_satir(1, 900, 8), _satir(2, 900, 7), _satir(3, 300, 8)])
+    M = mac12_matrisi(df, ISTAT)
+    assert list(M.index) == [1]
+    assert list(M.columns) == ISTAT + BOLGE_SUTUNLARI
+    assert M.loc[1, ISTAT[:8]].tolist() == [70.0] * 8
+    df = pd.DataFrame([_satir(1, 900, 9), _satir(2, 900, 8)])
+    M = mac12_matrisi(df, ISTAT)
+    assert M.loc[1, ISTAT[8]] == 70.0 and M.loc[2, ISTAT[:8]].notna().all()
+    df = pd.DataFrame([_satir(1, 900, 8)])
+    assert mac12_matrisi(df, ISTAT + ["yok"]).loc[1, "yok"] == 50.0
+
+
+def test_mac12_matrisi_bolge_kaynagi():
+    zones = {"lanes": {"left": 60, "center": 30, "right": 10}, "thirds": {"own": 20, "middle": 30, "final": 50}}
+    df = pd.DataFrame([_satir(1, 900, 8, zones=zones), _satir(2, 900, 8, zones=None, x=0.17, y=0.74)])
+    M = mac12_matrisi(df, ISTAT)
+    assert M.loc[1, BOLGE_SUTUNLARI].tolist() == [60, 30, 10, 20, 30, 50]
+    assert M.loc[2, BOLGE_SUTUNLARI].tolist() == pytest.approx(tm_bolgeleri(0.17, 0.74))
+
+
+def test_gomme_varsayilan_agirlik_degismedi():
+    rng = np.random.default_rng(1)
+    M = pd.DataFrame(rng.normal(size=(40, 6)), columns=list("abcdef"))
+    M["konum_x"] = rng.uniform(0, 100, 40)
+    M["konum_y"] = rng.uniform(0, 100, 40)
+    E1, b1 = gomme(M)
+    E2, b2 = gomme(M, {"konum_x": KONUM_AGIRLIGI, "konum_y": KONUM_AGIRLIGI})
+    assert b1 == b2 and np.allclose(E1, E2)

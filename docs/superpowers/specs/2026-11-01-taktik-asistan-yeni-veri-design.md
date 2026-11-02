@@ -1,6 +1,6 @@
 # Taktik motoru ve asistan yeni maç verisini kullansın (Aşama 8.7c) — Tasarım
 
-Tarih: 2026-11-01 · Durum: kullanıcı onayı bekliyor
+Tarih: 2026-11-01 · Durum: uygulandı (2026-11-02, kullanıcı kabulü; 8.7c kapandı)
 
 ## 1. Amaç ve kapsam
 

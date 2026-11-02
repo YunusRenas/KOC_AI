@@ -208,3 +208,21 @@ def test_yeniden_calisinca_satirlar_tekrar_yazilir(cur):
 
     cur.execute("SELECT count(*) FROM core.player_profile_12m WHERE player_id = ANY(%s);", (akranlar,))
     assert cur.fetchone()[0] == 5
+
+
+@pytest.mark.db
+def test_kesirli_istatistik_iki_ligde_toplanir(cur):
+    """passes_ok / passes_total: pct = toplam ok / toplam total, p90 = toplam ok / toplam dakika × 90."""
+
+    x = _oyuncu(cur, "KS")
+    _stat(cur, x, 75000, lig=L1, tarih="2026-05-01", passes_ok=30, passes_total=40)
+    _stat(cur, x, 75001, lig=L1, tarih="2026-05-08", passes_ok=20, passes_total=30)
+    _stat(cur, x, 75100, lig=L2, tarih="2026-02-01", passes_ok=10, passes_total=30)
+
+    ozetle(cur, oyuncular=[x], bitis=BITIS)
+    s = _satirlar(cur, [x])[x]
+
+    assert s["minutes"] == 270 and len(s["leagues"]) == 2
+    # lig başına yüzdelerin ortalaması (71 ve 33 → 52) değil: 60 / 100
+    assert s["stats"]["passes"]["pct"] == 60
+    assert s["stats"]["passes"]["p90"] == round(60 / 270 * 90, 2)

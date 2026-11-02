@@ -178,3 +178,85 @@ def test_yaz_bos_liste_tabloyu_silmez():
     finally:
         conn.rollback()
         conn.close()
+
+
+# --- final fix: bilinmeyen alt mevki ("?") uyum sayılmaz; ısısız komşu oranı ---
+
+from ml.similarity import isisiz_komsu_orani
+
+
+def test_alt_pozisyon_uyumu_bilinmeyen_alt_mevki_puanlanmaz_ve_eslesmez():
+    # 0: RW (komşu 1 = RW → 1), 1: RW (komşu 2 = ? → 0), 2 ve 3: ? (puanlanmaz)
+    alt = ["RW", "RW", "?", "?"]
+    sira = np.array([[1], [2], [3], [2]])
+
+    uyum, rastgele = alt_pozisyon_uyumu(alt, sira, np.random.default_rng(0), n=1)
+
+    assert uyum == 0.5                      # "?" komşu eşleşme değil; "?" oyuncular paydada yok
+    assert 0.0 <= rastgele <= 1.0
+    assert alt_pozisyon_uyumu(["?", "?", "?"], np.array([[1], [2], [0]]), np.random.default_rng(0), n=1) == (None, None)
+
+
+def test_uyum_kumede_bilinmeyen_alt_mevki():
+    ids = np.array([10, 11, 12])
+    sira = np.array([[1, 2], [0, 2], [0, 1]])
+    alt = {10: "RW", 11: "RW"}               # 12 bilinmiyor
+
+    # 10: komşular 11 (RW), 12 (?) → 1/2; 11: 10 (RW), 12 (?) → 1/2; 12 puanlanmaz
+    assert uyum_kumede(ids, sira, alt, {10, 11, 12}, n=2) == 0.5
+    assert uyum_kumede(ids, sira, alt, {12}, n=2) is None
+
+
+def test_rastgele_kumede_bilinmeyen_alt_mevki():
+    ids = np.arange(4)
+    alt = {0: "A", 1: "A", 2: "A"}           # 3 bilinmiyor
+    rng = np.random.default_rng(0)
+
+    assert rastgele_kumede(ids, alt, {3}, rng, n=2) is None
+    # 0 için adaylar 1,2,3: n=3 → hepsi seçilir, 2/3 eşleşir
+    assert rastgele_kumede(ids, alt, {0}, rng, n=3) == pytest.approx(2 / 3)
+
+
+def test_isisiz_komsu_orani():
+    isi = np.array([True, False, False, True])
+    sira = np.array([[1, 2], [2, 0], [1, 3], [0, 1]])
+
+    # 1: komşular 2 (ısısız), 0 (ısılı) → 0.5; 2: 1 (ısısız), 3 (ısılı) → 0.5
+    assert isisiz_komsu_orani(isi, sira, n=2) == 0.5
+    assert isisiz_komsu_orani(np.array([True, True]), np.array([[1], [0]]), n=1) is None
+
+
+def test_metrikler_mac12_isisiz_komsu_ve_taban_orani():
+    ids = np.arange(6)
+    sira = np.array([[1], [0], [3], [2], [5], [4]])
+    isi = np.array([True, True, False, False, False, True])
+    s = {"ids": ids, "sira": sira, "skor": np.ones((6, 1)), "bilesen": 1}
+    alt = {i: "A" for i in range(6)}
+
+    metrik, _ = _metrikler({"sezon": {"Attack": s}, "mac12": {"Attack": {**s, "isi": isi}}}, alt,
+                           np.random.default_rng(0))
+
+    m = metrik["mac12"]["Attack"]
+    assert m["isisiz_oyuncu"] == 3 and m["isisiz_pay"] == 0.5
+    # ısısız 2 → 3 (ısısız), 3 → 2 (ısısız), 4 → 5 (ısılı): top-1 üzerinden (1 + 1 + 0) / 3
+    assert m["isisiz_komsu_orani_top5"] == pytest.approx(2 / 3, abs=1e-3)
+    assert "isisiz_pay" not in metrik["sezon"]["Attack"]
+
+
+def test_kart_yaz_isisiz_ve_ortak_kume_notlari(tmp_path, monkeypatch):
+    import ml.similarity as sim
+
+    monkeypatch.setattr(sim, "KART_DIR", tmp_path)
+    satir = {"oyuncu": 100, "pca_bilesen": 5, "alt_pozisyon_uyumu_top5": 0.5, "rastgele": 0.25}
+    rapor = {"metrics": {"sezon": {"Attack": satir},
+                         "mac12": {"Attack": {**satir, "isisiz_oyuncu": 20, "isisiz_pay": 0.2,
+                                              "isisiz_komsu_orani_top5": 0.4}}},
+             "common": {"Attack": {"oyuncu": 90, "sezon": 0.5, "mac12": None, "rastgele": 0.25}},
+             "coverage": {"sezon": {"ENG1": 100}, "mac12": {"ENG1": 100}}, "examples": []}
+
+    sim._kart_yaz(rapor, "sezon", False)
+    metin = (tmp_path / "similarity.md").read_text(encoding="utf-8")
+
+    assert "| Attack | 20 | 20.0% | 40.0% |" in metin
+    assert "ortak kümeyle sınırlı değil" in metin and "tüm grubunda" in metin
+    assert "sezon grubunun tamamından" in metin and "kasıtlıdır" in metin

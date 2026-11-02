@@ -2,8 +2,10 @@
 
 Profil (mevki grubu içinde):
   - 12 aylık istatistik yüzdelikleri (eksik → 50)
-  - sahadaki yer: 6 sayı (sol/orta/sağ + kendi/orta/hücum üçte biri payı, 0-100); ısı haritası yoksa
-    Transfermarkt ana mevkisinin saha koordinatından türetilir.
+  - sahadaki yer: 6 sayı (sol/orta/sağ + kendi/orta/hücum üçte biri payı, 0-100). Isı haritası yoksa
+    aynı gruptaki aynı alt mevkideki ısılı oyuncuların ortalaması; o hücrede < MIN_ES_ISI oyuncu varsa
+    ana mevkinin saha hücresindeki ısılıların ortalaması; o da boşsa Transfermarkt koordinatından kaba
+    tahmin (`tm_bolgeleri`: gerçek ısı dağılımından farklı ölçekte, bu yüzden son çare).
 """
 
 import numpy as np
@@ -13,6 +15,7 @@ from ml.common import sql_df
 from ml.similarity import KONUM_AGIRLIGI, MIN_ISTATISTIK
 
 MIN_DAKIKA_MAC12 = 450
+MIN_ES_ISI = 5      # ısısız oyuncunun bölgesini ortalamayla doldurmak için hücrede gereken ısılı oyuncu
 
 MAC12_PROFIL = {
     "ATT": ["total_shots", "xg", "chances_created", "xa", "touches_opp_box", "dribbles", "passes_final_third",
@@ -27,7 +30,7 @@ MAC12_PROFIL = {
 }
 
 BOLGE_SUTUNLARI = ["bolge_left", "bolge_center", "bolge_right", "bolge_own", "bolge_middle", "bolge_final"]
-# 6 sütunun toplam ağırlığı (karekök toplamı) eski 2 konum sütununa eşit
+# 6 bölge sütununun ağırlık karelerinin toplamı (varyans katkısı) eski 2 konum sütununun toplamına eşit
 BOLGE_AGIRLIGI = KONUM_AGIRLIGI * np.sqrt(2 / 6)
 
 
@@ -44,12 +47,22 @@ def tm_bolgeleri(pitch_x, pitch_y):
 
     pitch_x: 0 sol → 1 sağ. pitch_y: 0 rakip kale → 1 kendi kale (d = 1 - pitch_y kendi kaleden uzaklık)."""
 
-    x = 0.5 if pitch_x is None or pd.isna(pitch_x) else float(pitch_x)
-    y = 0.5 if pitch_y is None or pd.isna(pitch_y) else float(pitch_y)
+    serit, ucte = _hucre(0.5 if _bos(pitch_x) else pitch_x, 0.5 if _bos(pitch_y) else pitch_y)
+    return _uclu(serit) + _uclu(ucte)
+
+
+def _bos(v):
+    return v is None or pd.isna(v)
+
+
+def _hucre(pitch_x, pitch_y):
+    """Koordinat → (şerit, üçte bir) indeksleri; 3x3 saha hücresi."""
+
+    x, y = float(pitch_x), float(pitch_y)
     serit = 0 if x < 1 / 3 else 2 if x > 2 / 3 else 1
     d = 1 - y
     ucte = 0 if d < 1 / 3 else 2 if d > 2 / 3 else 1
-    return _uclu(serit) + _uclu(ucte)
+    return serit, ucte
 
 
 def mac12_veri(conn):
@@ -65,7 +78,9 @@ def mac12_veri(conn):
     """)
 
 
-def _bolge(zones, pitch_x, pitch_y):
+def _isi_bolgesi(zones):
+    """Isı haritasından 6 pay; eksik/geçersizse None."""
+
     zones = zones if isinstance(zones, dict) else {}
     seritler = zones.get("lanes") or {}
     ucteler = zones.get("thirds") or {}
@@ -75,15 +90,27 @@ def _bolge(zones, pitch_x, pitch_y):
     try:
         sayilar = [float(d) for d in degerler]
     except (TypeError, ValueError):
-        return tm_bolgeleri(pitch_x, pitch_y)
+        return None
 
-    if not np.isfinite(sayilar).all():
-        return tm_bolgeleri(pitch_x, pitch_y)
-    return sayilar
+    return sayilar if np.isfinite(sayilar).all() else None
+
+
+def _ortalama(anahtarlar, isili, anahtar):
+    """anahtar'ı paylaşan ısılı oyuncuların ortalaması (≥ MIN_ES_ISI oyuncu); yoksa None.
+    anahtarlar: satır başına anahtar; isili: satır başına 6 pay ya da None."""
+
+    if anahtar is None:
+        return None
+    paylar = [b for k, b in zip(anahtarlar, isili) if b is not None and k == anahtar]
+    return np.mean(paylar, axis=0).tolist() if len(paylar) >= MIN_ES_ISI else None
 
 
 def mac12_matrisi(df, istatistikler):
-    """Satır: oyuncu, sütun: istatistik yüzdeliği (eksik 50) + 6 bölge payı. ≥450 dk ve ≥8 yüzdelik şartı."""
+    """Satır: oyuncu, sütun: istatistik yüzdeliği (eksik 50) + 6 bölge payı. ≥450 dk ve ≥8 yüzdelik şartı.
+
+    Isı haritası olmayan oyuncunun bölgesi: aynı alt mevkideki ısılıların ortalaması → ana mevkinin saha
+    hücresindeki ısılıların ortalaması → `tm_bolgeleri`. Ortalamalar yalnız verilen df'ten (matrise girenler).
+    `M.attrs["isi"]`: satır başına ısı haritası var mı (bool dizisi)."""
 
     def dilim(stats, anahtar):
         return ((stats or {}).get(anahtar) or {}).get("percentile")
@@ -98,6 +125,17 @@ def mac12_matrisi(df, istatistikler):
     M = M[yeterli].fillna(50.0)
 
     secili = df[yeterli]
-    bolgeler = [_bolge(z, x, y) for z, x, y in zip(secili.zones, secili.pitch_x, secili.pitch_y)]
+    isili = [_isi_bolgesi(z) for z in secili.zones]
+    alt_ham = secili.sub_position if "sub_position" in secili else [None] * len(secili)
+    alt = [None if _bos(a) else a for a in alt_ham]
+    hucre = [None if _bos(x) or _bos(y) else _hucre(x, y) for x, y in zip(secili.pitch_x, secili.pitch_y)]
+
+    bolgeler = []
+    for b, a, h, x, y in zip(isili, alt, hucre, secili.pitch_x, secili.pitch_y):
+        if b is None:
+            b = _ortalama(alt, isili, a) or _ortalama(hucre, isili, h) or tm_bolgeleri(x, y)
+        bolgeler.append(b)
+
     M[BOLGE_SUTUNLARI] = np.array(bolgeler, dtype=float).reshape(len(M), len(BOLGE_SUTUNLARI))
+    M.attrs["isi"] = np.array([b is not None for b in isili], dtype=bool)
     return M

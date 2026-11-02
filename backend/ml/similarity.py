@@ -10,7 +10,11 @@ Modeller (pozisyon grubu başına, birbirinden bağımsız kurulur):
 Yöntem: eksik dilimler 50 (nötr) → standartlaştırma → ağırlık → PCA → kosinüs. Her oyuncu için en benzer 50.
 
 Karşılaştırma: en benzer 5'in alt pozisyonu (Transfermarkt) oyuncuyla aynı mı, rastgele 5'e karşı; her model için,
-bir de iki modelin ortak kapsadığı oyuncularda. Rapor: models/similarity.json + docs/models/similarity.md.
+bir de iki modelin ortak kapsadığı oyuncularda. Alt pozisyonu bilinmeyen oyuncu puanlanmaz; puanlanan oyuncunun
+alt pozisyonu bilinmeyen komşusu eşleşme sayılmaz (payda n). Ortak kümede yalnız ortak oyuncular puanlanır; komşular
+yine tüm grupta aranır (ortak kümeyle sınırlı değil), ortak kümedeki rastgele taban da sezon grubunun tamamından
+çekilir. mac12 için ayrıca ısı haritası olmayan oyuncuların en benzer 5'inin kaçı yine ısısız (taban: gruptaki
+ısısız payı). Rapor: models/similarity.json + docs/models/similarity.md.
 
 Kazanan: --kazanan ile kaydedilir; argüman yoksa kayıtlı karar, o da yoksa sezon (rapor "seçilmedi" der).
 core.player_similar: kazananın kapsadığı oyuncular için kazananın listesi, kapsamadıkları için diğerinin listesi.
@@ -127,14 +131,36 @@ def komsular(E, k=KOMSU):
     return np.take_along_axis(sira, duzen, axis=1), np.take_along_axis(skor, duzen, axis=1)
 
 
+def _biliniyor(alt):
+    return alt is not None and alt != "?"
+
+
 def alt_pozisyon_uyumu(alt_poz, sira, rng, n=5):
-    """En benzer n komşunun aynı alt pozisyonda olma oranı vs aynı gruptan rastgele n."""
+    """En benzer n komşunun aynı alt pozisyonda olma oranı vs aynı gruptan rastgele n.
+
+    Alt pozisyonu bilinmeyen ("?") oyuncu puanlanmaz; bilinmeyen komşu eşleşme sayılmaz (payda n).
+    Puanlanan oyuncu yoksa (None, None)."""
 
     alt = np.asarray(alt_poz, dtype=object)
-    model = np.mean([np.mean(alt[sira[i, :n]] == alt[i]) for i in range(len(alt))])
+    puanli = [i for i in range(len(alt)) if _biliniyor(alt[i])]
+
+    if not puanli:
+        return None, None
+
+    model = np.mean([np.mean(alt[sira[i, :n]] == alt[i]) for i in puanli])
     rastgele = np.mean([np.mean(alt[rng.choice(np.delete(np.arange(len(alt)), i), n, replace=False)] == alt[i])
-                        for i in range(len(alt))])
+                        for i in puanli])
     return float(model), float(rastgele)
+
+
+def isisiz_komsu_orani(isi, sira, n=5):
+    """Isı haritası olmayan oyuncuların en benzer n komşusunun ısısız olma oranı (ortalama). Isısız yoksa None.
+
+    isi: satır başına bool (ısı haritası var mı); sira: komşu satır indeksleri."""
+
+    isi = np.asarray(isi, dtype=bool)
+    oranlar = [np.mean(~isi[sira[i, :n]]) for i in np.flatnonzero(~isi)]
+    return float(np.mean(oranlar)) if oranlar else None
 
 
 def kur(M, agirliklar):
@@ -146,28 +172,30 @@ def kur(M, agirliklar):
 
 
 def uyum_kumede(ids, sira, alt_poz, secili, n=5):
-    """En benzer n komşunun aynı alt pozisyonda olma oranı; yalnız `secili` oyuncuların satırları. Boş → None."""
+    """En benzer n komşunun aynı alt pozisyonda olma oranı; yalnız `secili` ve alt pozisyonu bilinen oyuncular.
+    Komşular `ids` grubunun tamamından gelir (secili ile sınırlı değil); bilinmeyen komşu eşleşme sayılmaz. Boş → None."""
 
     oranlar = []
 
     for i, oyuncu in enumerate(ids):
-        if int(oyuncu) in secili:
-            kendi = alt_poz.get(int(oyuncu), "?")
+        kendi = alt_poz.get(int(oyuncu), "?")
+        if int(oyuncu) in secili and _biliniyor(kendi):
             oranlar.append(np.mean([alt_poz.get(int(ids[j]), "?") == kendi for j in sira[i, :n]]))
 
     return float(np.mean(oranlar)) if oranlar else None
 
 
 def rastgele_kumede(ids, alt_poz, secili, rng, n=5):
-    """`secili` oyuncular için aynı gruptan (ids) rastgele n oyuncunun aynı alt pozisyonda olma oranı. Boş → None."""
+    """`secili` ve alt pozisyonu bilinen oyuncular için aynı grubun tamamından (ids) rastgele n oyuncunun aynı alt
+    pozisyonda olma oranı; bilinmeyen aday eşleşme sayılmaz. Boş → None."""
 
     ids = np.asarray(ids)
     oranlar = []
 
     for oyuncu in ids:
-        if int(oyuncu) in secili:
+        kendi = alt_poz.get(int(oyuncu), "?")
+        if int(oyuncu) in secili and _biliniyor(kendi):
             aday = ids[ids != oyuncu]
-            kendi = alt_poz.get(int(oyuncu), "?")
             oranlar.append(np.mean([alt_poz.get(int(j), "?") == kendi for j in rng.choice(aday, n, replace=False)]))
 
     return float(np.mean(oranlar)) if oranlar else None
@@ -241,9 +269,13 @@ def _modelleri_kur(sezon_df, mac_df):
 
         M = mac12_matrisi(mac_df[mac_df.position_group == kisa], MAC12_PROFIL[kisa])
         if len(M) >= KOMSU + 5:
-            sonuc["mac12"][grup] = kur(M, bolge)
+            sonuc["mac12"][grup] = {**kur(M, bolge), "isi": M.attrs["isi"]}
 
     return sonuc
+
+
+def _yuvarla(v):
+    return None if v is None else round(v, 3)
 
 
 def _metrikler(modeller, alt_poz, rng):
@@ -255,7 +287,12 @@ def _metrikler(modeller, alt_poz, rng):
         for grup, s in modeller[m].items():
             uyum, rastgele = alt_pozisyon_uyumu([alt_poz.get(int(i), "?") for i in s["ids"]], s["sira"], rng)
             metrik[m][grup] = {"oyuncu": int(len(s["ids"])), "pca_bilesen": s["bilesen"],
-                               "alt_pozisyon_uyumu_top5": round(uyum, 3), "rastgele": round(rastgele, 3)}
+                               "alt_pozisyon_uyumu_top5": _yuvarla(uyum), "rastgele": _yuvarla(rastgele)}
+
+            if "isi" in s:
+                isi = np.asarray(s["isi"], dtype=bool)
+                metrik[m][grup].update({"isisiz_oyuncu": int((~isi).sum()), "isisiz_pay": round(float((~isi).mean()), 3),
+                                        "isisiz_komsu_orani_top5": _yuvarla(isisiz_komsu_orani(isi, s["sira"]))})
 
     for grup in modeller["sezon"]:
         if grup not in modeller["mac12"]:
@@ -325,12 +362,15 @@ def _ornekler(conn, modeller, mac_df, lig):
 
 
 def _kart_yaz(rapor, kazanan, secildi):
-    def tablo(m):
-        return "\n".join(f"| {g} | {r['oyuncu']:,} | {r['pca_bilesen']} | **{r['alt_pozisyon_uyumu_top5']:.1%}** | {r['rastgele']:.1%} |"
-                         for g, r in rapor["metrics"][m].items())
-
     def yuzde(v):
         return "—" if v is None else f"{v:.1%}"
+
+    def tablo(m):
+        return "\n".join(f"| {g} | {r['oyuncu']:,} | {r['pca_bilesen']} | **{yuzde(r['alt_pozisyon_uyumu_top5'])}** "
+                         f"| {yuzde(r['rastgele'])} |" for g, r in rapor["metrics"][m].items())
+
+    isisiz = "\n".join(f"| {g} | {r['isisiz_oyuncu']:,} | {yuzde(r['isisiz_pay'])} | {yuzde(r['isisiz_komsu_orani_top5'])} |"
+                       for g, r in rapor["metrics"]["mac12"].items() if "isisiz_oyuncu" in r)
 
     kapsam_s, kapsam_m = rapor["coverage"]["sezon"], rapor["coverage"]["mac12"]
     ortak = "\n".join(f"| {g} | {r['oyuncu']:,} | {yuzde(r['sezon'])} | {yuzde(r['mac12'])} | {yuzde(r.get('rastgele'))} |"
@@ -348,13 +388,15 @@ def _kart_yaz(rapor, kazanan, secildi):
 `python -m ml.similarity [--kazanan sezon|mac12]`
 
 ## Ne yapar
-Oyuncunun oyun profiline en yakın 50 oyuncuyu bulur. Sadece aynı pozisyon grubunda arar.
+Oyuncunun oyun profiline en yakın 50 oyuncuyu bulur. Sadece aynı pozisyon grubunda arar (komşular grubun
+tamamında aranır; "ortak küme" ile sınırlı değildir).
 İki model kurulur ve karşılaştırılır:
 
 - **sezon**: FotMob güncel sezon istatistiklerinin yüzdelik dilimleri + ana konumun saha koordinatı
   (konuma ×{KONUM_AGIRLIGI} ağırlık). Kapsam: bu sezon ≥ {MIN_DAKIKA} dk (A/B seviyesi ligler).
 - **mac12**: son 12 ayın maç verisinden yüzdelikler (`core.player_profile_12m`) + sahadaki yer
-  (ısı haritası şerit/üçte bir payları, yoksa Transfermarkt konumundan). Kapsam: ≥ 450 dk.
+  (ısı haritası şerit/üçte bir payları; ısı haritası yoksa aynı alt mevkideki ısılı oyuncuların ortalaması,
+  yetmezse aynı saha hücresindekilerin, o da yoksa Transfermarkt konumundan). Kapsam: ≥ 450 dk.
 
 Ortak yöntem: eksik dilim = 50 → standartlaştırma → ağırlık → PCA (%{int(PCA_VARYANS * 100)} varyans) → kosinüs.
 Bir grupta {KOMSU + 5}'ten az oyuncu varsa o model o grupta yok.
@@ -366,6 +408,9 @@ Bir grupta {KOMSU + 5}'ten az oyuncu varsa o model o grupta yok.
 modelin kapsadığı oyuncular için diğerinin listesi (`model` sütunu hangisi olduğunu söyler).
 
 ## Doğrulama: en benzer 5 oyuncu aynı alt pozisyonda mı?
+Alt pozisyonu bilinmeyen oyuncu puanlanmaz; puanlanan oyuncunun alt pozisyonu bilinmeyen komşusu eşleşme sayılmaz
+(payda 5). Bu yüzden `sezon` sayıları önceki karttakilerden farklıdır (düzeltme kasıtlıdır).
+
 ### sezon
 | Grup | Oyuncu | PCA bileşeni | Benzerlik modeli | Rastgele 5 |
 |---|---|---|---|---|
@@ -376,7 +421,18 @@ modelin kapsadığı oyuncular için diğerinin listesi (`model` sütunu hangisi
 |---|---|---|---|---|
 {tablo('mac12')}
 
+#### mac12: ısı haritası olmayan oyuncular
+Isısız oyuncunun en benzer 5'inin kaçı yine ısısız? "Taban", gruptaki ısısız oyuncu payıdır; komşu oranı tabanın
+çok üstündeyse ısısız oyuncular birbirine kümeleniyor demektir.
+
+| Grup | Isısız oyuncu | Taban (gruptaki pay) | Komşuların ısısız oranı |
+|---|---|---|---|
+{isisiz}
+
 ### Ortak kapsanan oyuncular
+Yalnız iki modelde de bulunan oyuncular puanlanır; komşuları yine kendi modelinin tüm grubunda aranır
+(ortak kümeyle sınırlı değil). Ortak kümedeki rastgele taban, sezon grubunun tamamından çekilir.
+
 | Grup | Ortak oyuncu | sezon | mac12 | Rastgele 5 |
 |---|---|---|---|---|
 {ortak}

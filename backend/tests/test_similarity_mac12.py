@@ -64,3 +64,64 @@ def test_mac12_matrisi_eksik_bolge_konuma_doner(zones):
     M = mac12_matrisi(df, ISTAT)
     assert M.loc[1, BOLGE_SUTUNLARI].tolist() == pytest.approx(tm_bolgeleri(0.17, 0.74))
     assert not M.isna().any().any()
+
+
+# --- final fix: ısı haritası yoksa alt mevki / saha hücresi ortalaması ---
+
+def _bolgeli(pid, alt, sol, x=0.5, y=0.1):
+    """sol: sol şerit payı; kalan şerit/üçte bir payları sabit, toplamlar 100."""
+    zones = {"lanes": {"left": sol, "center": 100 - sol - 10, "right": 10},
+             "thirds": {"own": 10, "middle": 40, "final": 50}}
+    return {**_satir(pid, 900, 8, zones=zones, x=x, y=y), "sub_position": alt}
+
+
+def _isisiz(pid, alt, x=0.5, y=0.1):
+    return {**_satir(pid, 900, 8, zones=None, x=x, y=y), "sub_position": alt}
+
+
+def test_isisiz_oyuncu_alt_mevki_esleri_ortalamasini_alir():
+    # 5 "Centre-Forward" eşi: sol şerit payı 20..40 → ortalama 30
+    satirlar = [_bolgeli(i, "Centre-Forward", 20 + 5 * i) for i in range(5)]
+    satirlar.append(_isisiz(99, "Centre-Forward", x=0.17, y=0.74))
+    M = mac12_matrisi(pd.DataFrame(satirlar), ISTAT)
+
+    assert M.loc[99, BOLGE_SUTUNLARI].tolist() == pytest.approx([30, 60, 10, 10, 40, 50])
+    assert M.loc[99, BOLGE_SUTUNLARI[:3]].sum() == pytest.approx(100)
+    assert M.loc[99, BOLGE_SUTUNLARI[3:]].sum() == pytest.approx(100)
+
+
+def test_isisiz_oyuncu_az_alt_mevki_esi_varsa_saha_hucresi_ortalamasi():
+    # alt mevkide yalnız 4 eş var → saha hücresi (x=0.5, y=0.1) ortalaması: 4 CF + 2 "Second Striker" = 6 oyuncu
+    satirlar = [_bolgeli(i, "Centre-Forward", 20) for i in range(4)]
+    satirlar += [_bolgeli(10 + i, "Second Striker", 40) for i in range(2)]
+    satirlar.append(_isisiz(99, "Centre-Forward"))
+    M = mac12_matrisi(pd.DataFrame(satirlar), ISTAT)
+
+    ortalama_sol = (4 * 20 + 2 * 40) / 6
+    assert M.loc[99, "bolge_left"] == pytest.approx(ortalama_sol)
+    assert M.loc[99, BOLGE_SUTUNLARI[:3]].sum() == pytest.approx(100)
+
+
+def test_isisiz_oyuncu_hucrede_da_yeterli_es_yoksa_tm_bolgeleri():
+    # hücre eşleri (y=0.1) yok: ısılı oyuncular başka hücrede (y=0.9) ve yalnız 4 kişi
+    satirlar = [_bolgeli(i, "Centre-Forward", 20, y=0.9) for i in range(4)]
+    satirlar.append(_isisiz(99, "Centre-Forward", x=0.17, y=0.74))
+    M = mac12_matrisi(pd.DataFrame(satirlar), ISTAT)
+
+    assert M.loc[99, BOLGE_SUTUNLARI].tolist() == pytest.approx(tm_bolgeleri(0.17, 0.74))
+    assert not M.isna().any().any()
+
+
+def test_isisiz_oyuncu_sub_position_yok_saha_hucresine_bakar():
+    satirlar = [_bolgeli(i, "Centre-Forward", 20) for i in range(5)]
+    satirlar.append(_isisiz(99, None))
+    M = mac12_matrisi(pd.DataFrame(satirlar), ISTAT)
+
+    assert M.loc[99, "bolge_left"] == pytest.approx(20)
+
+
+def test_isi_bayragi_matriste():
+    satirlar = [_bolgeli(1, "CF", 20), _isisiz(2, "CF")]
+    M = mac12_matrisi(pd.DataFrame(satirlar), ISTAT)
+
+    assert M.attrs["isi"].tolist() == [True, False]

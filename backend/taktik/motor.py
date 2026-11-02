@@ -43,12 +43,17 @@ def calistir(sinyaller, kitap, dil, biz_var, kategori=None):
         oneriler.append({"id": k.id, "kategori": k.kategori, "baslik": k.baslik[dil], "oneri": oneri, "neden": neden,
                          "guven": guven(k.kosul.sinyaller, sinyaller, dil), "durum": k.durum, "yazar": k.yazar,
                          "oncelik": k.oncelik})
-        for dizilis, puan in k.dizilis_etkisi.items():
-            etkiler[dizilis] = etkiler.get(dizilis, 0.0) + puan
 
-    # Aynı öneriyi daha güçlü kanıtla veren kural tetiklendiyse zayıfı gizlenir (calismayanlar'a da girmez)
+    # Aynı öneriyi daha güçlü kanıtla veren kural tetiklendiyse zayıfı gizlenir: öneriden, calismayanlar'dan
+    # ve diziliş etkisinden çıkar (spec §4.3)
     bastirilan = {b for k in kitap.kurallar if k.bastirir and any(o["id"] == k.id for o in oneriler) for b in k.bastirir}
     oneriler = [o for o in oneriler if o["id"] not in bastirilan]
+    calismayanlar = [c for c in calismayanlar if c["id"] not in bastirilan]
+    kalan = {o["id"] for o in oneriler}
+    for k in kitap.kurallar:
+        if k.id in kalan:
+            for dizilis, puan in k.dizilis_etkisi.items():
+                etkiler[dizilis] = etkiler.get(dizilis, 0.0) + puan
     oneriler.sort(key=lambda o: (o["oncelik"], -SIRA[o["guven"]["seviye"]], o["id"]))
     return {"oneriler": oneriler, "kisa_liste": oneriler[:KISA_LISTE], "calismayanlar": calismayanlar,
             "hatalar": hatalar, "dizilis_etkileri": etkiler,

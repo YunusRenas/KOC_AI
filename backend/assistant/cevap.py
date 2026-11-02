@@ -729,7 +729,7 @@ MAC_ISTENEN = [
     (r"son ucte|final third", ["passes_final_third"]),
     (r"uzun pas|uzun top|long ball", ["long_balls"]),
     (r"\bpas\w*|\bpass\w*", ["passes"]),
-    (r"\borta\w*|cross", ["crosses"]),
+    (r"\borta(?!lama|\s*saha)\w*|cross", ["crosses"]),          # "ortalama", "orta saha" orta (cross) değil
     (r"\bxg\b|beklenen gol", ["xg"]),
     (r"\bsut\w*|shot", ["total_shots", "xg"]),
     (r"top kazan|recover", ["recoveries"]),
@@ -820,7 +820,8 @@ def _rakip_oyunu(r, dil, konu):
         else:
             sayilar = f"{kurucu['pass_share']}% of passes, {poz} chances created per 90"
             metin = (f"{kurucu['name']} runs {ad}'s game: {sayilar}." if belirgin else
-                     f"{ad} have no clear playmaker; most passes go through {kurucu['name']} ({sayilar}).") +                 (f" Next: {sonra}." if sonra else "")
+                     f"{ad} have no clear playmaker; most passes go through {kurucu['name']} ({sayilar}).")
+            metin += f" Next: {sonra}." if sonra else ""
         return {"text": metin, "link": link}
 
     # zayıf halka

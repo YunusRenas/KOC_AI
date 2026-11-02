@@ -101,5 +101,5 @@
     tr: "Oyunu {rakip.oyun_kurucu_pas_payi:ad} kuruyor: 10 numaran ya da öndeki 6 numaran onu yakından takip etsin, ona giden pas açısını kapat; top ona gelince hemen baskı yap."
     en: "{rakip.oyun_kurucu_pas_payi:ad} runs their game: have your number 10 or your more advanced 6 track them closely and cut the passing lanes into them; press as soon as they receive."
   neden:
-    tr: "{rakip.oyun_kurucu_pas_payi:ad}: takım paslarındaki payı {rakip.oyun_kurucu_pas_payi:yuzde}, maç başı {rakip.oyun_kurucu_pozisyon:ondalik} pozisyon."
-    en: "{rakip.oyun_kurucu_pas_payi:ad}: {rakip.oyun_kurucu_pas_payi:yuzde} of the team's passes, {rakip.oyun_kurucu_pozisyon:ondalik} chances created per match."
+    tr: "{rakip.oyun_kurucu_pas_payi:ad}: takım paslarındaki payı {rakip.oyun_kurucu_pas_payi:yuzde}, 90 dakikada {rakip.oyun_kurucu_pozisyon:ondalik} pozisyon."
+    en: "{rakip.oyun_kurucu_pas_payi:ad}: {rakip.oyun_kurucu_pas_payi:yuzde} of the team's passes, {rakip.oyun_kurucu_pozisyon:ondalik} chances created per 90."

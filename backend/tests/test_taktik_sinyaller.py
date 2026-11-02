@@ -334,3 +334,13 @@ def test_hesapla_oyun_sinyallerini_iki_tarafa_ekler():
     sonuc = hesapla(t, t)
     assert sonuc["rakip.sol_kanat_payi"].deger == pytest.approx(0.46) and "biz.sol_kanat_payi" in sonuc
     assert {"rakip.oyun_kurucu_pas_payi", "biz.sag_bek_ileri_m"} <= BILINEN_SINYALLER
+
+
+@pytest.mark.parametrize("lanes, thirds, kanat, blok", [
+    ({"left": 37, "center": 30, "right": 33}, {"own": 38, "middle": 34, "final": 28}, 0.04, -0.10),
+    ({"left": 33, "center": 30, "right": 37}, {"own": 30, "middle": 39, "final": 31}, -0.04, 0.01),
+])
+def test_kanat_blok_farki_sinirda_tam(lanes, thirds, kanat, blok):
+    # 37/100 − 33/100 = 0.03999…: tamsayı yüzde farkından hesaplanmazsa kural eşikte tetiklenmez (inceleme I1)
+    s = oyun_sinyalleri(oyun_verisi_(_oyun(lanes=lanes, thirds=thirds)))
+    assert s["kanat_farki"].deger == kanat and s["blok_farki"].deger == blok

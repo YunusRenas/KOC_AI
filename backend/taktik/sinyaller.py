@@ -383,7 +383,8 @@ def oyun_sinyalleri(t):
     for ad, a, b in (("kanat_farki", "sol_kanat_payi", "sag_kanat_payi"),
                      ("blok_farki", "hucum_ucte_bir_payi", "kendi_ucte_bir_payi")):
         if sonuc[a].deger is not None and sonuc[b].deger is not None:
-            sonuc[ad] = Sinyal(sonuc[a].deger - sonuc[b].deger, dokunus, "mac")
+            # yuvarla: 0.37 − 0.33 = 0.03999… eşikte (≥ 0.04) kuralı kaçırırdı; asistan tamsayı yüzdeyle bakar
+            sonuc[ad] = Sinyal(round(sonuc[a].deger - sonuc[b].deger, 4), dokunus, "mac")
 
     for taraf, metre in _bek_ileri(_xi(t), o.get("average_shape")).items():
         if metre is not None:

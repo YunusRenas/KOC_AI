@@ -146,3 +146,18 @@ def test_bastirilan_calismayanlara_girmez(tmp_path):
     yaz(tmp_path, "hucum.yaml", [kural("yeni", "rakip.gol_ort > 0", bastirir=["eski"]), kural("eski", "rakip.puan_ort > 0")])
     c = motor.calistir(sinyaller(), kitap(tmp_path), "tr", biz_var=False)
     assert c["calismayanlar"] == []
+
+
+def test_bastirilan_veri_yoksa_calismayanlarda_gorunmez(tmp_path):
+    # spec §4.3: bastıran tetiklendiyse bastırılan, verisi olmadığı için "çalışmayan" olarak da listelenmez (inceleme M1)
+    yaz(tmp_path, "hucum.yaml", [kural("yeni", "rakip.gol_ort > 0", bastirir=["eski"]),
+                                 kural("eski", "rakip.yenen_ort > 0")])
+    c = motor.calistir(sinyaller(), kitap(tmp_path), "tr", biz_var=False)
+    assert [o["id"] for o in c["oneriler"]] == ["yeni"] and c["calismayanlar"] == []
+
+
+def test_bastirilan_dizilis_etkisi_eklenmez(tmp_path):
+    yaz(tmp_path, "hucum.yaml", [kural("yeni", "rakip.gol_ort > 0", bastirir=["eski"]),
+                                 kural("eski", "rakip.puan_ort > 0", dizilis_etkisi={"4-4-2": 3})])
+    c = motor.calistir(sinyaller(), kitap(tmp_path), "tr", biz_var=False)
+    assert c["dizilis_etkileri"].get("4-4-2", 0) == 0

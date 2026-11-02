@@ -398,3 +398,40 @@ def test_ek_ayrilma():
     assert ek("Mohamed Salah", "den") == "Mohamed Salah'tan"
     assert ek("Juergen Elitim", "den") == "Juergen Elitim'den"
     assert ek("Lincoln", "den") == "Lincoln'dan"
+
+
+@pytest.mark.parametrize("soru, beklenen", [
+    ("oyuncuadi 90 dakikada ortalama kac sut atiyor", "Şut"),
+    ("oyuncuadi orta saha olarak 90 dakikada kac pas atiyor", "Pas"),
+])
+def test_mac_profili_ortalama_orta_degil(soru, beklenen):
+    # "ortalama" ve "orta saha" orta (cross) sayılmaz (inceleme I2)
+    tr = cevapla(ct("player_match_profile", profil(), "yuzdelik"), "tr", soru=soru)["text"]
+    assert f"): {beklenen}:" in tr and "Orta:" not in tr
+
+
+def test_mac_profili_orta_istenirse():
+    p = profil()
+    p["profile"]["groups"][0]["stats"].append({"key": "crosses", "p90": 3.1, "pct": None, "percentile": 70})
+    tr = cevapla(ct("player_match_profile", p, "yuzdelik"), "tr", soru="oyuncuadi 90 dakikada kac orta yapiyor")["text"]
+    assert "): Orta:" in tr
+
+
+def test_esikler_kurallarla_ayni():
+    import re
+    from pathlib import Path
+
+    import yaml
+
+    from assistant.cevap import BLOK_DERIN, BLOK_ONDE, KANAT_FARK
+
+    kosullar = {k["id"]: k["kosul"] for k in yaml.safe_load(
+        (Path(__file__).resolve().parents[1] / "taktik/kurallar/oyun_yapisi.yaml").read_text(encoding="utf-8"))}
+
+    def esik(kural, desen):
+        return round(float(re.search(desen, kosullar[kural]).group(1)) * 100)
+
+    assert esik("rakip-sol-kanat-agirlikli", r"kanat_farki >= ([\d.]+)") == KANAT_FARK
+    assert -esik("rakip-sag-kanat-agirlikli", r"kanat_farki <= -([\d.]+)") == -KANAT_FARK
+    assert esik("rakip-onde-oynuyor", r"blok_farki >= ([\d.]+)") == BLOK_ONDE
+    assert -esik("rakip-derin-blok", r"blok_farki <= -([\d.]+)") == BLOK_DERIN

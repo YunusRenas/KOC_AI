@@ -323,7 +323,8 @@ def son_maclar(cur, player_id, n=5):
 
     cur.execute(
         "SELECT date, competition_ref, minutes, rating, goals, assists, xg FROM core.match_player_stats "
-        "WHERE source = 'fotmob' AND player_id = %s AND minutes > 0 ORDER BY date DESC, match_id DESC LIMIT %s;",
+        "WHERE source = 'fotmob' AND player_id = %s AND minutes > 0 AND date IS NOT NULL "
+        "ORDER BY date DESC, match_id DESC LIMIT %s;",
         (player_id, n),
     )
     return [{"date": str(d), "competition": lig, "minutes": dk, "rating": r, "goals": g, "assists": a, "xg": xg}

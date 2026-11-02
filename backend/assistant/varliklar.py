@@ -113,6 +113,11 @@ tactic press pressing set piece corner penalty free agent contract expiring show
 watchlist from with against their his her play playing me my our we you do does give tell
 """.split())
 SOZLUK |= {k for anahtar in KONU for k in anahtar.split()}
+SOZLUK |= {"reyting", "reytingli", "reytingi", "rating", "rated", "highest", "lowest"}
+
+# Yumuşak sözlük: soru kelimesi ama gerçek soyadı da olabilir ("en yüksek reytingli" ↔ İsmail Yüksek).
+# Tek başına (ya da yalnız yumuşak kelimelerden oluşan grupta) ad sayılmaz; başka bir adın yanında adın parçası olur.
+YUMUSAK = {"yuksek", "dusuk"}
 
 # Ekler (normalleştirilmiş, ASCII). Önce uzunlar. İsim çekim ekleri + sık fiil ekleri.
 _EKLER = sorted(set("""
@@ -347,6 +352,10 @@ def _oyuncu(aday, kulup_baglami):
     return None
 
 
+def _yumusak(kelime):
+    return any(k in YUMUSAK for k in ek_soy(kelime))
+
+
 def _alt_gruplar(norm):
     """Sözlük dışı kelime blokları içindeki 1-3 kelimelik alt gruplar: (başlangıç, bitiş, metin)."""
 
@@ -361,6 +370,8 @@ def _alt_gruplar(norm):
             j += 1
         for bas in range(i, j):
             for son in range(bas + 1, min(j, bas + 3) + 1):
+                if all(_yumusak(k) for k in kelimeler[bas:son]):
+                    continue
                 gruplar.append((bas, son, " ".join(kelimeler[bas:son])))
         i = j
     return kelimeler, gruplar

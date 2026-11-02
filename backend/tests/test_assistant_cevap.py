@@ -443,3 +443,17 @@ def test_mac_profili_birden_fazla_istatistik():
     assert "Pas:" in tr and "Şut:" in tr
     tr = cevapla(ct("player_match_profile", profil(), "yuzdelik"), "tr", soru="oyuncuadi 90 dakikada kac kilit pas")["text"]
     assert "Yaratılan şans:" in tr and "Pas:" not in tr
+
+
+
+def test_istatistik_ozel_pas_sorusu_genel_pas_analizini_eklemez():
+    # "hatlar arası pas": yalnız hat kıran pas; "pas" kelimesi ayrıca 6 satırlık pas analizini getirmesin
+    ist = {k: {"value": 1.0, "per90": 1.0, "pct90": 50.0} for k in
+           ("line_breaking_passes", "successful_passes", "successful_passes_accuracy", "long_balls_accurate",
+            "chances_created", "expected_assists")}
+    r = {"ok": True, "player": OYUNCU, "last_365": {"matches": 10, "minutes": 900, "goals": 1, "assists": 1},
+         "current_season": {"season": "2026/2027", "minutes": 400, "stats": ist}}
+    sat = cevapla(c("player_stats", r), "tr", "oyuncuadi hatlar arasi pas liginde kacinci")["items"]
+    assert [x["label"] for x in sat] == ["hatlar arası (hat kıran) pas"]
+    sat = cevapla(c("player_stats", r), "tr", "oyuncuadi pas analizini yap")["items"]
+    assert len(sat) == 6

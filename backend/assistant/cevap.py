@@ -155,13 +155,14 @@ STAT = {
 }
 
 # Soruda geçen kelime → gösterilecek istatistikler ("hatlar arası pas", "pas analizi", "dikine")
+# Özel kalıplar genelden önce: "hatlar arası pas"ın "pas"ı ayrıca 6 satırlık pas analizini getirmesin (istenenler)
 ISTENEN_STAT = [
-    (r"hatlar ar|hat kiran|line break|delici", ["line_breaking_passes"]),
+    (r"hatlar ar\w*( pas\w*)?|hat kiran( pas\w*)?|line break\w*( pass\w*)?|delici( pas\w*)?", ["line_breaking_passes"]),
+    (r"pas isabet\w*|pass acc\w*", ["successful_passes_accuracy"]),
+    (r"kilit pas\w*|sans yarat\w*|chance\w*", ["chances_created"]),
+    (r"dikine|verimli", ["line_breaking_passes", "chances_created", "successful_passes_accuracy"]),
     (r"pas analiz|pas\w* |passing", ["successful_passes", "successful_passes_accuracy", "line_breaking_passes",
                                    "long_balls_accurate", "chances_created", "expected_assists"]),
-    (r"pas isabet|pass acc", ["successful_passes_accuracy"]),
-    (r"dikine|verimli", ["line_breaking_passes", "chances_created", "successful_passes_accuracy"]),
-    (r"kilit pas|sans yarat|chance", ["chances_created"]),
     (r"\bxg\b|beklenen gol", ["expected_goals", "non_penalty_xg"]),
     (r"\bsut|shot", ["shots", "expected_goals"]),
     (r"ikili|duel", ["duel_won_percent"]),
@@ -290,9 +291,8 @@ def _istatistik(r, e, dil, soru):
     ist = sezon.get("stats") or {}
 
     istenen = []
-    for desen, anahtarlar in ISTENEN_STAT:
-        if re.search(desen, soru + " "):              # "pas\w* " cümle sonundaki "pas"ı da yakalasın
-            istenen += [k for k in anahtarlar if k not in istenen]
+    for anahtarlar in istenenler(soru, ISTENEN_STAT):
+        istenen += [k for k in anahtarlar if k not in istenen]
     if not istenen:   # en güçlü yönleri: yüzdelik dilimi en yüksek 4 istatistik
         istenen = [k for k, _ in sorted(((k, (x or {}).get("pct90") or (x or {}).get("pct") or 0) for k, x in ist.items()
                                         if k in STAT[dil]), key=lambda t: -t[1])[:4]]
@@ -704,11 +704,18 @@ SEZONA_OZEL = r"hatlar ar|hat kiran|line break|delici|dikine|verimli|pas isabet|
 
 
 def mac_istenen(soru):
-    """Soruda istenen maç profili istatistikleri (anahtar listeleri, sırayla). Birden çok istatistik istenebilir
-    ("pas ve şut"); daha özel kalıbın kapladığı yer ("kilit pas") genel kalıba ("pas") ikinci kez sayılmaz."""
+    """Soruda istenen maç profili istatistikleri (anahtar listeleri)."""
+
+    return istenenler(soru, MAC_ISTENEN)
+
+
+def istenenler(soru, kaliplar):
+    """Soruda istenen istatistikler (anahtar listeleri, sırayla). Birden çok istatistik istenebilir ("pas ve şut");
+    daha özel kalıbın kapladığı yer ("kilit pas") genel kalıba ("pas") ikinci kez sayılmaz.
+    Soruya boşluk eklenir: "pas…␠" kalıbı cümle sonundaki "pas"ı da yakalasın."""
 
     alinan, sonuc = [], []
-    for desen, anahtarlar in MAC_ISTENEN:
+    for desen, anahtarlar in kaliplar:
         for m in re.finditer(desen, (soru or "") + " "):
             if not any(m.start() < bitis and bas < m.end() for bas, bitis in alinan):
                 alinan.append(m.span())

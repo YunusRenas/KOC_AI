@@ -27,6 +27,7 @@ def sahte_dizin(monkeypatch):
         (8, "Lis Behrami", 60, "Ballkani", 200_000),
         (9, "Hugo Picard", 80, "ESTAC Troyes", 1_000_000),
         (11, "Metehan Mert", 90, "Sivasspor", 400_000),
+        (12, "İsmail Yüksek", 30, "Galatasaray", 15_000_000),
     ]
     d.oyuncular = [(i, ad, normalize(ad), k, ka, v) for i, ad, k, ka, v in oyuncular]
     d.kulupler = [(10, "Fenerbahçe", {"fenerbahce"}, 300_000_000), (40, "FC Barcelona", {"fc barcelona"}, 900_000_000),
@@ -139,3 +140,16 @@ def test_kadro_ifadesi_oyuncu_adi_sanilmaz(sahte_dizin):
 def test_karsimiza_ad_sayilmaz():
     # "sence bu takım nasıl bir taktikle karşımıza çıkacak": "karşımıza" Karim ile eşleşmemeli
     assert sozlukte("karsimiza") and sozlukte("karsisinda") and sozlukte("karsi")
+
+
+# ---------------- yumuşak sözlük kelimeleri ("yüksek", "düşük") ----------------
+
+def test_yuksek_tek_basina_oyuncu_adi_degil(sahte_dizin):
+    # "en yüksek reytingli" İsmail Yüksek değil (kabul 2026-11-02)
+    assert cikar("Galatasaray en yüksek reytingli oyuncusu kim", BUGUN).players == []
+    assert cikar("en düşük değerli stoper", BUGUN).players == []
+
+
+def test_yuksek_ad_parcasi_olarak_bulunur(sahte_dizin):
+    assert [o["name"] for o in cikar("İsmail Yüksek kaç gol attı", BUGUN).players] == ["İsmail Yüksek"]
+    assert [o["name"] for o in cikar("ismail yüksekin sakatlıkları", BUGUN).players] == ["İsmail Yüksek"]

@@ -90,7 +90,7 @@ export default {
     start: "Choose a profile and press \u201cGet recommendations\u201d.",
     score: "Fit score",
     fair: "fair value {{value}}",
-    noSimilarProfile: "This player has no style profile (not enough minutes or detailed data this season).",
+    noSimilarProfile: "This player has no style profile (not enough minutes or match data in the last 12 months).",
   },
   watch: {
     title: "Watchlist",
@@ -525,7 +525,7 @@ export default {
       none: "No similar players at a similar level (league strength and value).",
       showAll: "Show all levels",
     },
-    noSimilar: "No style profile: not enough minutes or detailed stats this season.",
+    noSimilar: "No style profile: not enough minutes or match data in the last 12 months.",
     similarModel: { sezon: "Based on season stats", mac12: "Based on the last 12 months of match data" },
     transfers: "Transfers",
     noTransfers: "No transfer records.",

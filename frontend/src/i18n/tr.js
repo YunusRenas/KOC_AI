@@ -87,7 +87,7 @@ export default {
     start: "Profili seçip \u201cÖnerileri getir\u201d düğmesine bas.",
     score: "Uyum puanı",
     fair: "adil değer {{value}}",
-    noSimilarProfile: "Bu oyuncunun benzerlik profili yok (bu sezon yeterli süre ya da detaylı veri yok).",
+    noSimilarProfile: "Bu oyuncunun benzerlik profili yok (son 12 ayda yeterli süre ya da maç verisi yok).",
   },
   watch: {
     title: "İzleme listesi",
@@ -519,7 +519,7 @@ export default {
       none: "Benzer seviyede (lig gücü ve değer yakın) benzer oyuncu yok.",
       showAll: "Tüm seviyeleri göster",
     },
-    noSimilar: "Benzerlik profili yok: bu sezon yeterli süre ya da detaylı istatistik yok.",
+    noSimilar: "Benzerlik profili yok: son 12 ayda yeterli süre ya da maç verisi yok.",
     similarModel: { sezon: "Sezon istatistiklerine göre", mac12: "Son 12 ayın maç verisine göre" },
     transfers: "Transferler",
     noTransfers: "Transfer kaydı yok.",

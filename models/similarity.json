@@ -1,32 +1,223 @@
 {
   "model": "similarity",
-  "trained_at": "2026-10-25T14:39:59.137793+00:00",
+  "trained_at": "2026-11-02T17:12:29.929784+00:00",
   "metrics": {
-    "Attack": {
-      "oyuncu": 1584,
-      "pca_bilesen": 13,
-      "alt_pozisyon_uyumu_top5": 0.681,
-      "rastgele": 0.335
+    "sezon": {
+      "Attack": {
+        "oyuncu": 1585,
+        "pca_bilesen": 13,
+        "alt_pozisyon_uyumu_top5": 0.68,
+        "rastgele": 0.336
+      },
+      "Midfield": {
+        "oyuncu": 1788,
+        "pca_bilesen": 13,
+        "alt_pozisyon_uyumu_top5": 0.483,
+        "rastgele": 0.303
+      },
+      "Defender": {
+        "oyuncu": 2282,
+        "pca_bilesen": 13,
+        "alt_pozisyon_uyumu_top5": 0.881,
+        "rastgele": 0.385
+      },
+      "Goalkeeper": {
+        "oyuncu": 587,
+        "pca_bilesen": 7,
+        "alt_pozisyon_uyumu_top5": 0.985,
+        "rastgele": 0.981
+      }
     },
-    "Midfield": {
-      "oyuncu": 1788,
-      "pca_bilesen": 13,
-      "alt_pozisyon_uyumu_top5": 0.484,
-      "rastgele": 0.303
-    },
-    "Defender": {
-      "oyuncu": 2283,
-      "pca_bilesen": 13,
-      "alt_pozisyon_uyumu_top5": 0.88,
-      "rastgele": 0.383
-    },
-    "Goalkeeper": {
-      "oyuncu": 587,
-      "pca_bilesen": 7,
-      "alt_pozisyon_uyumu_top5": 0.986,
-      "rastgele": 0.983
+    "mac12": {
+      "Attack": {
+        "oyuncu": 2129,
+        "pca_bilesen": 10,
+        "alt_pozisyon_uyumu_top5": 0.792,
+        "rastgele": 0.341,
+        "isisiz_oyuncu": 520,
+        "isisiz_pay": 0.244,
+        "isisiz_komsu_orani_top5": 0.77
+      },
+      "Midfield": {
+        "oyuncu": 2262,
+        "pca_bilesen": 11,
+        "alt_pozisyon_uyumu_top5": 0.585,
+        "rastgele": 0.316,
+        "isisiz_oyuncu": 521,
+        "isisiz_pay": 0.23,
+        "isisiz_komsu_orani_top5": 0.684
+      },
+      "Defender": {
+        "oyuncu": 2851,
+        "pca_bilesen": 10,
+        "alt_pozisyon_uyumu_top5": 0.931,
+        "rastgele": 0.386,
+        "isisiz_oyuncu": 680,
+        "isisiz_pay": 0.239,
+        "isisiz_komsu_orani_top5": 0.527
+      },
+      "Goalkeeper": {
+        "oyuncu": 619,
+        "pca_bilesen": 10,
+        "alt_pozisyon_uyumu_top5": 0.987,
+        "rastgele": 0.987,
+        "isisiz_oyuncu": 169,
+        "isisiz_pay": 0.273,
+        "isisiz_komsu_orani_top5": 0.761
+      }
     }
   },
+  "common": {
+    "Attack": {
+      "oyuncu": 1435,
+      "sezon": 0.689,
+      "mac12": 0.795,
+      "rastgele": 0.334
+    },
+    "Midfield": {
+      "oyuncu": 1651,
+      "sezon": 0.485,
+      "mac12": 0.597,
+      "rastgele": 0.311
+    },
+    "Defender": {
+      "oyuncu": 2132,
+      "sezon": 0.887,
+      "mac12": 0.937,
+      "rastgele": 0.396
+    },
+    "Goalkeeper": {
+      "oyuncu": 511,
+      "sezon": 0.991,
+      "mac12": 0.989,
+      "rastgele": 0.988
+    }
+  },
+  "coverage": {
+    "sezon": {
+      "ARG1": 627,
+      "BRA1": 463,
+      "COL1": 407,
+      "ENG2": 400,
+      "ESP2": 335,
+      "ECU1": 333,
+      "CHI1": 310,
+      "ESP1": 309,
+      "ENG1": 268,
+      "ITA1": 261,
+      "FRA2": 255,
+      "TUR1": 253,
+      "ROU1": 253,
+      "PAR1": 252,
+      "GER2": 252,
+      "ITA2": 243,
+      "FRA1": 238,
+      "SRB1": 228,
+      "GER1": 217,
+      "GRE1": 163,
+      "CRO1": 161,
+      "URU1": 7,
+      "BUL1": 5,
+      "BIH1": 1,
+      "SVN1": 1
+    },
+    "mac12": {
+      "ARG1": 592,
+      "ENG2": 483,
+      "BRA1": 455,
+      "ITA1": 438,
+      "ENG1": 434,
+      "COL1": 429,
+      "ESP1": 422,
+      "ESP2": 400,
+      "ITA2": 359,
+      "TUR1": 350,
+      "GER1": 346,
+      "TUR2": 333,
+      "ECU1": 328,
+      "FRA1": 323,
+      "CHI1": 307,
+      "GER2": 290,
+      "FRA2": 287,
+      "ROU1": 286,
+      "PAR1": 281,
+      "GRE1": 256,
+      "SRB1": 254,
+      "CRO1": 182,
+      "BUL1": 12,
+      "URU1": 11,
+      "SVN1": 3
+    }
+  },
+  "examples": [
+    {
+      "etiket": "Haaland",
+      "oyuncu": "Erling Haaland",
+      "sezon": [
+        "Ricardo Márquez",
+        "Antonio Di Nardo",
+        "Will Lankshear",
+        "Bryan Mbeumo",
+        "Milton Giménez"
+      ],
+      "mac12": [
+        "Patrik Schick",
+        "Ange Lago",
+        "Jorge Rivaldo",
+        "Andrés Vombergar",
+        "Ante Budimir"
+      ]
+    },
+    {
+      "etiket": "Saka",
+      "oyuncu": "Bukayo Saka",
+      "sezon": [
+        "Mateo Sanabria",
+        "Franco Mastantuono",
+        "Andrés Martín",
+        "Pablo Sáenz",
+        "Ethan Mbappé"
+      ],
+      "mac12": [
+        "Michael Olise",
+        "Edon Zhegrova",
+        "Kaio César",
+        "Endrick",
+        "Francisco Conceição"
+      ]
+    },
+    {
+      "etiket": "TUR2",
+      "oyuncu": "Ibrahim Sehic",
+      "sezon": [],
+      "mac12": [
+        "Vicente Bernedo",
+        "Zoran Popovic",
+        "Bahadır Güngördü",
+        "Fernando Muslera",
+        "Santiago Rojas"
+      ]
+    },
+    {
+      "etiket": "SRB1",
+      "oyuncu": "Sasa Stamenkovic",
+      "sezon": [
+        "Mehdi Jeannin",
+        "Ibrahim Koné",
+        "Matías Dufour",
+        "Antonio Sivera",
+        "Franco Fragueda"
+      ],
+      "mac12": [
+        "David Lazar",
+        "Djordje Nikolic",
+        "Ivan Covic",
+        "Mehdi Jeannin",
+        "Marcelo Rangel"
+      ]
+    }
+  ],
   "min_minutes": 300,
-  "neighbors": 50
+  "neighbors": 50,
+  "winner": "mac12"
 }

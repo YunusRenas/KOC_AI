@@ -79,7 +79,7 @@ def _sutunlar(ad):
     return (f"{ad}_ok", f"{ad}_total") if ad in KESIRLI else (ad,)
 
 
-def _tum_sutunlar():
+def tum_sutunlar():
     return [c for ad in PROFIL_ISTATISTIKLERI for c in _sutunlar(ad)]
 
 
@@ -106,8 +106,8 @@ def _sezonlar(cur, lig):
     return [r[0] for r in cur.fetchall()]
 
 
-def _istatistik_toplamlari(stats):
-    """(oyuncu, sezon, lig) başına maç/dakika ve her istatistiğin toplamı + yalnız dolu maçların dakikası."""
+def istatistik_toplamlari(stats, anahtar=("player_id", "season", "competition_ref")):
+    """anahtar (varsayılan oyuncu, sezon, lig) başına maç/dakika ve her istatistiğin toplamı + yalnız dolu maçların dakikası."""
 
     df = stats[stats.minutes.fillna(0) > 0].copy()
     yeni = {}
@@ -131,10 +131,10 @@ def _istatistik_toplamlari(stats):
 
     df = df.assign(**yeni)
 
-    return df.groupby(["player_id", "season", "competition_ref"]).agg(**cols)
+    return df.groupby(list(anahtar)).agg(**cols)
 
 
-def _oyuncu_istatistikleri(toplam):
+def oyuncu_istatistikleri(toplam):
     """Toplam satırı → {anahtar: {p90, pct, percentile: None}}; yüzdelik sonra doldurulur."""
 
     sonuc = {}
@@ -155,8 +155,8 @@ def _oyuncu_istatistikleri(toplam):
     return sonuc
 
 
-def _yuzdelikleri_ekle(profiller):
-    """Aynı sezon + lig + mevki grubunda ≥ESIK_DAKIKA oynayanlar arasında yüzdelik ve peer_count."""
+def yuzdelikleri_ekle(profiller, anahtar=None):
+    """anahtar (varsayılan: sezon, lig, mevki grubu) aynı olanlar arasında ≥ESIK_DAKIKA oynayanlar arasında yüzdelik ve peer_count."""
 
     gruplar = {}
     uyelik = {}
@@ -165,15 +165,15 @@ def _yuzdelikleri_ekle(profiller):
         if p["position_group"] is None:
             continue
 
-        anahtar = (p["season"], p["competition_ref"], p["position_group"])
-        uyelik.setdefault(anahtar, []).append(p)
+        grup_anahtari = anahtar(p) if anahtar else (p["season"], p["competition_ref"], p["position_group"])
+        uyelik.setdefault(grup_anahtari, []).append(p)
 
         if p["minutes"] >= ESIK_DAKIKA:
-            gruplar.setdefault(anahtar, []).append(p)
+            gruplar.setdefault(grup_anahtari, []).append(p)
 
-    for anahtar, tum in uyelik.items():
+    for grup_anahtari, tum in uyelik.items():
         for p in tum:
-            p["peer_count"] = len(gruplar.get(anahtar, []))
+            p["peer_count"] = len(gruplar.get(grup_anahtari, []))
 
     for uyeler in gruplar.values():
         for ad in PROFIL_ISTATISTIKLERI:
@@ -211,7 +211,7 @@ def _isi(noktalar):
 
 
 def _lig_profilleri(cur, lig, sezonlar):
-    sutunlar = ", ".join(f"s.{c}" for c in _tum_sutunlar())
+    sutunlar = ", ".join(f"s.{c}" for c in tum_sutunlar())
     stats = _oku(
         cur,
         f"""
@@ -238,7 +238,7 @@ def _lig_profilleri(cur, lig, sezonlar):
         cur.execute("SELECT id, position FROM core.players WHERE id = ANY(%s);", ([int(o) for o in oyuncular],))
         mevki = {i: mevki_grubu(p) for i, p in cur.fetchall()}
 
-    toplamlar = _istatistik_toplamlari(stats)
+    toplamlar = istatistik_toplamlari(stats)
     kulup = {}
 
     for df in (dokunus, stats):               # istatistik satırı sonra gelir → o kulüp kazanır
@@ -261,7 +261,7 @@ def _lig_profilleri(cur, lig, sezonlar):
             "club_id": kulup.get((oyuncu, sezon)), "position_group": mevki.get(oyuncu),
             "matches": 0 if satir is None else int(satir["mac"]),
             "minutes": 0.0 if satir is None else float(satir["dakika"]),
-            "stats": _oyuncu_istatistikleri(satir), "peer_count": None,
+            "stats": oyuncu_istatistikleri(satir), "peer_count": None,
             **_isi(noktalar.get((oyuncu, sezon), [])),
         })
 
@@ -315,7 +315,7 @@ def ozetle(cur, ligler=None):
             continue
 
         profiller = _lig_profilleri(cur, lig, sezonlar)
-        _yuzdelikleri_ekle(profiller)
+        yuzdelikleri_ekle(profiller)
         _yaz(cur, profiller)
         toplam += len(profiller)
 

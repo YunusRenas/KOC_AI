@@ -120,6 +120,10 @@ export default {
     },
   },
   compare: {
+    match: {
+      laneValue: "{{lane}} {{pct}}%",
+      lane: { left: "Left", center: "Centre", right: "Right" },
+    },
     title: "Compare",
     subtitle: "Put up to 4 players side by side. The best value in each row is highlighted.",
     action: "Compare",

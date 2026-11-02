@@ -117,6 +117,10 @@ export default {
     },
   },
   compare: {
+    match: {
+      laneValue: "{{lane}} %{{pct}}",
+      lane: { left: "Sol", center: "Orta", right: "Sağ" },
+    },
     title: "Karşılaştır",
     subtitle: "En fazla 4 oyuncuyu yan yana koy. Her satırda en iyi değer vurgulanır.",
     action: "Karşılaştır",

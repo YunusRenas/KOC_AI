@@ -9,24 +9,14 @@ import { PlayerPicker } from "../components/picker";
 import { DataLevel, Empty, ErrorBox } from "../components/ui";
 import { WatchButton } from "../components/watch";
 import { useDomain, useFormat } from "../i18n";
+import { TERS, enIyiler } from "../lib/macVerisi";
 import { POZISYON_ISTATISTIKLERI, yuzde } from "../lib/stats";
 
 const EN_FAZLA = 4;
-// Düşük olanın iyi olduğu istatistikler
-const TERS = new Set(["dribbled_past", "goals_conceded", "dispossessed", "fouls"]);
 
 function kimlikler(params) {
   return [...new Set((params.get("ids") ?? "").split(",").map(Number).filter((x) => Number.isInteger(x) && x > 0))]
     .slice(0, EN_FAZLA);
-}
-
-// Satırdaki en iyi değer(ler)in sırası; tek oyuncu ya da eşit değerlerde vurgu yok
-function enIyiler(degerler, yuksekIyi = true) {
-  const sayilar = degerler.filter((x) => x != null);
-  if (sayilar.length < 2) return new Set();
-  const hedef = yuksekIyi ? Math.max(...sayilar) : Math.min(...sayilar);
-  if (sayilar.every((x) => x === hedef)) return new Set();
-  return new Set(degerler.map((x, i) => (x === hedef ? i : null)).filter((i) => i !== null));
 }
 
 function Bolum({ baslik, sutun }) {

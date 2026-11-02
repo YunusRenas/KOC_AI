@@ -22,6 +22,7 @@ from datetime import timedelta
 import duckdb
 
 from db import get_connection
+from features.profile_12m import pencere
 from ingest.leagues import LEAGUES
 from ingest.paths import PARQUET_DIR
 
@@ -205,13 +206,14 @@ def profil_12m_kapsami(cur):
     cur.execute(
         """
         SELECT count(*), max(window_end),
-               (SELECT max(date) FROM core.match_player_stats WHERE minutes > 0),
                (SELECT count(*) FROM core.player_profile_12m p, jsonb_each(p.stats) AS e
                 WHERE (e.value->>'percentile')::float NOT BETWEEN 0 AND 100)
         FROM core.player_profile_12m;
         """
     )
-    satir, window_end, son_mac, yuzdelik_disi = cur.fetchone()
+    satir, window_end, yuzdelik_disi = cur.fetchone()
+    aralik = pencere(cur)      # tek tanım: profil hesabıyla aynı pencere sonu
+    son_mac = None if aralik is None else aralik[1]
     cur.execute(
         "SELECT competition_ref, count(*) FROM core.player_profile_12m "
         "WHERE minutes >= 450 GROUP BY competition_ref ORDER BY competition_ref;"

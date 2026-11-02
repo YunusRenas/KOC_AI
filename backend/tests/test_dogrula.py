@@ -2,9 +2,11 @@ from datetime import date
 
 import pytest
 
+from ingest import dogrula
+
 from ingest.dogrula import (
     istatistik_degerlendir, kaynakta_olmayanlar_satiri, lig_degerlendir, lig_kapsami,
-    mac_istatistik_kapsami, profil_12m_degerlendir,
+    mac_istatistik_kapsami, profil_12m_degerlendir, profil_12m_kapsami,
 )
 
 
@@ -131,3 +133,23 @@ def test_profil_12m_saglam_bilgi_satirlari():
     assert not any(d == "fail" for d, _ in sonuc)
     assert ("info", "ENG1: 450+ dk oyuncu 310") in sonuc
     assert ("info", "TUR2: 450+ dk oyuncu 250") in sonuc
+
+
+class SahteImlec:
+    def execute(self, sorgu, *a):
+        pass
+
+    def fetchone(self):
+        return (5, date(2026, 11, 1), 0)
+
+    def fetchall(self):
+        return []
+
+
+def test_profil_12m_son_mac_profil_hesabindaki_pencereden_gelir(monkeypatch):
+    # player_id'si boş maçlar pencere sonunu etkilemez: tanım tek yerde (profile_12m.pencere)
+    monkeypatch.setattr(dogrula, "pencere", lambda cur: (date(2025, 11, 1), date(2026, 11, 1)))
+    assert profil_12m_kapsami(SahteImlec())["son_mac"] == date(2026, 11, 1)
+
+    monkeypatch.setattr(dogrula, "pencere", lambda cur: None)
+    assert profil_12m_kapsami(SahteImlec())["son_mac"] is None

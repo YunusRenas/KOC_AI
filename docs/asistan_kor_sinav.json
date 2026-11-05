@@ -1,0 +1,21 @@
+{
+  "aciklama": "Kör sınav (8.8): kullanıcının yazdığı 15 görülmemiş soru (docs/asistan_sinav_sorulari.txt, EK SORU LİSTESİ). '....' boşlukları gerçek adlarla dolduruldu; yazım aynen korundu. Bu sorular eğitime GİRMEZ. Niyet: sistemin soruyu yönlendirmesi gereken iş; kapsam: bugünkü veriyle cevabın ne kadarı verilebilir.",
+  "baglam": {"lang": "tr", "my_club_id": 141},
+  "sorular": [
+    {"no": 1, "metin": "Şampiyonlar Liginde takımların koşu mesafeleri sıralaması ne", "niyet": "out_of_scope", "kapsam": "yok (koşu verisi yok)"},
+    {"no": 2, "metin": "Fenerbahçe kadrosunda stopere evrilebilecek oyuncular.", "niyet": "out_of_scope", "kapsam": "yok (kulüp içi mevki dönüşümü aracı yok)"},
+    {"no": 3, "metin": "İspanaya liginde umut vaat eden wonderkidler kimler", "niyet": "find_players", "kapsam": "tam"},
+    {"no": 4, "metin": "Barış Alper Yılmaz adlı kanat oyuncusunun bek takibi nasıl.", "niyet": "player_stats", "kapsam": "kısmi (savunma istatistikleri var; bek takibi ölçümü yok)"},
+    {"no": 5, "metin": "Beşiktaş takımına karşı rakip takımların ceza sahası içinde topla buluşma sayı ortalamaları.", "niyet": "team_analysis", "kapsam": "kısmi (ham veri var; hazır hesap yok)"},
+    {"no": 6, "metin": "Samsunspor son maçlarda atılan gollerin yüzde kaçı akan oyunda geldi.", "niyet": "team_analysis", "kapsam": "tam"},
+    {"no": 7, "metin": "Göztepe adlı takım son 10 maçta kaç duran top golü attı.", "niyet": "team_analysis", "kapsam": "tam"},
+    {"no": 8, "metin": "Kenan Yıldız oyuncuya karşı alınabilecek önlemler nelerdir.,", "niyet": "tactical_advice", "kapsam": "kısmi (oyuncu verisi var; oyuncuya özel öneri kuralı yok)"},
+    {"no": 9, "metin": "Kasımpaşa ligin geri kalanında oyuncu sıkıntısı yaşamamak için kadro genişliği ne olmalı.", "niyet": "out_of_scope", "kapsam": "yok (kadro planlama aracı yok)"},
+    {"no": 10, "metin": "Nico Paz futbolcu takıma ne kadar uyum sağlayabilir.", "niyet": "out_of_scope", "kapsam": "yok (oyuncu-takım uyumu aracı yok)"},
+    {"no": 11, "metin": "Rafael Leão adlı oyuncunun yerine 20 milyon euro bütçe ile alınabilecek oyuncular", "niyet": "similar_players", "kapsam": "tam"},
+    {"no": 12, "metin": "Uğurcan Çakır kalecisinin zayıf noktaları.", "niyet": "player_stats", "kapsam": "kısmi (kaleci istatistikleri var; zayıf nokta yorumu yok)"},
+    {"no": 13, "metin": "Courtois kalecisinin geçen sezon kaleyi gole kapattığı maç sayısı.", "niyet": "player_stats", "kapsam": "kısmi (veri var; doğru sayı 2025 sezonu 32 maçta 13)"},
+    {"no": 14, "metin": "Arsenal takımının son 10 maçtır xg ortalaması ile oynuyor.", "niyet": "team_analysis", "kapsam": "tam"},
+    {"no": 15, "metin": "Okan Buruk isimli teknik direktörün oyuna yaklaşımı ve oyun sistemi ne.", "niyet": "out_of_scope", "kapsam": "yok (hoca varlığı yok; hoca adı yalnız takım maçlarında)"}
+  ]
+}

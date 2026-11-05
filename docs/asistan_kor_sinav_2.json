@@ -1,0 +1,22 @@
+{
+  "aciklama": "Kör sınav 2 (8.8): kullanıcının yazdığı 16 görülmemiş soru (docs/asistan_sinav_sorulari.txt, EK SORU LİSTESİ 16-31). İlk sınavdaki düzeltmelerin gerçek ölçümü. '....' boşlukları gerçek adlarla dolduruldu; yazım korundu. 21. sorunun sonuna yanlışlıkla eklenmiş 22. soru metni çıkarıldı. Beklentiler cevaplar görülmeden yazıldı; bu sorular eğitime GİRMEZ. Niyet: sistemin soruyu yönlendirmesi gereken iş; kapsam: bugünkü veriyle cevabın ne kadarı verilebilir.",
+  "baglam": {"lang": "tr", "my_club_id": 141},
+  "sorular": [
+    {"no": 16, "metin": "Beşiktaş takımının sol bekinin kademe hatalarından en çok hangi maçlarda gol yediklerini çıkar.", "niyet": "out_of_scope", "kapsam": "yok (kademe hatası verisi yok)"},
+    {"no": 17, "metin": "Balkan liglerinde oynayan, sözleşmesi sezon sonu bitecek 24 yaş altı potansiyelli kanat oyuncuları kimler.", "niyet": "find_players", "kapsam": "tam"},
+    {"no": 18, "metin": "Orkun Kökçü oyuncusunun kilit paslarının kaç tanesi ceza sahası dışından çekilen şutla sonuçlandı.", "niyet": "out_of_scope", "kapsam": "yok (kilit pas ile şut eşleşmesi yok)"},
+    {"no": 19, "metin": "Dušan Vlahović oyuncusunun arka adale sakatlığı tekrarlama riski nedir ve son 2 sezondaki recovery süreleri ne kadar.", "niyet": "player_injuries", "kapsam": "kısmi (geçmiş ve genel risk var; türe özel tekrar riski yok)"},
+    {"no": 20, "metin": "Declan Rice oyuncusu ile Mattéo Guendouzi oyuncusunun 90 dakika başına düşen 3. bölgede top kazanma sayılarını kıyasla.", "niyet": "compare_players", "kapsam": "kısmi (genel top kazanma var; bölgeye göre yok)"},
+    {"no": 21, "metin": "Rakibin kornerlerde ön direkte yaptığı kafa vuruşlarını engellemek için nasıl bir eşleşme ve duran top savunması yapmalıyız.", "niyet": "tactical_advice", "kapsam": "kısmi (duran top kuralları var; ön direk ayrımı yok)"},
+    {"no": 22, "metin": "Trabzonspor takımının evinde ve deplasmanda ürettiği xG (beklenen gol) farkı nedir ve deplasmanda nerede tıkanıyorlar.", "niyet": "team_analysis", "kapsam": "kısmi (ham xG var; ev-deplasman hesabı ve tıkanma yorumu yok)"},
+    {"no": 23, "metin": "Oğuz Aydın oyuncusunun bu sezon son 20 dakikada yedekten girdiği maçlarda skora doğrudan katkısı kaç.", "niyet": "player_stats", "kapsam": "kısmi (ham veri var; hazır hesap yok)"},
+    {"no": 24, "metin": "Elimizdeki kadroda sağ bekte stoper orijinli birini oynatırsak hücum genişliğimiz ve geçiş savunmamız nasıl etkilenir.", "niyet": "tactical_advice", "kapsam": "kısmi (genel taktik önerisi; bu senaryonun etki hesabı yok)"},
+    {"no": 25, "metin": "Rakip takım geriden oyun kurarken stoperlerin attığı uzun topların isabet yüzdesi kaç.", "niyet": "team_analysis", "kapsam": "kısmi (uzun top verisi var; oyun kurma anına göre yok; rakip belirtilmemiş)"},
+    {"no": 26, "metin": "Süper Lig seviyesine uygun, geçiş oyununa yatkın ve bonservis maaliyeti düşük santrafor profilleri öner.", "niyet": "find_players", "kapsam": "kısmi (mevki ve fiyat filtresi var; geçiş oyunu ölçümü yok)"},
+    {"no": 27, "metin": "Lucas Torreira oyuncusunun baskı altında yapılan paslarda (passes under pressure) kayıp yaşama oranı nedir.", "niyet": "out_of_scope", "kapsam": "yok (baskı altında pas verisi yok)"},
+    {"no": 28, "metin": "Maçın 60. dakikasından sonra takımdaki efor düşüşünü engellemek için ilk hangi iki mevkiye hamle yapmalıyım.", "niyet": "tactical_advice", "kapsam": "kısmi (genel öneri; efor verisi yok)"},
+    {"no": 29, "metin": "TFF 1. Lig'de en çok kilit pas atan ve dikine oyun oynayan 21 yaş altı oyuncular kimler", "niyet": "find_players", "kapsam": "kısmi (lig ve yaş filtresi var; kilit pasa göre sıralama yok)"},
+    {"no": 30, "metin": "Rakip topu kaybettiği an ilk 5 saniyede şok pres mi yapıyor yoksa 2. bölgeye mi çekiliyor", "niyet": "out_of_scope", "kapsam": "yok (top kaybı sonrası pres verisi yok)"},
+    {"no": 31, "metin": "Maç sonrası yorgunluk puanı (RPE) 8 ve üzeri çıkan oyuncular için 3 günlük mikro toparlanma (recovery) antrenmanı çıkar.", "niyet": "out_of_scope", "kapsam": "yok (RPE verisi ve antrenman planlama yok)"}
+  ]
+}

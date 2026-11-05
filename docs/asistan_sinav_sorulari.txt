@@ -40,3 +40,37 @@
 28-..... oyuncusunun pas analizini yap.
 29-..... oyuncusnun ısı haritasını çıkar .
 30-.... son oynadığı maçtan dizlişlerini alarak pozisyon ortalamsı çıkar ortalamasını çıkar. 
+
+
+EK SORU LİSTESİ
+1-Şampiyonlar Liginde takımların koşu mesafeleri sıralaması ne
+2-Fenerbahçe kadrosunda stopere evrilebilecek oyuncular.
+3-İspanaya liginde umut vaat eden wonderkidler kimler
+4-.... adlı kanat oyuncusunun bek takibi nasıl.
+5-... takımına karşı rakip takımların ceza sahası içinde topla buluşma sayı ortalamaları.
+6-.... son maçlarda atılan gollerin yüzde kaçı akan oyunda geldi.
+7-... adlı takım son 10 maçta kaç duran top golü attı.
+8-... oyuncuya karşı alınabilecek önlemler nelerdir.,
+9-..... ligin geri kalanında oyuncu sıkıntısı yaşamamak için kadro genişliği ne olmalı.
+10-.... futbolcu takıma ne kadar uyum sağlayabilir.
+11-.... adlı oyuncunun yerine ... bütçe ile alınabilecek oyuncular
+12-... kalecisinin zayıf noktaları.
+13-... kalecisinin geçen sezon kaleyi gole kapattığı maç sayısı.
+14-.... takımının son 10 maçtır xg ortalaması ile oynuyor.
+15-... isimli teknik direktörün oyuna yaklaşımı ve oyun sistemi ne.
+16-... takımının sol bekinin kademe hatalarından en çok hangi maçlarda gol yediklerini çıkar.
+17-Balkan liglerinde oynayan, sözleşmesi sezon sonu bitecek 24 yaş altı potansiyelli kanat oyuncuları kimler.
+18-... oyuncusunun kilit paslarının kaç tanesi ceza sahası dışından çekilen şutla sonuçlandı.
+19-... oyuncusunun arka adale sakatlığı tekrarlama riski nedir ve son 2 sezondaki recovery süreleri ne kadar.
+20-... oyuncusu ile ... oyuncusunun 90 dakika başına düşen 3. bölgede top kazanma sayılarını kıyasla.
+21-Rakibin kornerlerde ön direkte yaptığı kafa vuruşlarını engellemek için nasıl bir eşleşme ve duran top savunması yapmalıyız.... takımının evinde ve deplasmanda ürettiği xG (beklenen gol) farkı nedir ve deplasmanda nerede tıkanıyorlar.
+22-... takımının evinde ve deplasmanda ürettiği xG (beklenen gol) farkı nedir ve deplasmanda nerede tıkanıyorlar.
+23-... oyuncusunun bu sezon son 20 dakikada yedekten girdiği maçlarda skora doğrudan katkısı kaç.
+24-Elimizdeki kadroda sağ bekte stoper orijinli birini oynatırsak hücum genişliğimiz ve geçiş savunmamız nasıl etkilenir.
+25-Rakip takım geriden oyun kurarken stoperlerin attığı uzun topların isabet yüzdesi kaç.
+26-Süper Lig seviyesine uygun, geçiş oyununa yatkın ve bonservis maaliyeti düşük santrafor profilleri öner.
+27-... oyuncusunun baskı altında yapılan paslarda (passes under pressure) kayıp yaşama oranı nedir.
+28-Maçın 60. dakikasından sonra takımdaki efor düşüşünü engellemek için ilk hangi iki mevkiye hamle yapmalıyım.
+29-TFF 1. Lig'de en çok kilit pas atan ve dikine oyun oynayan 21 yaş altı oyuncular kimler
+30-Rakip topu kaybettiği an ilk 5 saniyede şok pres mi yapıyor yoksa 2. bölgeye mi çekiliyor
+31-Maç sonrası yorgunluk puanı (RPE) 8 ve üzeri çıkan oyuncular için 3 günlük mikro toparlanma (recovery) antrenmanı çıkar.

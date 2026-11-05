@@ -153,3 +153,93 @@ def test_yuksek_tek_basina_oyuncu_adi_degil(sahte_dizin):
 def test_yuksek_ad_parcasi_olarak_bulunur(sahte_dizin):
     assert [o["name"] for o in cikar("İsmail Yüksek kaç gol attı", BUGUN).players] == ["İsmail Yüksek"]
     assert [o["name"] for o in cikar("ismail yüksekin sakatlıkları", BUGUN).players] == ["İsmail Yüksek"]
+
+
+@pytest.fixture
+def genis_dizin(sahte_dizin):
+    """Sıradan kelimelere benzeyen gerçek oyuncu adları (kör sınav, 2026-11-05) ve bir teknik direktör."""
+
+    ekler = [
+        (20, "Amine Adli", 1), (21, "Kealey Adamson", 2), (22, "Waniss Taïbi", 3), (23, "Oskar Øhlenschlæger", 4),
+        (24, "Jude Bellingham", 5), (25, "Arda Okan Kurtulan", 6), (26, "Umut Bozok", 7), (27, "Eivind Helland", 8),
+        (28, "Görkem Sağlam", 9), (29, "Mustafa Sol", 10), (30, "Alan Soñora", 11), (31, "Emre Can", 12),
+    ]
+    sahte_dizin.oyuncular += [(i, ad, normalize(ad), None, None, v) for i, ad, v in ekler]
+    sahte_dizin.hocalar = [("Okan Buruk", "okan buruk")]
+    return sahte_dizin
+
+
+@pytest.mark.parametrize("metin", [
+    "Samsunspor adlı takım son maçlarda nasıl", "bu oyuncunun bek takibi nasıl", "ligin geri kalanında ne olur",
+    "kaleyi gole kapattığı maç sayısı", "belli bir plan var mı", "bundan sonra ne yapmalı",
+    "evinde kaç gol attı", "sağladığı katkı ne", "sol taraftan mı geliyor", "umut vaat eden oyuncular",
+])
+def test_siradan_kelimeler_oyuncu_sanilmaz(genis_dizin, metin):
+    v = cikar(metin, BUGUN)
+    assert v.players == [] and v.problems == []
+
+
+@pytest.mark.parametrize("metin, kimlik", [
+    ("Amine Adli'nin golleri", 20), ("Bellingham kaç yaşında", 24), ("Jude Bellinghamın golleri", 24),
+    ("Umut Bozok nasıl oynuyor", 26), ("Emre Can kaç maç oynadı", 31), ("osimenin golleri", 3),
+    ("Görkem Sağlam kim", 28), ("akturk nasıl", 4),
+])
+def test_gercek_adlar_bulunmaya_devam_eder(genis_dizin, metin, kimlik):
+    assert [p["id"] for p in cikar(metin, BUGUN).players] == [kimlik]
+
+
+def test_teknik_direktor_oyuncu_sanilmaz(genis_dizin):
+    v = cikar("Okan Buruk isimli teknik direktörün oyun sistemi ne", BUGUN)
+    assert v.coaches == ["Okan Buruk"] and v.players == []
+
+
+@pytest.mark.parametrize("metin, ligler", [
+    ("ispanaya liginde oyuncular", ["ESP1"]), ("ispanyada oyuncular", ["ESP1"]), ("italyada", ["ITA1"]),
+    ("fransız oyuncular", None), ("ispanyol oyuncular", None),
+])
+def test_lig_adinda_yazim_hatasi(metin, ligler):
+    assert _kural(metin).filters.get("competitions") == ligler
+
+
+@pytest.mark.parametrize("metin", ["umut vaat eden oyuncular", "wonderkidler", "gelecek vaat eden stoper", "genç yetenekler"])
+def test_genc_yetenek_yas_filtresi(metin):
+    assert _kural(metin).filters["age_max"] == 21
+
+
+def test_genc_yetenek_acik_yasi_ezmez():
+    assert _kural("23 yaş altı wonderkidler").filters["age_max"] == 22
+
+
+@pytest.mark.parametrize("metin, ad", [("Can Uzun kaç yaşında", "Can Uzun"), ("Ben White nasıl oynuyor", "Ben White"),
+                                       ("Lucas Da Cunha golleri", "Lucas Da Cunha")])
+def test_sozluk_kelimesi_iceren_tam_ad_bulunur(sahte_dizin, metin, ad):
+    sahte_dizin.oyuncular += [(40, "Can Uzun", normalize("Can Uzun"), None, None, 30_000_000),
+                              (41, "Ben White", normalize("Ben White"), None, None, 40_000_000),
+                              (42, "Lucas Da Cunha", normalize("Lucas Da Cunha"), None, None, 8_000_000)]
+    assert [p["name"] for p in cikar(metin, BUGUN).players] == [ad]
+
+
+def test_sozluk_kelimeleri_tam_ad_degilse_ad_sayilmaz(sahte_dizin):
+    sahte_dizin.oyuncular += [(40, "Can Uzun", normalize("Can Uzun"), None, None, 30_000_000)]
+    assert cikar("uzun boylu oyuncu kim", BUGUN).players == []
+
+
+@pytest.mark.parametrize("metin, konu", [
+    ("gollerin yüzde kaçı akan oyundan", "goal_types"), ("xg ortalaması", "xg"), ("gol beklentisi ne", "xg"),
+    ("ceza sahasında topla buluşma sayısı", "box_touches"), ("rakipler ceza sahası içinde kaç dokunuş yapıyor", "box_touches"),
+])
+def test_takim_sayi_konulari(metin, konu):
+    assert konu in _kural(metin).aspects
+
+
+def test_ceza_sahasi_dokunus_sorusu_degilse_kutu_konusu_yok():
+    assert "box_touches" not in _kural("ceza sahası dışından şut atıyor mu").aspects
+
+
+@pytest.mark.parametrize("metin", ["gol beklentisi ne", "rakip geride bekliyor"])
+def test_bek_mevkii_benzer_kelimelerde_filtre_olmaz(metin):
+    assert "position" not in _kural(metin).filters
+
+
+def test_bek_mevkii_cekimli_bulunur():
+    assert _kural("beklerin performansı").filters["position"] == "Defender"

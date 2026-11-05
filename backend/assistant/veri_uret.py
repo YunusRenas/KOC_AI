@@ -300,6 +300,66 @@ KONU_SABLONLARI = {
         "which side of the pitch does {O} play on",
     ],
 }
+# 8.8 kör sınav sonrası: eksik kalan soru aileleri. Sınav cümleleri birebir yazılmadı; yeni sınav görülmemiş sorularla yapılır.
+SINAV_SONRASI = {
+    "out_of_scope": [
+        # koşu ve fiziksel takip verisi yok
+        "takımların [koşu mesafesi|sprint sayısı] [sıralaması|ortalaması]", "{O} maç başına kaç [kilometre|km] koşuyor",
+        "{K} [maçta|maç başına] kaç [kilometre|km] koşuyor", "en çok sprint atan oyuncular", "ligde en hızlı koşan oyuncu",
+        "how far does {K} run per match", "who covers the most distance in the league",
+        # mevki dönüşümü
+        "{K} kadrosunda [beke|stopere|ön liberoya|kanada] [dönüşebilecek|çekilebilecek|geçebilecek] oyuncular",
+        "{K} oyuncularından hangisi [stoper|bek|ön libero] [olabilir|oynayabilir]",
+        "{O} [stopere|beke|ön liberoya] [dönüşebilir|çekilebilir] mi", "kadroda mevki değiştirebilecek oyuncu var mı",
+        "which {K} player could be converted to a centre back", "could {O} be retrained as a full back",
+        # oyuncu-takım uyumu
+        "{O} [takımımıza|bize|kadromuza|sistemimize] [uyum sağlar mı|uyar mı|adapte olur mu]",
+        "{O}'nun [takıma|kulübümüze] uyum [oranı|yüzdesi] ne", "{O} [takıma|ligimize] ne kadar [alışır|adapte olur|uyar]",
+        "{O} {K}'ye uyum sağlar mı", "{O} bu takımda tutar mı", "would {O} fit our team", "how well would {O} adapt to {K}",
+        # kadro planlama
+        "{K} [kaç oyunculuk|kaç kişilik] kadro kurmalı", "{K} kadro [derinliği|genişliği] [yeterli mi|nasıl olmalı]",
+        "sezon boyu kaç oyuncuyla [devam etmeliyiz|gitmeliyiz]", "[sezonun|ligin] kalanı için kadro kaç kişi olmalı",
+        "rotasyon için kaç yedek gerekir", "kadroyu kaç kişiye çıkarmalıyız", "how big should {K}'s squad be",
+        "is {K}'s squad deep enough for the season",
+        # teknik direktör analizi
+        "teknik direktörün [oyun felsefesi|oyun anlayışı|yaklaşımı] [ne|nasıl]", "[hocanın|teknik direktörün] [sistemi|mantığı] nedir",
+        "[en iyi|en başarılı] teknik direktörler kim", "hangi hoca [3-5-2|4-3-3] oynatıyor", "what is the coach's philosophy",
+    ],
+    "player_stats": [
+        "{O} [adlı|isimli] oyuncunun [savunma katkısı|geri dönüşleri] nasıl", "{O}'nun [bek takibi|savunmaya yardımı] [nasıl|iyi mi]",
+        "{O} kanat olarak savunmaya [dönüyor mu|yardım ediyor mu]", "{O} kaç maçta gol yemedi",
+        "{O} [geçen sezon|bu sezon] kaç maçta kalesini gole kapattı", "{O}'nun gol yemediği maç sayısı",
+        "{O} kalecisinin [kurtarış|yenilen gol] sayısı", "{O} kalecisi [zayıf yönleri|eksikleri|zaafları]",
+        "{O}'nun [zayıf yönleri|zaafları|eksik yönleri] ne", "how many clean sheets does {O} have", "what are {O}'s weaknesses",
+        "{O} isimli oyuncu bu sezon kaç gol attı", "{O} adlı oyuncunun istatistikleri",
+    ],
+    "tactical_advice": [
+        "{O}'yu nasıl [durdururuz|durdurabiliriz|etkisiz hale getiririz]",
+        "{O}'ya karşı [ne yapmalıyız|nasıl önlem alırız|hangi önlemler alınmalı|kim markaj yapmalı]", "{O} için özel plan yapmalı mıyız",
+        "how do we stop {O}", "how should we defend against {O}",
+    ],
+    "team_analysis": [
+        "{K} [adlı|isimli] takım son {N} maçta kaç [duran top|korner|frikik|penaltı] golü attı",
+        "{K}'nin gollerinin yüzde kaçı [akan oyundan|duran toptan|penaltıdan|kontradan]", "{K} son maçlarda akan oyundan kaç gol attı",
+        "{K}'nin [xg|xg ortalaması|gol beklentisi] ne", "{K} son {N} maçta maç başına kaç xg üretiyor", "what is {K}'s xg average",
+        "{K}'ye karşı rakipler ceza sahasında kaç kez topla buluşuyor", "{K} ceza sahasında kaç kez topla buluşuyor",
+        "{K} rakibe ceza sahasında kaç dokunuş izni veriyor", "how many touches in the box do opponents get against {K}",
+        "{K} [adlı|isimli] takım nasıl oynuyor",
+    ],
+    "find_players": [
+        "{LIG} [wonderkidleri|genç yetenekleri]", "{LIG}'de [umut vaat eden|gelecek vaat eden] oyuncular", "wonderkids in {LIG}",
+        "[umut vaat eden|gelecek vaat eden] {POZ}lar kimler", "{POZ} wonderkidleri", "promising young players in {LIG}",
+    ],
+    "similar_players": [
+        "{O} [adlı|isimli] oyuncunun yerine {BUTCE} ile kim alınır", "{O} isimli oyuncuya alternatif [bul|öner]",
+    ],
+    "compare_players": [
+        "{O} adlı oyuncu ile {O2} [adlı|isimli] oyuncuyu karşılaştır",
+    ],
+}
+for _niyet, _sablonlar in SINAV_SONRASI.items():
+    NIYETLER[_niyet] = NIYETLER[_niyet] + _sablonlar
+
 for _niyet, _sablonlar in KONU_SABLONLARI.items():
     NIYETLER[_niyet] = NIYETLER[_niyet] + _sablonlar
 

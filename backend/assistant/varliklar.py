@@ -16,7 +16,9 @@ import re
 from dataclasses import dataclass, field
 from datetime import date
 
-from assistant.cozumle import kulup_bul, normalize, oyuncu_bul
+from rapidfuzz import fuzz
+
+from assistant.cozumle import hoca_bul, kulup_bul, normalize, oyuncu_bul, tam_ad_konumlari
 
 
 # ---------------- sözlükler ----------------
@@ -80,8 +82,12 @@ KONU = {
     "duran top": "goal_types", "set piece": "goal_types", "korner": "goal_types",
     "form": "form", "son mac": "form", "sakat": "unavailable", "cezali": "unavailable", "eksik": "unavailable",
     "hoca": "coach", "teknik direktor": "coach", "coach": "coach", "manager": "coach",
-    "sut": "shots", "shot": "shots", "xg": "shots",
+    "sut": "shots", "shot": "shots", "xg": "xg", "gol beklenti": "xg", "expected goal": "xg",
+    "akan oyun": "goal_types", "open play": "goal_types",
 }
+
+# "ceza sahasında topla buluşma / dokunuş": ikisi birlikte geçmeli ("ceza sahası dışından şut" bu konu değil)
+CEZA_SAHASI, TOPLA_BULUSMA = r"\bceza saha\w*|\bpenalty (?:box|area)|\bin the box\b", r"\bbulus\w*|\bdokunus\w*|\btouch\w*"
 
 _SOZCUK_SAYI = {"bir": 1, "iki": 2, "uc": 3, "dort": 4, "bes": 5, "alti": 6, "yedi": 7, "sekiz": 8, "dokuz": 9,
                 "on": 10, "yirmi": 20, "otuz": 30, "elli": 50, "yuz": 100}
@@ -104,6 +110,10 @@ pas sut isi harita pozisyon ortalama iyi kotu zayif arti eksi yon yuzde miktar o
 hat hatlar arasi delici cevre tarz rahat basari basarili basarisiz neden klasman ozellik saha alan savunma
 hucum orta ceza kanat mevki kadro hoca teknik direktor ic dis ev deplasman forma numara lider sira siralama
 liste listem not
+adam adi adin adli isim isimli kisi belli care dolar dollar lira geri asagi yukari sol one kenar kale
+sonra simdi herhalde sabah evi evinde don gec eder engel engelle incele kaldir kaydir karar kontra kurulus
+lisans marke mars pazar sagla seviye sorun soyler stad stadi tempo takib vaat yuksel futbol dan den
+ac back end will passer concede sanirim
 karsi karsimiza karsimizda karsimizdaki karsisina karsisinda karsilas karsilasma
 merhaba selam gunaydin aksam tesekkur sagol yardim yapabil yardimci
 the a an of in on at for to and or is are was be who what which how many much best top player team club
@@ -117,7 +127,7 @@ SOZLUK |= {"reyting", "reytingli", "reytingi", "rating", "rated", "highest", "lo
 
 # Yumuşak sözlük: soru kelimesi ama gerçek soyadı da olabilir ("en yüksek reytingli" ↔ İsmail Yüksek).
 # Tek başına (ya da yalnız yumuşak kelimelerden oluşan grupta) ad sayılmaz; başka bir adın yanında adın parçası olur.
-YUMUSAK = {"yuksek", "dusuk"}
+YUMUSAK = {"yuksek", "dusuk", "umut", "can", "sari", "saglam", "baskan", "yener", "adil", "derby"}
 
 # Ekler (normalleştirilmiş, ASCII). Önce uzunlar. İsim çekim ekleri + sık fiil ekleri.
 _EKLER = sorted(set("""
@@ -131,6 +141,12 @@ an en yan yen ip up arak erek ince unca im um iz uz niz nuz sin sun lim
 KISA_KOKLER = {"at", "ye", "al", "ol", "et"}
 OYUNCU_ETIKETI, KULUP_ETIKETI = "OYUNCUADI", "KULUPADI"
 TEK_KELIME_ESIK = 0.90      # tek kelimelik ad adayında daha sıkı: "atmis" → "Atış" (0,89) olmasın
+EKLI_ESIK = 0.92            # ek soyulmuş tek kelime daha da sıkı: "kaleyi" → Kealey (0,91) olmasın, "osimenin" → Osimhen (0,92) kalsın
+EKLI_EN_KISA = 4            # ek soyulunca 3 harfe inen kök ad değil: "geri" → "ger", "derin" → "der"
+LIG_YAZIM_ESIK = 88         # "ispanaya" → ispanya (93); "ispanyol" (80), "fransız" (77) lig değil
+GENC_YETENEK_YAS = 21
+GENC_YETENEK = (r"\b(?:wonderkid\w*|(?:umut|gelecek) vaat\w*(?: eden\w*)?|genc yetenek\w*|yetenekli genc\w*"
+                r"|young talent\w*|promising\w*)")
 
 
 @dataclass
@@ -146,6 +162,7 @@ class Varliklar:
     formation_text: str | None = None                    # "4-2-3-1" (taktik bilgi kartı için)
     tactic_topic: str | None = None                      # taktik motoru kategorisi: duran_top, baski, …
     lineup_request: bool = False                         # "elimdeki kadroyla hangi dizilişle çıkmalıyım"
+    coaches: list = field(default_factory=list)          # sorudaki teknik direktörler (oyuncu sanılmasın)
 
 
 def _sayi(metin):
@@ -245,6 +262,11 @@ def kurallar(norm, v, bugun=None):
     if re.search(r"\buzun boylu|\btall\b|fiziksel olarak guclu|fiziksel guc|physically strong", norm):
         v.filters.setdefault("min_height_cm", 185)
 
+    # Genç yetenek ("wonderkid", "umut vaat eden"): yaş açıkça söylenmediyse üst sınır
+    for m in re.finditer(GENC_YETENEK, norm):
+        v.filters.setdefault("age_max", GENC_YETENEK_YAS)
+        norm = _kaldir(norm, *m.span())
+
     # Son N maç, N. dakikadan sonra
     for m in re.finditer(r"\b(?:son|last)\s+(\d{1,2})\s*(?:mac\w*|games?|matches)", norm):
         v.last_n = int(m.group(1))
@@ -261,7 +283,9 @@ def kurallar(norm, v, bugun=None):
     # Sözlüklü ifadeler; bölge ligden önce ("avrupanın 1. ligleri" Türkiye 1. Lig sanılmasın)
     for sozluk, hedef in ((POZISYON, "position"), (BOLGE, "regions"), (LIG, "competitions"), (AYAK, "foot")):
         for anahtar in sorted(sozluk, key=len, reverse=True):
-            for m in re.finditer(rf"\b{re.escape(anahtar)}\w*", norm):
+            # "bek" mevkii "beklenti" / "bekliyor" değil
+            for m in re.finditer(r"\bbek(?!lent|liy|ley|led|lem|les)\w*" if anahtar == "bek"
+                                 else rf"\b{re.escape(anahtar)}\w*", norm):
                 deger = sozluk[anahtar]
                 if hedef == "position":
                     v.filters.setdefault("position", deger[0])
@@ -273,11 +297,22 @@ def kurallar(norm, v, bugun=None):
                     v.filters[hedef].append(deger)
                 norm = _kaldir(norm, *m.span())
 
+    # Lig adında yazım hatası ("ispanaya liginde"): kısa adlar ("sili") yanlış eşleşmesin diye yalnız 6+ harf
+    for m in re.finditer(r"\b[a-z]{6,}\b", norm):
+        for anahtar, deger in LIG.items():
+            if " " not in anahtar and len(anahtar) >= 6 and fuzz.ratio(m.group(), anahtar) >= LIG_YAZIM_ESIK:
+                if deger not in v.filters.setdefault("competitions", []):
+                    v.filters["competitions"].append(deger)
+                norm = _kaldir(norm, *m.span())
+                break
+
     norm = _taktik(norm, v)
 
     for anahtar in sorted(KONU, key=len, reverse=True):
         if re.search(rf"\b{re.escape(anahtar)}", norm) and KONU[anahtar] not in v.aspects:
             v.aspects.append(KONU[anahtar])
+    if re.search(CEZA_SAHASI, norm) and re.search(TOPLA_BULUSMA, norm):
+        v.aspects.append("box_touches")
 
     return norm
 
@@ -320,10 +355,12 @@ def _kulup(aday):
     return None
 
 
-def _tek_kelime_uyar(kok, aday):
+def _tek_kelime_uyar(kok, aday, ekli=False):
     """Tek kelimelik adda sıkı eşik ve aynı baş harf: yazım hatası baş harfte olmaz.
     "icardi" → ek sanılıp "icard" → Picard (0,91) olmasın; "osimen" yine Osimhen'i bulsun."""
 
+    if ekli and (len(kok) < EKLI_EN_KISA or aday.score < EKLI_ESIK):
+        return False
     return aday.score >= TEK_KELIME_ESIK and any(k[0] == kok[0] for k in normalize(aday.name).split())
 
 
@@ -339,11 +376,12 @@ def _oyuncu(aday, kulup_baglami):
         if kalan and kalan not in _EKLER:
             continue
         s = oyuncu_bul(kok, kulup_baglami)
-        if s.status == "ok" and (not tek or _tek_kelime_uyar(kok, s.match)):
+        ekli = bool(kalan)
+        if s.status == "ok" and (not tek or _tek_kelime_uyar(kok, s.match, ekli)):
             return s.match.score, {"id": s.match.id, "name": s.match.name, "club": s.match.club,
                                    "query": aday, "assumed": s.assumed}
         if s.status == "ambiguous" and belirsiz is None:
-            uyanlar = [a for a in s.candidates if not tek or _tek_kelime_uyar(kok, a)]
+            uyanlar = [a for a in s.candidates if not tek or _tek_kelime_uyar(kok, a, ekli)]
             if uyanlar:
                 belirsiz = uyanlar
     if belirsiz is not None:
@@ -360,13 +398,18 @@ def _alt_gruplar(norm):
     """Sözlük dışı kelime blokları içindeki 1-3 kelimelik alt gruplar: (başlangıç, bitiş, metin)."""
 
     kelimeler = norm.split()
+    tam_ad = tam_ad_konumlari(kelimeler)         # "can uzun", "ben white": sözlük kelimesi de olsa adın parçası
+
+    def soru_kelimesi(n):
+        return n not in tam_ad and sozlukte(kelimeler[n])
+
     gruplar, i = [], 0
     while i < len(kelimeler):
-        if sozlukte(kelimeler[i]):
+        if soru_kelimesi(i):
             i += 1
             continue
         j = i
-        while j < len(kelimeler) and not sozlukte(kelimeler[j]):
+        while j < len(kelimeler) and not soru_kelimesi(j):
             j += 1
         for bas in range(i, j):
             for son in range(bas + 1, min(j, bas + 3) + 1):
@@ -403,7 +446,13 @@ def _sec(gruplar):
 def cikar(metin, bugun=None):
     v = Varliklar()
     norm = _hazirla(metin)
-    _, gruplar = _alt_gruplar(kurallar(norm, v, bugun))
+    kalan = kurallar(norm, v, bugun)
+    # Teknik direktörün tam adı oyuncu adayı olmasın ("Okan Buruk" → Arda Okan Kurtulan)
+    for ad, bas, son in hoca_bul(kalan):
+        if ad not in v.coaches:
+            v.coaches.append(ad)
+        kalan = _kaldir(kalan, bas, son)
+    _, gruplar = _alt_gruplar(kalan)
     secilen = _sec(gruplar)
 
     v.clubs = [k for _, _, tur, k in secilen if tur == "club"]

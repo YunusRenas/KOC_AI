@@ -18,9 +18,12 @@ TAKIM_KONULARI = [
 ]
 
 OYUNCU_KONULARI = [
+    # 8.8: diğer konulardan önce; "son 5 maçta kaç maçta gol yemedi" form değil
+    (r"gole kapat\w*|gol yeme\w*|kalesini kapat\w*|clean sheet\w*", "gol_yememe"),
     # "forma", "formasyon", "formation", "former" form değil
     (r"son \d+ mac\w*|son maclar\w*|\bform(?!a|asyon|ation|er)\w*|last \d+ (games|matches)|recent form|lately", "form"),
-    (r"90 (dakika|dk)\w*|per 90|\bkacinci\b|yuzdelik\w*|ligine gore|percentile|compared to (the )?league", "yuzdelik"),
+    (r"90 (dakika|dk)\w*|per 90|\bkacinci\b|yuzdelik\w*|ligine gore|percentile|compared to (the )?league"
+     r"|zayif (yon|nokta)\w*|\bzaaf\w*|eksik yon\w*|weakness\w*|bek takib\w*|savunma katki\w*|geri donus\w*", "yuzdelik"),
     (r"sahanin neresi\w*|hangi bolge\w*|hangi kanat\w*|isi harita\w*|where on the pitch|heat ?map|which (side|wing)",
      "saha"),
 ]

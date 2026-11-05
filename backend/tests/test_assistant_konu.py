@@ -98,3 +98,12 @@ def test_oyuncu_konusu_forma_degil(soru):
 @pytest.mark.parametrize("soru", ["formda mi", "son maclarda formu nasil", "his form lately", "is he in form"])
 def test_oyuncu_konusu_form(soru):
     assert oyuncu_konusu(normalize(soru)) == "form"
+
+
+@pytest.mark.parametrize("soru, konu", [
+    ("gecen sezon kaleyi gole kapattigi mac sayisi", "gol_yememe"), ("kac macta gol yemedi", "gol_yememe"),
+    ("how many clean sheets", "gol_yememe"), ("son 5 macta kac macta gol yemedi", "gol_yememe"),
+    ("zayif noktalari", "yuzdelik"), ("bek takibi nasil", "yuzdelik"), ("savunma katkisi", "yuzdelik"),
+])
+def test_oyuncu_yeni_konular(soru, konu):
+    assert oyuncu_konusu(soru) == konu

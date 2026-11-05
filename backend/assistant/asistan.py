@@ -135,6 +135,8 @@ def karar(niyet, v, norm, baglam):
         if niyet == "player_goals" and v.last_n:
             p["days"] = max(30, v.last_n * 7)
         if niyet == "player_stats" and (konu := oyuncu_konusu(norm)):
+            if konu == "gol_yememe":
+                return "player_clean_sheets", p
             return "player_match_profile", {**p, "topic": konu}      # son maçlar / yüzdelik / sahada nerede
         return niyet, p                  # bu niyetlerde araç adı niyetle aynı
 
@@ -177,9 +179,13 @@ def karar(niyet, v, norm, baglam):
         return "watchlist", {}
 
     if niyet == "tactical_advice":
+        # Yalnız oyuncu soruluyorsa ("Uğurcan'ın zayıf noktaları") sıradaki rakibin önerilerine gidilmez:
+        # oyuncuya özel kural yok, liginde kaçıncı olduğu gösterilir
+        if v.players and not (v.clubs or v.formation_text or v.lineup_request):
+            return "player_match_profile", {"player": v.players[0]["id"], "topic": "yuzdelik"}
         return _taktik_karari(v, norm, baglam)
 
-    return None, None                  # greeting_help, out_of_scope: araç yok
+    return None, None                 # greeting_help, out_of_scope: araç yok
 
 
 def _secimi_uygula(v, secimler):
@@ -203,9 +209,13 @@ def sor(metin, baglam=None):
 
     varliklar = {"players": v.players, "clubs": v.clubs, "problems": v.problems, "filters": v.filters,
                  "aspects": v.aspects, "last_n": v.last_n, "minute_from": v.minute_from,
-                 "unknown_words": bilinmeyen_kelimeler(v.masked)}
+                 "unknown_words": bilinmeyen_kelimeler(v.masked), "coaches": v.coaches}
     cevap = Cevap(niyet, round(guven, 3), "ok", alternatives=[(n, round(p, 3)) for n, p in tahmin[1:]],
                   entities=varliklar, context=baglam)
+
+    if v.coaches and not (v.players or v.clubs):        # hoca analizi aracı yok; takımı da söylenmemiş
+        cevap.intent, cevap.confidence = "out_of_scope", 1.0
+        return cevap
 
     if guven < model.esik or anlamsiz(v):
         cevap.status = "unclear"
@@ -245,6 +255,8 @@ def sor(metin, baglam=None):
         if arac == "team_analysis":
             # Genel takım sorusu: kısa oyun yapısı özeti de (diziliş, kanat, blok, oyun kurucu)
             cevap.result["play"] = calistir("opponent_play", {"club": parametre["club"], "last": parametre["last"]})
+            if "box_touches" in v.aspects:
+                cevap.result["box_touches"] = calistir("team_box_touches", {"club": parametre["club"], "last": parametre["last"]})
         if arac == "next_match" and (m := cevap.result.get("match")) and m.get("opponent_club_id"):
             cevap.context["club_id"] = m["opponent_club_id"]       # "rakip takım" artık sıradaki rakip
             # "sıradaki rakibin dizilişi, hocası, kilit oyuncuları": rakibin analizi de eklenir

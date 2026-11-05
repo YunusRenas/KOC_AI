@@ -353,6 +353,64 @@ class TakimGirdi(KulupGirdi):
     last: int = Field(10, ge=3, le=60)
 
 
+@arac("player_clean_sheets", OyuncuGirdi)
+@_cozumlu
+def kaleci_gol_yememe(g, v):
+    """Kalecinin sezon sezon gol yemeden tamamladığı maçlar (en az 45 dakika oynadığı maçlar sayılır)."""
+
+    pid = oyuncu_coz(g.player, g.club, v)
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT season, count(*), count(*) FILTER (WHERE goals_conceded = 0)
+                FROM core.match_player_stats
+                WHERE player_id = %s AND is_goalkeeper AND minutes >= 45
+                GROUP BY season ORDER BY season DESC;
+                """,
+                (pid,),
+            )
+            satirlar = cur.fetchall()
+    finally:
+        conn.close()
+    if not satirlar:
+        return {"ok": False, "reason": "no_data", "detail": "no_keeper_matches"}
+    return {"ok": True, "player": _kimlik(_profil(pid)),
+            "seasons": [{"season": s, "matches": n, "clean_sheets": t} for s, n, t in satirlar]}
+
+
+@arac("team_box_touches", TakimGirdi)
+@_cozumlu
+def takim_ceza_sahasi(g, v):
+    """Son maçlarda maç başına rakip ceza sahasında topla buluşma: takımın kendisi ve rakipleri."""
+
+    kid = kulup_coz(g.club, v)
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                WITH son AS (
+                    SELECT source, match_id, team_ref FROM core.team_matches
+                    WHERE club_id = %s AND goals_for IS NOT NULL ORDER BY date DESC LIMIT %s
+                )
+                SELECT sum(m.touches_opp_box) FILTER (WHERE m.team_ref = s.team_ref),
+                       sum(m.touches_opp_box) FILTER (WHERE m.team_ref <> s.team_ref)
+                FROM son s JOIN core.match_player_stats m ON m.source = s.source AND m.match_id = s.match_id
+                GROUP BY s.source, s.match_id;
+                """,
+                (kid, g.last),
+            )
+            maclar = [(float(a), float(b)) for a, b in cur.fetchall() if a is not None and b is not None]
+    finally:
+        conn.close()
+    if not maclar:
+        return {"ok": False, "reason": "no_data", "detail": "no_box_touches"}
+    return {"ok": True, "matches": len(maclar), "own_avg": round(sum(a for a, _ in maclar) / len(maclar), 1),
+            "against_avg": round(sum(b for _, b in maclar) / len(maclar), 1)}
+
+
 class OyunGirdi(TakimGirdi):
     topic: str | None = Field(None, description="kanat | blok | oyun_kurucu | zayif_halka (cevap yalnız o konuyu anlatır)")
 

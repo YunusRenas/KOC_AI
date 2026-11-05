@@ -256,3 +256,58 @@ def test_yalniz_sezonda_olan_istatistik_sezon_istatistigine_duser(monkeypatch):
 def test_mac_istatistigi_varsa_mac_profili_kalir(monkeypatch):
     c, cagrilar = _yuzdelik_sor(monkeypatch, "OYUNCUADI 90 dakikada kac pas atiyor liginde kacinci", True)
     assert [a for a, _ in cagrilar] == ["player_match_profile"] and c.tool == "player_match_profile"
+
+
+def test_oyuncu_soran_taktik_sorusu_siradaki_rakibe_gitmez():
+    """"Uğurcan'ın zayıf noktaları": oyuncu sorulmuşken sessizce sıradaki rakibin önerileri verilmesin."""
+    assert karar("tactical_advice", v([5]), "", {"my_club_id": 141}) == (
+        "player_match_profile", {"player": 5, "topic": "yuzdelik"})
+
+
+def test_kulup_de_varsa_taktik_rakibe_gider():
+    arac, p = karar("tactical_advice", v([5], [7]), "", {"my_club_id": 141})
+    assert arac == "tactics" and p["club"] == 7
+
+
+def test_yalniz_hoca_sorulursa_kapsam_disi_ve_acik_mesaj(monkeypatch):
+    from assistant import asistan
+    from assistant.cevap import cevapla
+
+    class Model:
+        esik = 0.0
+
+        def tahmin(self, metin, k=3):
+            return [("similar_players", 0.5), ("player_stats", 0.3), ("team_analysis", 0.2)]
+
+    monkeypatch.setattr(asistan, "tahminci", lambda: Model())
+    monkeypatch.setattr(asistan, "cikar", lambda metin: v(coaches=["Okan Buruk"], masked="okan buruk oyun sistemi"))
+    c = asistan.sor("Okan Buruk oyun sistemi")
+    assert c.intent == "out_of_scope" and c.tool is None
+    assert cevapla(c.to_dict(), "tr")["text"].startswith("Okan Buruk bir teknik direktör")
+
+
+def test_gol_yememe_sorusu_kendi_aracina_gider():
+    assert karar("player_stats", v([5]), "kac macta gol yemedi", {}) == ("player_clean_sheets", {"player": 5})
+
+
+def test_ceza_sahasi_sorusunda_kutu_verisi_eklenir(monkeypatch):
+    from assistant import asistan
+
+    class Model:
+        esik = 0.0
+
+        def tahmin(self, metin, k=3):
+            return [("team_analysis", 0.9), ("player_stats", 0.05), ("next_match", 0.05)]
+
+    cagrilar = []
+
+    def sahte_calistir(ad, p):
+        cagrilar.append(ad)
+        return {"ok": True, "tool": ad}
+
+    monkeypatch.setattr(asistan, "tahminci", lambda: Model())
+    monkeypatch.setattr(asistan, "anlamsiz", lambda x: False)
+    monkeypatch.setattr(asistan, "calistir", sahte_calistir)
+    monkeypatch.setattr(asistan, "cikar", lambda m: v(kulupler=[7], aspects=["box_touches"], masked="KULUPADI"))
+    c = asistan.sor("x")
+    assert "team_box_touches" in cagrilar and c.result["box_touches"]["tool"] == "team_box_touches"

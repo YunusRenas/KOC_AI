@@ -430,7 +430,7 @@ def _karsilastir(r, e, dil):
 
 
 def _oyuncu_listesi(r, dil, baslik):
-    satirlar = [{"label": o["name"], "detail": f"{o.get('age')}, {_poz(o, dil)}, {o.get('club') or '—'}, "
+    satirlar = [{"label": o["name"], "detail": f"{'—' if o.get('age') is None else int(o['age'])}, {_poz(o, dil)}, {o.get('club') or '—'}, "
                                                f"{euro(o.get('market_value_eur'), dil)}",
                  "link": f"/oyuncular/{o['player_id']}"} for o in r["players"]]
     if not satirlar:
@@ -520,10 +520,39 @@ def _takim(r, e, dil, baslik_onek=""):
         t = a["goal_types"]
 
         def tur(d):
-            return ", ".join(f"{GOL_TURU[dil].get(x, x)} {n}" for x, n in sorted(d.items(), key=lambda kv: -kv[1])) or "—"
+            toplam = max(1, sum(d.values()))
+            return ", ".join(f"{GOL_TURU[dil].get(x, x)} {n} (%{round(100 * n / toplam)})"
+                             for x, n in sorted(d.items(), key=lambda kv: -kv[1])) or "—"
 
         cumleler.append(f"Attığı goller: {tur(t['scored'])}. Yediği goller: {tur(t['conceded'])}." if dil == "tr"
                         else f"Goals scored: {tur(t['scored'])}. Conceded: {tur(t['conceded'])}.")
+        for ad in ("scored", "conceded"):
+            toplam, bilinen = t.get(f"{ad}_total", 0), t.get(f"{ad}_classified", 0)
+            if bilinen < toplam:              # tür bilgisi yalnız ayrıntılı maçlarda: yüzdeler bu gollere göre
+                ne = {"tr": {"scored": "atılan", "conceded": "yenen"}, "en": {"scored": "scored", "conceded": "conceded"}}[dil][ad]
+                cumleler.append(f"Not: {ne} {toplam} golün yalnız {ek(bilinen, 'si')}nin türü biliniyor." if dil == "tr"
+                                else f"Note: the type is known for only {bilinen} of {toplam} goals {ne}.")
+
+    if "xg" in konu:
+        if s.get("xg_for_avg") is None:
+            cumleler.append("Bu maçlar için xG verisi yok." if dil == "tr" else "No xG data for these matches.")
+        elif dil == "tr":
+            cumleler.append(f"xG verisi olan son {s['xg_matches']} maçta maç başına xG {ondalik(s['xg_for_avg'], dil)}, "
+                            f"rakipleri {ondalik(s['xg_against_avg'], dil)}.")
+        else:
+            cumleler.append(f"xG {ondalik(s['xg_for_avg'], dil)} per match, opponents {ondalik(s['xg_against_avg'], dil)} "
+                            f"(last {_say(s['xg_matches'], 'match', 'matches')} with xG data).")
+
+    if "box_touches" in konu:
+        b = r.get("box_touches") or {}
+        if not b.get("ok"):
+            cumleler.append("Bu takım için ceza sahası dokunuş verisi yok." if dil == "tr" else "No box-touch data for this team.")
+        elif dil == "tr":
+            cumleler.append(f"Ceza sahasında topla buluşma (verisi olan son {b['matches']} maç): rakipleri maç başına "
+                            f"{ondalik(b['against_avg'], dil, 1)} kez, {k['name']} {ondalik(b['own_avg'], dil, 1)} kez.")
+        else:
+            cumleler.append(f"Touches in the opposition box (last {_say(b['matches'], 'match', 'matches')} with data): opponents "
+                            f"{ondalik(b['against_avg'], dil, 1)} per match, {k['name']} {ondalik(b['own_avg'], dil, 1)}.")
 
     eksik = r.get("unavailable") or []
     if eksik and ("unavailable" in konu or not konu or baslik_onek):
@@ -534,6 +563,16 @@ def _takim(r, e, dil, baslik_onek=""):
         cumleler.append(ozet)
 
     return {"text": " ".join(cumleler), "link": link}
+
+
+def _gol_yememe(r, dil):
+    p = r["player"]
+    if dil == "tr":
+        sezonlar = "; ".join(f"{s['season']} sezonu: {s['matches']} maçta {s['clean_sheets']}" for s in r["seasons"])
+        return {"text": f"{ek(p['name'], 'in')} gol yemediği maçlar (en az 45 dk oynadığı, takip ettiğimiz maçlar): {sezonlar}.",
+                "link": _oyuncu_link(p)}
+    sezonlar = "; ".join(f"{s['season']} season: {s['clean_sheets']} in {_say(s['matches'], 'match', 'matches')}" for s in r["seasons"])
+    return {"text": f"{p['name']}'s clean sheets (matches we track, at least 45 minutes played): {sezonlar}.", "link": _oyuncu_link(p)}
 
 
 GOL_TURU = {"tr": {"open_play": "akan oyun", "counter": "kontra", "corner": "korner", "set_piece": "duran top",
@@ -685,11 +724,13 @@ VERI_YOK = {"tr": {"fixtures_not_collected": "Fikstür verisi henüz toplanmadı
                    "no_upcoming_match": "Bu takımın planlanmış bir sonraki maçı fikstürde yok.",
                    "club_not_on_fotmob": "Bu kulübün fikstürü kaynağımızda yok.",
                    "similarity_profile_missing": "Bu oyuncunun benzerlik profili yok (yetersiz veri).",
+                   "no_keeper_matches": "Bu oyuncu için kaleci maç verisi yok; kaleci olmayabilir ya da ligi maç ayrıntısı yayınlamıyor olabilir.",
                    "play_failed": "Oyun yapısı şu an hesaplanamadı."},
             "en": {"fixtures_not_collected": "Fixtures haven't been collected yet, so I don't know the next match.",
                    "no_upcoming_match": "No upcoming match for this team in the fixtures.",
                    "club_not_on_fotmob": "This club's fixtures aren't in our source.",
                    "similarity_profile_missing": "This player has no similarity profile (not enough data).",
+                   "no_keeper_matches": "No goalkeeper match data for this player; they may not be a keeper, or their league doesn't publish match details.",
                    "play_failed": "Playing style could not be computed right now."}}
 
 
@@ -758,7 +799,11 @@ MAC_STAT = {
 }
 
 # Soruda adı geçen istatistik (maç profili anahtarları); yoksa en yüksek yüzdelikli 4 istatistik
+ZAYIF_SORU = r"zayif|zaaf|eksik yon|weakness"
+
 MAC_ISTENEN = [
+    (r"bek takib\w*|savunma katki\w*|savunmaya\w*|geri donus\w*|track\w* back",
+     ["tackles", "interceptions", "recoveries", "dribbled_past"]),
     (r"kilit pas|sans|chance", ["chances_created"]),
     (r"son ucte|final third", ["passes_final_third"]),
     (r"uzun pas|uzun top|long ball", ["long_balls"]),
@@ -945,6 +990,15 @@ def _mac_profili(r, dil, konu, soru):
     istenen = []
     for anahtarlar in mac_istenen(soru):
         istenen += [k for k in anahtarlar if k in tum and k not in istenen]
+    zayif_soru = not istenen and bool(re.search(ZAYIF_SORU, soru or ""))
+    if zayif_soru:
+        # En düşük yüzdelikler. Kalecinin zayıf yönü orta sayısı değil: yalnız kalecilik istatistiklerine bakılır
+        havuz = tum
+        if prof.get("position_group") == "GK":
+            havuz = {s["key"]: s for g in prof.get("groups") or [] if g.get("key") == "goalkeeping"
+                     for s in g["stats"] if s["key"] in tum}
+        istenen = [k for k, s in sorted(havuz.items(), key=lambda kv: kv[1].get("percentile") or 0)
+                   if s.get("percentile") is not None][:4]
     if not istenen:
         istenen = [k for k, _ in sorted(tum.items(), key=lambda kv: -(kv[1].get("percentile") or 0))[:4]]
     yeterli = (prof.get("minutes") or 0) >= (prof.get("min_minutes") or 0)
@@ -960,6 +1014,11 @@ def _mac_profili(r, dil, konu, soru):
         return f"{MAC_STAT[dil][k]}: {deger} per 90{ek_}"
 
     bas = f"{ad} ({prof.get('competition_name')}, {prof.get('season_label')}): "
+    if zayif_soru and yeterli:                       # az dakikada "zayıf" iddiası yapılmaz, sayılar yalnız gösterilir
+        bas = (f"{ad} ({prof.get('competition_name')}, {prof.get('season_label')}), liginde aynı mevkidekilere göre "
+               "en zayıf olduğu alanlar: " if tr else
+               f"{ad} ({prof.get('competition_name')}, {prof.get('season_label')}), weakest areas compared with "
+               "same-position players in the league: ")
     metin = bas + "; ".join(satir(k) for k in istenen) + "."
     if not yeterli:
         metin += (f" Yüzdelik için en az {prof.get('min_minutes')} dakika gerekiyor (şu an {int(prof.get('minutes') or 0)} dk)."
@@ -997,6 +1056,12 @@ def cevapla(c, dil="tr", soru=""):
         return {"text": EKSIK[dil][c["missing"]], "suggestions": oneriler}
     if niyet == "greeting_help":
         return {"text": YARDIM[dil], "suggestions": ORNEKLER[dil]}
+    if niyet == "out_of_scope" and e.get("coaches"):
+        ad = e["coaches"][0]
+        return {"text": (f"{ad} bir teknik direktör; hocaları henüz analiz edemiyorum. Takımının adını yazarsan "
+                         "son maçlardaki dizilişini ve oyun yapısını gösterebilirim." if dil == "tr"
+                         else f"{ad} is a head coach; I can't analyse coaches yet. Give me the team's name and I'll show "
+                              "its recent formations and style of play."), "suggestions": oneriler}
     if niyet == "out_of_scope":
         return {"text": ("Bu konuda yardımcı olamıyorum; elimde bu veri yok. " if dil == "tr"
                          else "I can't help with that; I don't have this data. ") + YARDIM[dil], "suggestions": oneriler}
@@ -1021,6 +1086,8 @@ def cevapla(c, dil="tr", soru=""):
         cevap = _sakatlik(r, e, dil)
     elif arac == "player_goals":
         cevap = _goller(r, e, dil)
+    elif arac == "player_clean_sheets":
+        cevap = _gol_yememe(r, dil)
     elif arac == "compare_players":
         cevap = _karsilastir(r, e, dil)
     elif arac == "find_players":
@@ -1033,6 +1100,9 @@ def cevapla(c, dil="tr", soru=""):
         cevap = _rakip_oyunu(r, dil, (c.get("params") or {}).get("topic"))
     elif arac == "player_match_profile":
         cevap = _mac_profili(r, dil, (c.get("params") or {}).get("topic"), soru)
+        if niyet == "tactical_advice":                # oyuncuya karşı plan soruldu; yalnız profili verebiliyoruz
+            cevap["text"] = ("Oyuncuya özel plan kuralım yok; hazırlık için istatistiklerini gösteriyorum. " if dil == "tr"
+                             else "I have no player-specific plan rules; here are their stats to help you prepare. ") + cevap["text"]
     elif arac == "tactics":
         cevap = _taktik(r, e, dil)
     elif arac == "next_match":

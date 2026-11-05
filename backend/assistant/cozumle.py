@@ -28,6 +28,9 @@ DIZIN_OMRU = 3600            # saniye
 ESIK = 0.85
 YAKIN = 0.015                # en iyi adaya bu kadar yakın olanlar "eşit" sayılır
 TANINMISLIK_KATI = 3.0
+# Kelime başı eşleşmesi için sorgunun adın en az ne kadarı olması gerekir. Kulüpte gevşek: "sivas" → sivasspor.
+# Oyuncuda sıkı: "belli" → Bellingham, "asagi" → Asagidigbi olmasın; "akturk" → Aktürkoğlu kalsın.
+KULUP_ONEK, OYUNCU_ONEK = 0.5, 0.6
 
 # Türkçe takma adlar ve kısaltmalar → Transfermarkt kulüp kimliği
 TAKMA_AD = {
@@ -95,6 +98,7 @@ class _Dizin:
         self.oyuncular = []
         self.kulupler = []
         self.tm_kulup = {}
+        self.hocalar = []            # [(görünen ad, normalleştirilmiş ad)]
 
     def yukle(self, zorla=False):
         with self._kilit:
@@ -127,6 +131,12 @@ class _Dizin:
                     self.kulupler = [(r[0], r[2], {normalize(r[2]), normalize(r[3])}, int(r[4])) for r in cur.fetchall()]
                     cur.execute("SELECT tm_id, id FROM core.clubs WHERE tm_id IS NOT NULL;")
                     self.tm_kulup = dict(cur.fetchall())
+                    # Son iki yılın teknik direktörleri. Aynı adda aktif oyuncu varsa oyuncu kazanır.
+                    cur.execute("SELECT DISTINCT coach FROM core.team_matches "
+                                "WHERE coach IS NOT NULL AND date >= current_date - 730;")
+                    oyuncu_adlari = {o[2] for o in self.oyuncular}
+                    self.hocalar = [(r[0], n) for r in cur.fetchall() if len((n := normalize(r[0])).split()) >= 2
+                                    and n not in oyuncu_adlari]
             finally:
                 conn.close()
 
@@ -137,25 +147,25 @@ class _Dizin:
 DIZIN = _Dizin()
 
 
-def _kelime(sk, ak):
+def _kelime(sk, ak, onek=KULUP_ONEK):
     """Tek kelime benzerliği. Kelime başı eşleşmesi ("akturk" → "akturkoglu", "samsun" → "samsunspor")
     neredeyse tam sayılır; tam eşleşmenin bir tık altında ki "partizan", Partizani'yi değil Partizan'ı bulsun."""
 
     if sk == ak:
         return 1.0
-    if len(sk) >= 5 and ak.startswith(sk) and len(sk) / len(ak) >= 0.5:
+    if len(sk) >= 5 and ak.startswith(sk) and len(sk) / len(ak) >= onek:
         return 0.97
     return fuzz.ratio(sk, ak) / 100.0
 
 
-def _benzerlik(sorgu, ad):
+def _benzerlik(sorgu, ad, onek=KULUP_ONEK):
     """0-1. Bitişik yazım ("irfancan"), eksik ad ("salah"), kısaltma ("akturk") ve yazım hatası ("osimen") için."""
 
     s_kel, a_kel = sorgu.split(), ad.split()
     n = len(s_kel)
     bitisik = fuzz.ratio(sorgu.replace(" ", ""), ad.replace(" ", "")) / 100.0
     # Sorgu kelimeleri adın ardışık kelimeleriyle hizalanır (tek kelime: herhangi bir kelimesi)
-    hizali = max((sum(_kelime(s, a) for s, a in zip(s_kel, a_kel[i:i + n])) / n
+    hizali = max((sum(_kelime(s, a, onek) for s, a in zip(s_kel, a_kel[i:i + n])) / n
                   for i in range(max(1, len(a_kel) - n + 1))), default=0.0)
     bitisik_parca = max((fuzz.ratio(sorgu.replace(" ", ""), "".join(a_kel[i:i + k])) / 100.0
                          for k in (2, 3) for i in range(max(0, len(a_kel) - k + 1))), default=0.0)
@@ -163,7 +173,7 @@ def _benzerlik(sorgu, ad):
 
     # Tek kelimelik sorgu soyada (son kelime) uyuyorsa küçük öncelik: "salah" → Mohamed Salah,
     # Salah-Eddine değil. Tavan 1'in üstünde ki tam eşleşmeler arasında da sıra belirlesin.
-    if n == 1 and len(a_kel) > 1 and _kelime(sorgu, a_kel[-1]) >= 0.95:
+    if n == 1 and len(a_kel) > 1 and _kelime(sorgu, a_kel[-1], onek) >= 0.95:
         puan += 0.02
     return puan
 
@@ -209,9 +219,29 @@ def oyuncu_bul(metin, kulup_id=None, dizin=None):
     adaylar = []
     for _, _, i in on:
         pid, ad, norm, kulup, kulup_adi, deger = dizin.oyuncular[i]
-        adaylar.append(Aday(pid, ad, _benzerlik(sorgu, norm), kulup, kulup_adi, deger))
+        adaylar.append(Aday(pid, ad, _benzerlik(sorgu, norm, OYUNCU_ONEK), kulup, kulup_adi, deger))
 
     return _sec(adaylar, kulup_id)
+
+
+def tam_ad_konumlari(kelimeler, dizin=None):
+    """Bir oyuncunun tam adını (2-3 kelime) birebir oluşturan kelimelerin konumları."""
+
+    dizin = (dizin or DIZIN).yukle()
+    adlar = {o[2] for o in dizin.oyuncular}
+    konumlar = set()
+    for n in (2, 3):
+        for i in range(len(kelimeler) - n + 1):
+            if " ".join(kelimeler[i:i + n]) in adlar:
+                konumlar.update(range(i, i + n))
+    return konumlar
+
+
+def hoca_bul(norm, dizin=None):
+    """Normalleştirilmiş metinde geçen teknik direktörlerin tam adları: [(ad, başlangıç, bitiş)]."""
+
+    dizin = (dizin or DIZIN).yukle()
+    return [(ad, m.start(), m.end()) for ad, n in dizin.hocalar for m in re.finditer(rf"\b{re.escape(n)}\w*", norm)]
 
 
 def kulup_bul(metin, dizin=None):

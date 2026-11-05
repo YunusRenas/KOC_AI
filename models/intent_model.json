@@ -1,6 +1,6 @@
 {
   "model": "intent_model",
-  "trained_at": "2026-11-02T11:23:13.507899+00:00",
+  "trained_at": "2026-11-05T16:29:16.123390+00:00",
   "winner": "ensemble_ml_dl",
   "labels": [
     "player_profile",
@@ -23,91 +23,60 @@
   "threshold": 0.0,
   "metrics": {
     "ml_tfidf_logreg": {
-      "test_accuracy": 0.7542,
-      "test_macro_f1": 0.7506,
+      "test_accuracy": 0.7677,
+      "test_macro_f1": 0.7643,
       "threshold": 0.0,
       "coverage_at_threshold": 1.0,
-      "precision_at_threshold": 0.7542,
-      "threshold_for_target_precision": 0.75,
-      "dev_accuracy": 0.9667,
+      "precision_at_threshold": 0.7677,
+      "threshold_for_target_precision": 0.85,
+      "dev_accuracy": 1.0,
       "dev_top2": 1.0,
-      "dev_errors": [
-        {
-          "no": 9,
-          "masked": "sence KULUPADI takimi nasil bir taktikle karsimiza cikacak",
-          "expected": "team_analysis",
-          "predicted": "tactical_advice",
-          "p": 0.548
-        }
-      ],
-      "cpu_ms_per_query": 0.93
+      "dev_errors": [],
+      "cpu_ms_per_query": 4.21
     },
     "dl_e5_small": {
-      "test_accuracy": 0.8359,
-      "test_macro_f1": 0.8327,
+      "test_accuracy": 0.8193,
+      "test_macro_f1": 0.8183,
       "threshold": 0.0,
       "coverage_at_threshold": 1.0,
-      "precision_at_threshold": 0.8359,
+      "precision_at_threshold": 0.8193,
       "threshold_for_target_precision": null,
-      "dev_accuracy": 0.9667,
+      "dev_accuracy": 1.0,
       "dev_top2": 1.0,
-      "dev_errors": [
-        {
-          "no": 9,
-          "masked": "sence KULUPADI takimi nasil bir taktikle karsimiza cikacak",
-          "expected": "team_analysis",
-          "predicted": "tactical_advice",
-          "p": 0.967
-        }
-      ],
-      "cpu_ms_per_query": 10.73
+      "dev_errors": [],
+      "cpu_ms_per_query": 39.18
     },
     "dl_e5_embed_logreg": {
-      "test_accuracy": 0.7495,
-      "test_macro_f1": 0.7385,
+      "test_accuracy": 0.813,
+      "test_macro_f1": 0.8125,
       "threshold": 0.0,
       "coverage_at_threshold": 1.0,
-      "precision_at_threshold": 0.7495,
-      "threshold_for_target_precision": 0.75,
-      "dev_accuracy": 0.9333,
-      "dev_top2": 0.9333,
-      "dev_errors": [
-        {
-          "no": 9,
-          "masked": "sence KULUPADI takimi nasil bir taktikle karsimiza cikacak",
-          "expected": "team_analysis",
-          "predicted": "tactical_advice",
-          "p": 0.713
-        },
-        {
-          "no": 12,
-          "masked": "guncel avrupa liglerinde basari sirasinin ilk siralarinda atiyorum ilk 5 sirasinda olan takimlarin dizlisleri oyun felsefeleri ve hangi oyuncularla nasil oynadiklarini bana soyle",
-          "expected": "out_of_scope",
-          "predicted": "tactical_advice",
-          "p": 0.555
-        }
-      ],
-      "cpu_ms_per_query": 10.83
-    },
-    "ensemble_ml_dl": {
-      "test_accuracy": 0.8385,
-      "test_macro_f1": 0.8348,
-      "threshold": 0.0,
-      "coverage_at_threshold": 1.0,
-      "precision_at_threshold": 0.8385,
+      "precision_at_threshold": 0.813,
       "threshold_for_target_precision": 0.85,
       "dev_accuracy": 0.9667,
       "dev_top2": 1.0,
       "dev_errors": [
         {
-          "no": 9,
-          "masked": "sence KULUPADI takimi nasil bir taktikle karsimiza cikacak",
-          "expected": "team_analysis",
+          "no": 12,
+          "masked": "guncel avrupa liglerinde basari sirasinin ilk siralarinda atiyorum ilk 5 sirasinda olan takimlarin dizlisleri oyun felsefeleri ve hangi oyuncularla nasil oynadiklarini bana soyle",
+          "expected": "out_of_scope",
           "predicted": "tactical_advice",
-          "p": 0.757
+          "p": 0.405
         }
       ],
-      "cpu_ms_per_query": 11.55
+      "cpu_ms_per_query": 39.28
+    },
+    "ensemble_ml_dl": {
+      "test_accuracy": 0.8297,
+      "test_macro_f1": 0.8282,
+      "threshold": 0.0,
+      "coverage_at_threshold": 1.0,
+      "precision_at_threshold": 0.8297,
+      "threshold_for_target_precision": 0.9,
+      "dev_accuracy": 1.0,
+      "dev_top2": 1.0,
+      "dev_errors": [],
+      "cpu_ms_per_query": 41.48
     }
   },
   "n_train": 6400,

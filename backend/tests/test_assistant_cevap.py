@@ -457,3 +457,95 @@ def test_istatistik_ozel_pas_sorusu_genel_pas_analizini_eklemez():
     assert [x["label"] for x in sat] == ["hatlar arası (hat kıran) pas"]
     sat = cevapla(c("player_stats", r), "tr", "oyuncuadi pas analizini yap")["items"]
     assert len(sat) == 6
+
+
+def _analiz(**kw):
+    a = {"summary": {"matches": 10, "w": 5, "d": 2, "l": 3, "goals_for": 20, "goals_against": 12, "xg_for_avg": 1.74,
+                     "xg_against_avg": 0.85, "xg_matches": 9},
+         "formations": [], "probable_xi": None, "key_players": [],
+         "goal_timing": {"bins": [], "scored": [], "conceded": []},
+         "goal_types": {"scored": {"open_play": 15, "corner": 5}, "scored_total": 20, "scored_classified": 20,
+                        "conceded": {"penalty": 2}, "conceded_total": 12, "conceded_classified": 2}}
+    return {**a, **kw}
+
+
+def _takim_cevabi(aspects, dil="tr", **sonuc):
+    r = {"ok": True, "club": {"id": 7, "name": "Arsenal"}, "analysis": _analiz(), **sonuc}
+    return cevapla({"status": "ok", "intent": "team_analysis", "tool": "team_analysis", "result": r,
+                    "entities": {"aspects": aspects}, "alternatives": [], "params": {}}, dil)["text"]
+
+
+def test_takim_xg_sorusu_sayiyi_soyler():
+    metin = _takim_cevabi(["xg"])
+    assert "maç başına xG 1,74" in metin and "rakipleri 0,85" in metin and "9 maç" in metin
+    assert "xG 1.74 per match" in _takim_cevabi(["xg"], "en")
+
+
+def test_gol_turu_yuzde_ve_siniflanmayan_not():
+    metin = _takim_cevabi(["goal_types"])
+    assert "akan oyun 15 (%75), korner 5 (%25)" in metin
+    assert "12 golün yalnız 2'sinin türü biliniyor" in metin
+
+
+def test_takim_kutu_sayisi():
+    metin = _takim_cevabi(["box_touches"], box_touches={"ok": True, "matches": 9, "against_avg": 15.6, "own_avg": 20.1})
+    assert "rakipleri maç başına 15,6 kez" in metin and "Arsenal 20,1 kez" in metin and "son 9 maç" in metin
+
+
+def test_gol_yememe_cevabi():
+    r = {"ok": True, "player": {"id": 1, "name": "Thibaut Courtois"},
+         "seasons": [{"season": 2026, "matches": 9, "clean_sheets": 2}, {"season": 2025, "matches": 32, "clean_sheets": 13}]}
+    metin = cevapla({"status": "ok", "intent": "player_stats", "tool": "player_clean_sheets", "result": r,
+                     "entities": {}, "alternatives": [], "params": {}}, "tr")["text"]
+    assert "2025 sezonu: 32 maçta 13" in metin and "2026 sezonu: 9 maçta 2" in metin
+
+
+def test_liste_yasi_tam_sayi():
+    r = {"ok": True, "total": 1, "players": [{"player_id": 1, "name": "Pedri", "age": 23.0, "club": "Barcelona",
+                                              "market_value_eur": 1_000_000, "position": "Midfield"}]}
+    cevap = cevapla({"status": "ok", "intent": "find_players", "tool": "find_players", "result": r,
+                     "entities": {}, "alternatives": [], "params": {}}, "tr")
+    assert cevap["items"][0]["detail"].startswith("23,")
+
+
+def _profil_cevabi(soru, intent="player_stats", dil="tr", minutes=900, position_group="GK"):
+    stat = lambda k, p: {"key": k, "p90": 1.0, "percentile": p}
+    gruplar = [{"key": "goalkeeping", "stats": [stat("saves", 3), stat("goals_prevented", 36), stat("high_claims", 44), stat("sweeper_actions", 92)]},
+               {"key": "passing", "stats": [stat("xa", 97), stat("long_balls", 2), stat("crosses", 1)]},
+               {"key": "defending", "stats": [stat("tackles", 40), stat("recoveries", 60)]}]
+    r = {"ok": True, "player": {"id": 1, "name": "Uğurcan Çakır"},
+         "profile": {"coverage": {"stats": True}, "groups": gruplar, "minutes": minutes, "min_minutes": 450,
+                     "position_group": position_group, "competition_name": "Süper Lig", "season_label": "2026/27"}}
+    return cevapla({"status": "ok", "intent": intent, "tool": "player_match_profile", "result": r, "entities": {},
+                    "alternatives": [], "params": {"topic": "yuzdelik"}}, dil, soru)["text"]
+
+
+def test_zayif_nokta_en_dusukleri_gosterir_kalecide_kaleci_grubundan():
+    metin = _profil_cevabi("zayif noktalari")
+    assert "en zayıf olduğu alanlar" in metin
+    assert "Kurtarış" in metin and "yüzdelik 3" in metin
+    assert "yüzdelik 92" not in metin and "yüzdelik 97" not in metin and "Orta" not in metin
+
+
+def test_zayif_nokta_saha_oyuncusunda_tum_gruplar():
+    metin = _profil_cevabi("zayif yonleri", position_group="ATT")
+    assert "Orta" in metin and "yüzdelik 1)" in metin
+
+
+def test_dakika_yetersizse_zayif_diye_iddia_edilmez():
+    metin = _profil_cevabi("zayif noktalari", minutes=69)
+    assert "en zayıf olduğu alanlar" not in metin and "en az 450 dakika" in metin
+
+
+def test_genel_soru_en_guclu_yonleri_gosterir():
+    assert "yüzdelik 97" in _profil_cevabi("nasil")
+
+
+def test_bek_takibi_savunma_istatistiklerini_gosterir():
+    metin = _profil_cevabi("bek takibi nasil", position_group="ATT")
+    assert "Top çalma" in metin and "yüzdelik 97" not in metin
+
+
+def test_oyuncuya_karsi_taktik_sorusunda_kural_olmadigi_soylenir():
+    assert _profil_cevabi("onlem", intent="tactical_advice").startswith("Oyuncuya özel plan kuralım yok")
+    assert _profil_cevabi("how do we stop him", intent="tactical_advice", dil="en").startswith("I have no player-specific plan")

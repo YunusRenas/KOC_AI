@@ -90,3 +90,14 @@ YENİ SORULAR
 10-..... takımın son maçında oyunun maçta kalma yüzdesi kaç.
 11-..... takımı kendi evinde son 5 maçta ne kadar şut çekti ve baskılı oynadı
 12-..... takımı hangi mentalite ile oyuna çıkıyor.  
+13-Son maçta 11.8 km koşup RPE (yorgunluk) puanı 9 çıkan oyuncunun sonraki maçta ilk 11 başlama riski ve rotasyon gereksinimi nedir.
+14-Beklerin sürekli bindirme yaptığı 4-3-3 sistemine karşı kanat oyuncularımızın geriye dönüşlerde aksamaması için nasıl bir savunma kayması yapmalıyız.
+15-... kalecisinin ön alanda pres gördüğünde attığı uzun degajların rakip yarı alanda isabetli olma oranı yüzde kaç.
+16-... oyuncusunun bu sezon attığı gollerin kaç tanesi takımını skorda öne geçiren kilit gollerdi.
+17-Alt liglerde (TFF 2. Lig / 3. Lig) ikili mücadele kazanma oranı %65'in üzerinde olan genç stoper adayları kimler.
+18-... takımı skorda geriye düştüğünde oyun sistemini nasıl değiştiriyor ve ilk hamle olarak hangi oyuncuları oyuna alıyor.
+19-Asıl sol bek sakatlanırsa mevcut kadrodaki hangi stoper veya ters ayaklı kanat oyuncusu sol bekte daha az defansif zaaf yaratır.
+20-Rakibin sol taraftan kullandığı kornerlerde ön direğe ve arka direğe kesilen ortaların yüzde dağılımı nedir.
+21-... ile ... santraforlarının ceza sahası içindeki topla buluşma başına ürettikleri xG (beklenen gol) verimliliğini kıyasla.
+22-... oyuncusunun 3 günde bir maça çıktığı yoğun fikstürlerde sakatlanma riski yüzdesi kaç ve kaçıncı dakikadan sonra fiziksel düşüş başlıyor.
+23-Hollanda Eredivisie'de 22 yaş altı, maç başı şut pası yüksek ama tahmini piyasa değeri 5 milyon euro altı olan kanat oyuncularını listele.

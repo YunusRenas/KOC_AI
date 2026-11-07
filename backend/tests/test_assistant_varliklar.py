@@ -346,3 +346,31 @@ def test_ev_deplasman_konusu(metin):
 @pytest.mark.parametrize("metin", ["evrensel bir soru", "evet nasıl oynuyor"])
 def test_ev_deplasman_konusu_degil(metin):
     assert "home_away" not in _kural(metin).aspects
+
+
+# ---------------- ad çakışması: kulüp adının tamamı soyada yenilmez (kör sınav 3) ----------------
+
+@pytest.fixture
+def cakisma_dizin(genis_dizin):
+    genis_dizin.oyuncular += [(50, "Gonzalo Nápoli", normalize("Gonzalo Nápoli"), None, None, 300_000),
+                              (51, "Bruno Guimarães", normalize("Bruno Guimarães"), None, None, 70_000_000)]
+    genis_dizin.oyuncular += [(52, "Antonio Valencia", normalize("Antonio Valencia"), None, None, 100_000)]
+    # Napoli takma ad yolundan 1,0 alır; Valencia CF'de "cf" son kelime olduğundan soyad eki yok: ikisi de 1,0
+    genis_dizin.kulupler += [(74, "Napoli", {"napoli"}, 500_000_000), (75, "Valencia CF", {"valencia cf"}, 300_000_000)]
+    genis_dizin.tm_kulup[6195] = 74
+    return genis_dizin
+
+
+@pytest.mark.parametrize("metin, kimlik", [("Napoli adlı takım son 10 maç faul yüzdeleri", 74), ("Valencia nasıl oynuyor", 75)])
+def test_kulup_adinin_tamami_soyada_yenilmez(cakisma_dizin, metin, kimlik):
+    v = cikar(metin, BUGUN)
+    assert [c["id"] for c in v.clubs] == [kimlik] and v.players == [] and v.problems == []
+
+
+def test_tam_oyuncu_adi_kulubu_gecer(cakisma_dizin):
+    v = cikar("Gonzalo Napoli kaç gol attı", BUGUN)
+    assert [p["id"] for p in v.players] == [50] and v.clubs == []
+
+
+def test_kulup_olmayan_soyad_oyuncu_kalir(cakisma_dizin):
+    assert [p["id"] for p in cikar("Guimaraes kaç gol attı", BUGUN).players] == [51]

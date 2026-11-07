@@ -1,0 +1,18 @@
+{
+  "aciklama": "Kör sınav 3 (8.8): kullanıcının yazdığı 12 görülmemiş soru (docs/asistan_sinav_sorulari.txt, YENİ SORULAR 1-12). Sorular ecb3eab kodundan sonra yazıldı ve kod o hâliyle ölçüldü. '....' boşlukları gerçek adlarla dolduruldu; yazım korundu. Beklentiler cevaplar görülmeden, yalnız veritabanı şemasına bakılarak yazıldı; bu sorular eğitime GİRMEZ. Geçme ölçütü: en az %70 işe yarar/kısmen ve en fazla 2 'yapamam demeden yanlış'.",
+  "baglam": {"lang": "tr", "my_club_id": 141},
+  "sorular": [
+    {"no": 101, "metin": "Konyaspor bu sene ligde kaç maç sonradan gelip kazandı.", "niyet": "team_analysis", "kapsam": "kısmi (gol olayları ham veride var; geriden gelme hesabı hazır yok)"},
+    {"no": 102, "metin": "Arda Güler bu oyuncu kaç farklı pozisyonda kaçar maça çıktı geçen sene.", "niyet": "player_profile", "kapsam": "kısmi (mevki dağılımı var; geçen sezona göre ayrım belirsiz)"},
+    {"no": 103, "metin": "Alanyaspor takımın en çok sıkıntı çektiği nokta ne.", "niyet": "team_analysis", "kapsam": "kısmi (zayıf halka ve oyun yapısı var; genel zaaf yorumu sınırlı)"},
+    {"no": 104, "metin": "Kayserispor önceki sezon kaçıncı bitirdi sezonu kaç galibiyet kaç mağlubiyeti var.", "niyet": "team_analysis", "kapsam": "kısmi (maç sonuçları var; sıralama ve geçen sezon özeti hazır yok)"},
+    {"no": 105, "metin": "Victor Osimhen oyuncu kaç milyon Euroya  transfer oldu.", "niyet": "player_profile", "kapsam": "kısmi (core.player_transfers var; asistan aracı belirsiz)"},
+    {"no": 106, "metin": "Sevilla takımın hocası kim.", "niyet": "team_analysis", "kapsam": "tam"},
+    {"no": 107, "metin": "Liverpool stadı kaç kişilik.", "niyet": "out_of_scope", "kapsam": "yok (stadyum verisi yok)"},
+    {"no": 108, "metin": "Nicolás Otamendi adlı oyuncu kaç kırmızı kart gördü.", "niyet": "player_stats", "kapsam": "kısmi (maç başına kırmızı kart ham veride var; hazır toplam yok)"},
+    {"no": 109, "metin": "Napoli adlı takım son 10 maç faul yüzdeleri.", "niyet": "team_analysis", "kapsam": "kısmi (oyuncu maç faulleri var; takım hesabı hazır yok, 'yüzde' tanımsız)"},
+    {"no": 110, "metin": "Bologna takımın son maçında oyunun maçta kalma yüzdesi kaç.", "niyet": "out_of_scope", "kapsam": "yok (topun oyunda kalma süresi verisi yok)"},
+    {"no": 111, "metin": "Rizespor takımı kendi evinde son 5 maçta ne kadar şut çekti ve baskılı oynadı", "niyet": "team_analysis", "kapsam": "kısmi (şut var; ev filtresi ve baskı ölçümü hazır yok)"},
+    {"no": 112, "metin": "Atalanta takımı hangi mentalite ile oyuna çıkıyor.", "niyet": "team_analysis", "kapsam": "kısmi (oyun yapısı özeti var; mentalite yorumu yok)"}
+  ]
+}

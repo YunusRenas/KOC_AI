@@ -16,7 +16,8 @@ from rapidfuzz import fuzz, process
 
 from assistant.araclar import calistir
 from assistant.cevap import sezona_dus
-from assistant.konu import oyuncu_konusu, takim_konusu
+from assistant.konu import (donem_secimi, oyuncu_konusu, oyuncu_olcum_konusu, saha_secimi, takim_konusu, takim_olcutleri,
+                           takimda_oyuncu_soruluyor, xg_soruluyor)
 from assistant.veri_uret import bilinen_kelimeler
 from assistant.varliklar import _EKLER, KULUP_ETIKETI, OYUNCU_ETIKETI, SOZLUK, cikar, ek_soy, sozlukte
 
@@ -24,12 +25,17 @@ from assistant.varliklar import _EKLER, KULUP_ETIKETI, OYUNCU_ETIKETI, SOZLUK, c
 OYUNCU_NIYETLERI = {"player_profile", "player_stats", "player_injuries", "player_goals",
                     "similar_players", "watchlist_add", "watchlist_remove"}
 KULUP_NIYETLERI = {"team_analysis", "next_match"}
+# Niyet modeli sayısal soruyu bunlara da gönderebiliyor; ölçüm kelimesi ve varlık varsa kuralla düzeltilir.
+# Karşılaştırma, oyuncu bulma, tahmin, taktik gibi başka iş soran niyetlere dokunulmaz.
+OLCUME_DONEN_NIYETLER = {"out_of_scope", "player_stats", "player_profile", "player_goals", "player_injuries", "team_analysis"}
+OYUNCU_OLCUM_ARACI = {"kart": "player_cards", "mevki": "player_positions", "transfer": "player_transfers"}
 
 _UCUZ = re.compile(r"\b(ucuz\w*|cheap\w*|daha az|uygun fiyat\w*|butce\w*|budget)\b")
 _BIZ = re.compile(r"\b(biz|bizim|takimim\w*|takimimiz\w*|we|us|our)\b")
 
 # Ad olmaya aday sayılmayan sık çekim kökleri (edilgen ve yeterlilik): "atılan", "yapılan", "alınabilecek"
-SIK_KOKLER = {"atil", "yapil", "alin", "alinabil", "yapilabil", "saglayabil", "bulus", "sayi", "nokta", "uret", "gir"}
+SIK_KOKLER = {"atil", "yapil", "alin", "alinabil", "yapilabil", "saglayabil", "bulus", "sayi", "nokta", "uret", "gir",
+              "faul", "foul", "kart", "card"}
 YAZIM_ESIK = 88             # "fizisel" → fiziksel (93); "kademe", "efor" sözlükteki hiçbir kelimeye bu kadar yakın değil
 
 _tahminci, _kilit = None, threading.Lock()
@@ -139,10 +145,47 @@ def _taktik_karari(v, norm, baglam):
     return "tactics", parametre
 
 
+def _takim_olcumu(v, norm, kulup):
+    """Sayısal takım sorusu → ("team_metrics", parametreler); ölçüm sorusu değilse None."""
+
+    if takimda_oyuncu_soruluyor(norm):              # "en çok şut atan oyuncusu": takım toplamı cevap değil
+        return None
+    olcutler = takim_olcutleri(norm)
+    donem, saha = donem_secimi(norm), saha_secimi(norm)
+    if xg_soruluyor(norm) and (donem or saha):      # dönem ya da saha yoksa genel takım cevabı xG'yi zaten veriyor
+        olcutler = olcutler + ["xg"]
+    if not olcutler:
+        # "geçen sezon nasıldı", "deplasmanda kaç gol attı": varsayılan ölçüt kayıt. Başka bir konu sorulduysa dokunma.
+        if (donem is None and saha not in ("home", "away")) or v.minute_from is not None \
+                or set(v.aspects) - {"home_away", "form"} or takim_konusu(norm):
+            return None
+        olcutler = ["record"]
+
+    p = {"club": kulup, "metrics": olcutler}
+    if v.last_n:
+        p["last"] = v.last_n
+    elif donem:
+        p["season"] = donem
+    elif "rank" in olcutler:                        # sıra sezona göre anlamlı
+        p["season"] = "current"
+    if saha:
+        p["venue"] = saha
+    return "team_metrics", p
+
+
 def karar(niyet, v, norm, baglam):
     """Niyet + varlıklar → (araç, parametreler) ya da (None, eksik varlık)."""
 
     oyuncular, kulupler = _oyuncu_listesi(v, baglam), _kulup_listesi(v, baglam)
+
+    if niyet in OLCUME_DONEN_NIYETLER:
+        # Soruda yalnız takım varsa önceki sohbetteki oyuncuya gidilmez
+        if (konu := oyuncu_olcum_konusu(norm)) and oyuncular and not (v.clubs and not v.players):
+            return OYUNCU_OLCUM_ARACI[konu], {"player": oyuncular[0]}
+        # Kullanıcı adını yazdıysa: niyet oyuncu ya da kapsam dışı olsa da takım sayısı soruluyor
+        if niyet != "team_analysis" and v.clubs and not v.players and takim_olcutleri(norm):
+            if olcum := _takim_olcumu(v, norm, v.clubs[0]["id"]):
+                return olcum
 
     if niyet in OYUNCU_NIYETLERI:
         if not oyuncular:
@@ -185,6 +228,8 @@ def karar(niyet, v, norm, baglam):
             return None, "club"
         if niyet == "next_match":
             return "next_match", {"club": kulupler[0]}
+        if olcum := _takim_olcumu(v, norm, kulupler[0]):
+            return olcum
         if konu := takim_konusu(norm):                              # kanat / blok / oyun kurucu / zayıf halka
             return "opponent_play", {"club": kulupler[0], "last": v.last_n or 10, "topic": konu}
         return "team_analysis", {"club": kulupler[0], "last": v.last_n or 10}
@@ -258,6 +303,8 @@ def sor(metin, baglam=None):
             cevap.missing = parametre
         return cevap
 
+    if niyet == "out_of_scope":                          # model yanılmış: kural ölçüm aracı buldu
+        cevap.intent = "team_analysis" if arac == "team_metrics" else "player_stats"
     if arac == "tactics":
         parametre = {**parametre, "lang": baglam.get("lang", "tr")}      # öneri metinleri motorda doldurulur
     cevap.tool, cevap.params = arac, parametre

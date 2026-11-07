@@ -376,3 +376,86 @@ def test_kapsanmayan_gercek_istegi_yakalar(metin, kelime):
     from assistant.asistan import kapsanmayan_kelimeler
 
     assert kelime in kapsanmayan_kelimeler(metin)
+
+
+# ---------------- ölçüm katmanına yönlendirme ----------------
+
+@pytest.mark.parametrize("soru, beklenen", [
+    ("KULUPADI bu sene ligde kac mac sonradan gelip kazandi", {"metrics": ["comebacks"], "season": "current"}),
+    ("KULUPADI onceki sezon kacinci bitirdi kac galibiyet", {"metrics": ["record", "rank"], "season": "previous"}),
+    ("KULUPADI son 10 mac faul yuzdeleri", {"metrics": ["fouls"], "last": 10}),
+    ("KULUPADI kendi evinde son 5 macta ne kadar sut cekti", {"metrics": ["shots"], "last": 5, "venue": "home"}),
+    ("KULUPADI deplasmanda kac gol atti", {"metrics": ["record"], "venue": "away"}),
+    ("KULUPADI evinde ve deplasmanda xg farki", {"metrics": ["xg"], "venue": "both"}),
+    ("KULUPADI kacinci sirada", {"metrics": ["rank"], "season": "current"}),
+    ("KULUPADI gecen sezon nasildi", {"metrics": ["record"], "season": "previous"}),
+])
+def test_takim_olcum_yonlendirme(soru, beklenen):
+    x = v(kulupler=[7], last_n=(10 if "son 10" in soru else 5 if "son 5" in soru else None))
+    arac, p = karar("team_analysis", x, soru, {})
+    assert arac == "team_metrics" and p == {"club": 7, **beklenen}
+
+
+@pytest.mark.parametrize("soru, kw", [
+    ("KULUPADI nasil oynuyor", {}), ("KULUPADI evinde ve deplasmanda nasil", {"aspects": ["home_away"]}),
+    ("KULUPADI bu sezon kadrosu", {"aspects": ["probable_xi"]}), ("KULUPADI bu sezon 75 dakikadan sonra", {"minute_from": 75}),
+    ("KULUPADI hangi kanattan bu sezon", {}),
+])
+def test_olcum_olmayan_takim_sorulari_eski_yolda(soru, kw):
+    arac, _ = karar("team_analysis", v(kulupler=[7], **kw), soru, {})
+    assert arac in ("team_analysis", "opponent_play")
+
+
+@pytest.mark.parametrize("niyet", ["out_of_scope", "player_stats", "player_profile"])
+def test_yanlis_niyette_de_takim_olcumu_bulunur(niyet):
+    assert karar(niyet, v(kulupler=[7]), "KULUPADI faul sayisi", {})[0] == "team_metrics"
+
+
+def test_yanlis_niyette_olcut_yoksa_takim_olcumune_gitmez():
+    assert karar("out_of_scope", v(kulupler=[7]), "KULUPADI stadi kac kisilik", {}) == (None, None)
+
+
+@pytest.mark.parametrize("niyet", ["predict_match", "tactical_advice", "compare_players", "find_players"])
+def test_baska_is_soran_niyet_olcume_kaymaz(niyet):
+    assert karar(niyet, v(kulupler=[7], filters={}), "KULUPADI sut faul", {"my_club_id": 1})[0] != "team_metrics"
+
+
+@pytest.mark.parametrize("soru, arac", [
+    ("OYUNCUADI kac kirmizi kart gordu", "player_cards"), ("OYUNCUADI kac farkli pozisyonda oynadi", "player_positions"),
+    ("OYUNCUADI kac milyon euroya transfer oldu", "player_transfers"),
+])
+@pytest.mark.parametrize("niyet", ["player_stats", "player_profile", "out_of_scope", "team_analysis"])
+def test_oyuncu_olcum_yonlendirme(niyet, soru, arac):
+    assert karar(niyet, v([5]), soru, {}) == (arac, {"player": 5})
+
+
+def test_benzer_oyuncu_niyeti_transfer_kelimesiyle_kaymaz():
+    assert karar("similar_players", v([5]), "OYUNCUADI yerine transfer bedeli dusuk", {})[0] == "similar_players"
+
+
+def test_kapsam_disi_niyeti_olcum_bulununca_duzelir(monkeypatch):
+    import assistant.asistan as asistan
+
+    monkeypatch.setattr(asistan, "tahminci", lambda: _Model("out_of_scope"))
+    monkeypatch.setattr(asistan, "calistir", lambda *a: {"ok": True})
+    monkeypatch.setattr(asistan, "cikar", lambda m: v([5], masked="OYUNCUADI kac milyon euroya transfer oldu"))
+    c = asistan.sor("x")
+    assert c.tool == "player_transfers" and c.intent != "out_of_scope"
+
+
+def test_olcum_kelimeleri_anlasilmayan_sayilmaz():
+    from assistant.asistan import kapsanmayan_kelimeler
+
+    assert kapsanmayan_kelimeler("faul yuzdeleri kart sayisi") == []
+
+
+def test_soruda_takim_varken_baglamdaki_oyuncuya_gidilmez():
+    arac, p = karar("team_analysis", v(kulupler=[7]), "KULUPADI transfer bedeli ne", {"player_id": 9})
+    assert not (arac == "player_transfers" and p == {"player": 9})
+
+
+@pytest.mark.parametrize("soru", ["KULUPADI en cok sut atan oyuncusu kim", "KULUPADI hangi oyuncu en cok faul yapiyor",
+                                  "who has the most shots at KULUPADI"])
+def test_takimda_oyuncu_soran_soru_takim_toplamina_gitmez(soru):
+    assert karar("team_analysis", v(kulupler=[7]), soru, {})[0] != "team_metrics"
+    assert karar("player_stats", v(kulupler=[7]), soru, {})[0] != "team_metrics"

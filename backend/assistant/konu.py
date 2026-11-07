@@ -31,6 +31,36 @@ OYUNCU_KONULARI = [
 ]
 
 
+# Genel ölçüm katmanı (assistant/olcum.py): sorunun istediği sayılar, dönem ve saha
+TAKIM_OLCUTLERI = [
+    (r"\bgalibiyet\w*|\bmaglubiyet\w*|\bberaberlik\w*|\bkac (?:mac )?(?:kazan|kaybet|yenil)\w*"
+     r"|how many (?:wins|losses|draws|games did)", "record"),
+    (r"\bkacinci\b|puan durumu|league position|what position|which place|finish(?:ed)? (?:in|the)", "rank"),
+    (r"\bsut\w*|\bshots?\b", "shots"),
+    (r"\bfaul\w*|\bfouls?\b", "fouls"),
+    (r"\bkart(?!al)\w*|\bcards?\b", "cards"),
+    (r"(?:sonradan|geriden) gel\w*|yenik durumdan|comeback\w*|come from behind|from behind", "comebacks"),
+    (r"topa sahip\w*|top hakimiyet\w*|\bpossession\b", "possession"),
+]
+XG_DESEN = r"\bxg\b|beklenen gol|gol beklenti|expected goal"
+ONCEKI_SEZON = r"\b(?:gecen|onceki) (?:sezon|sene|yil)\w*|bir onceki sezon|last season|previous season"
+BU_SEZON = r"\bbu (?:sezon|sene|yil)\w*|this season"
+EV = r"\bev(?:de|inde|imizde|lerinde)?\b|kendi saha\w*|\bat home\b|\bhome\b"
+DEPLASMAN = r"\bdeplasman\w*|\baway\b"
+# Takım geçiyor ama soru bir oyuncuyu arıyor: "en çok şut atan oyuncusu", "hangi oyuncu", "who has the most shots"
+TAKIMDA_OYUNCU = (r"\ben (?:cok|fazla|az) .*(?:oyuncu|futbolcu)\w*|\b(?:oyuncu|futbolcu)\w* kim\b|\bhangi (?:oyuncu|futbolcu)\w*"
+                  r"|\bwhich player|\bwho (?:has|scored|shot|made|committed)\b")
+# "from home" (away from home) ev sayılmaz
+EV_DEGIL = r"\baway from home\b"
+
+OYUNCU_OLCUMLERI = [
+    (r"\bkart(?!al)\w*|\bcards?\b", "kart"),
+    (r"\bkac (?:farkli )?(?:pozisyon|mevki)\w*|\bfarkli (?:pozisyon|mevki)\w*|how many (?:different )?positions", "mevki"),
+    (r"\btransfer\w* (?:oldu|bedel|ucret|gecmis|fee|history)\w*|\bkaca (?:transfer|alin|gel|satil)\w*"
+     r"|\bbonservis (?:bedel|ucret)\w*|how much .*(?:cost|sign)", "transfer"),
+]
+
+
 def _ilk(norm, konular):
     for desen, konu in konular:
         if re.search(desen, norm or ""):
@@ -41,6 +71,39 @@ def _ilk(norm, konular):
 def takim_konusu(norm):
     """kanat | blok | oyun_kurucu | zayif_halka | None (genel takım analizi)."""
     return _ilk(norm, TAKIM_KONULARI)
+
+
+def takim_olcutleri(norm):
+    """Soruda istenen takım ölçütleri, listedeki sırayla: record, rank, shots, fouls, cards, comebacks, possession."""
+    return [olcut for desen, olcut in TAKIM_OLCUTLERI if re.search(desen, norm or "")]
+
+
+def takimda_oyuncu_soruluyor(norm):
+    return re.search(TAKIMDA_OYUNCU, norm or "") is not None
+
+
+def xg_soruluyor(norm):
+    return re.search(XG_DESEN, norm or "") is not None
+
+
+def donem_secimi(norm):
+    """previous | current | None. "geçen sezon" önce: "bir önceki sezon" da geçmiş dönemdir."""
+    if re.search(ONCEKI_SEZON, norm or ""):
+        return "previous"
+    return "current" if re.search(BU_SEZON, norm or "") else None
+
+
+def saha_secimi(norm):
+    """home | away | both | None."""
+    norm = norm or ""
+    ev = re.search(EV, re.sub(EV_DEGIL, " ", norm)) is not None
+    deplasman = re.search(DEPLASMAN, norm) is not None
+    return "both" if ev and deplasman else "home" if ev else "away" if deplasman else None
+
+
+def oyuncu_olcum_konusu(norm):
+    """kart | mevki | transfer | None."""
+    return _ilk(norm, OYUNCU_OLCUMLERI)
 
 
 def oyuncu_konusu(norm):

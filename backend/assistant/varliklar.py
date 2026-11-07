@@ -454,9 +454,10 @@ def _sec(gruplar):
     adaylar = []
     for bas, son, metin in gruplar:
         if (k := _kulup(metin)) is not None:
-            adaylar.append((son - bas, k[0], 1, bas, son, "club", k[1]))
+            adaylar.append((son - bas, min(k[0], 1.0), 1, bas, son, "club", k[1]))
         if (o := _oyuncu(metin, None)) is not None:
-            adaylar.append((son - bas, o[0], 0, bas, son, "player", o[1]))
+            # Soyad eki (+0,02) oyuncular arası sıra içindir: tam kulüp adını geçemez ("Napoli" ≠ Gonzalo Nápoli)
+            adaylar.append((son - bas, min(o[0], 1.0), 0, bas, son, "player", o[1]))
 
     secilen, dolu = [], set()
     for _, _, _, bas, son, tur, kayit in sorted(adaylar, key=lambda a: (-a[0], -a[1], -a[2])):

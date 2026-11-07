@@ -627,3 +627,166 @@ def test_ev_deplasman_xg_yoksa_yalniz_gol():
     dep = {"matches": 5, "gf_avg": 1.2, "ga_avg": 1.0, "xg_for_avg": None, "xg_matches": 0}
     tr = cevapla(c("team_analysis", _takim_sonuc(ev, dep), entities={"aspects": ["home_away"]}), "tr", "")["text"]
     assert "2,2" in tr and "xG" not in tr
+
+
+# ---------------- ölçüm cevapları ----------------
+
+def _olcum(metrics, scope=None, **ozet):
+    taban = {"matches": 10, "w": 5, "d": 3, "l": 2, "goals_for": 15, "goals_against": 9, "points": 18,
+             "xg_for_avg": None, "xg_against_avg": None, "xg_matches": 0, "shots_for_total": None, "shots_for_avg": None,
+             "shots_against_avg": None, "shots_matches": 0, "possession_avg": None, "fouls_total": None, "fouls_avg": None,
+             "fouls_against_avg": None, "foul_share": None, "foul_matches": 0, "yellow_cards": 0, "red_cards": 0,
+             "comeback_wins": 0, "comeback_matches": 0}
+    return {"ok": True, "club": {"id": 1, "name": "Konyaspor"}, "metrics": metrics,
+            "scope": scope or {"last": 10, "season": None, "season_label": None, "venue": None},
+            "totals": {**taban, **ozet}, "rank": None}
+
+
+def _olcum_metni(r, dil="tr", soru="", **kw):
+    return cevapla(c("team_metrics", r, intent="team_analysis", **kw), dil, soru)["text"]
+
+
+def test_olcum_kayit_ve_son_maclar():
+    t = _olcum_metni(_olcum(["record"]))
+    assert "Konyaspor son 10 maçta" in t and "5 galibiyet, 3 beraberlik, 2 mağlubiyet" in t and "15 attı, 9 yedi" in t
+
+
+def test_olcum_gecen_sezon_ve_sira():
+    r = _olcum(["record", "rank"], {"last": None, "season": 2025, "season_label": "2025/26", "competition": "Süper Lig", "venue": None})
+    r["rank"] = {"rank": 11, "teams": 18, "points": 40, "played": 34}
+    t = _olcum_metni(r)
+    assert "2025/26" in t and "11. sırada" in t and "18 takım" in t and "40 puan" in t and "hesapladım" in t
+    assert "11th" in _olcum_metni(r, "en")
+
+
+def test_olcum_sut_ev_son_mac():
+    r = _olcum(["shots"], {"last": 5, "season": None, "season_label": None, "venue": "home"},
+               matches=5, shots_for_total=60, shots_for_avg=12.0, shots_against_avg=9.0, shots_matches=5)
+    t = _olcum_metni(r)
+    assert "evindeki son 5 maçta" in t and "Maç başına 12,0 şut" in t and "toplam 60" in t and "rakipleri 9,0" in t
+
+
+def test_olcum_sut_verisi_yoksa_soyler():
+    assert "Şut verisi yok" in _olcum_metni(_olcum(["shots"]))
+
+
+def test_olcum_faul_payi():
+    t = _olcum_metni(_olcum(["fouls"], fouls_total=120, fouls_avg=12.0, fouls_against_avg=14.0, foul_share=46, foul_matches=10))
+    assert "Maç başına 12,0 faul" in t and "rakipleri 14,0" in t and "%46'sı" in t
+
+
+def test_olcum_faul_verisi_az_macta_ise_soyler():
+    t = _olcum_metni(_olcum(["fouls"], fouls_total=24, fouls_avg=12.0, fouls_against_avg=14.0, foul_share=46, foul_matches=2))
+    assert "2 maç" in t
+
+
+def test_olcum_geriden_gelme():
+    t = _olcum_metni(_olcum(["comebacks"], comeback_wins=2, comeback_matches=9))
+    assert "Geriye düşüp kazandığı maç: 2" in t and "9 maç" in t
+
+
+def test_olcum_geriden_gelme_verisi_yok():
+    assert "gol sırası" in _olcum_metni(_olcum(["comebacks"], comeback_matches=0))
+
+
+def test_olcum_kart_ve_xg():
+    t = _olcum_metni(_olcum(["cards", "xg"], yellow_cards=20, red_cards=1, xg_for_avg=1.5, xg_against_avg=1.1, xg_matches=8))
+    assert "20 sarı, 1 kırmızı" in t and "1,50" in t and "8 maç" in t
+
+
+def test_olcum_ev_deplasman_ayrimi():
+    r = _olcum(["xg"], {"last": 10, "season": None, "season_label": None, "venue": "both"})
+    r["home"] = {**r["totals"], "matches": 5, "xg_for_avg": 2.17, "xg_against_avg": 1.0, "xg_matches": 5}
+    r["away"] = {**r["totals"], "matches": 5, "xg_for_avg": 1.48, "xg_against_avg": 1.2, "xg_matches": 5}
+    t = _olcum_metni(r)
+    assert "Evde" in t and "Deplasmanda" in t and "2,17" in t and "1,48" in t and "0,69" in t
+
+
+def test_olcum_cevabinda_olculmeyen_baski_icin_not():
+    assert _olcum_metni(_olcum(["shots"]), soru="kac sut cekti ve baskili oynadi").startswith(NOT_TR)
+    assert not _olcum_metni(_olcum(["shots"]), soru="kac sut cekti").startswith(NOT_TR)
+
+
+def test_oyuncu_kart_cevabi():
+    r = {"ok": True, "player": OYUNCU, "red": 2, "yellow": 9, "matches": 64, "since": "2025-10-21", "until": "2026-10-18"}
+    t = cevapla(c("player_cards", r), "tr", "")["text"]
+    assert "2 kırmızı" in t and "9 sarı" in t and "64 maç" in t and "2025" in t
+    assert "2 red" in cevapla(c("player_cards", r), "en", "")["text"]
+
+
+def test_oyuncu_kart_verisi_yok():
+    r = {"ok": True, "player": OYUNCU, "red": 0, "yellow": 0, "matches": 0, "since": None, "until": None}
+    assert "kart verisi yok" in cevapla(c("player_cards", r), "tr", "")["text"]
+
+
+def test_oyuncu_mevki_cevabi():
+    r = {"ok": True, "player": OYUNCU, "positions": [{"label": "Attacking Midfielder", "matches": 21}, {"label": "Right Winger", "matches": 7}]}
+    k = cevapla(c("player_positions", r), "tr", "gecen sene kac farkli pozisyonda")
+    assert "2 farklı mevkide" in k["text"] and "sezona göre ayıramıyorum" in k["text"]
+    assert {"label": "on numara", "detail": "21 maç"} in k["items"] and {"label": "sağ kanat", "detail": "7 maç"} in k["items"]
+    assert "Attacking Midfielder" in str(cevapla(c("player_positions", r), "en", "")["items"])
+
+
+def test_oyuncu_mevki_verisi_yok():
+    r = {"ok": True, "player": OYUNCU, "positions": []}
+    assert "mevki verisi yok" in cevapla(c("player_positions", r), "tr", "")["text"]
+
+
+def test_transfer_cevabi_son_bedelli_ve_gecmis():
+    r = {"ok": True, "player": OYUNCU, "transfers": [
+        {"date": "2025-06-30", "from": "Galatasaray", "to": "Napoli", "fee_eur": 0},
+        {"date": "2020-09-01", "from": "Lille", "to": "Napoli", "fee_eur": 78_900_000},
+        {"date": "2019-08-01", "from": "Charleroi", "to": "Lille", "fee_eur": None}]}
+    k = cevapla(c("player_transfers", r), "tr", "")
+    assert "Lille" in k["text"] and "78,9 mn €" in k["text"] and "2020" in k["text"] and "kayıt" in k["text"]
+    assert any("bedel yok" in s["detail"] for s in k["items"]) and any("bilinmiyor" in s["detail"] for s in k["items"])
+
+
+def test_transfer_hic_bedelli_yoksa_uydurmaz():
+    r = {"ok": True, "player": OYUNCU, "transfers": [{"date": "2025-06-30", "from": "A", "to": "B", "fee_eur": 0}]}
+    assert "bedelli transfer kaydı yok" in cevapla(c("player_transfers", r), "tr", "")["text"]
+
+
+def test_transfer_kaydi_yok():
+    assert "transfer kaydı yok" in cevapla(c("player_transfers", {"ok": True, "player": OYUNCU, "transfers": []}), "tr", "")["text"]
+
+
+# ---------------- not: sayı istendi ama genel özete düştü ----------------
+
+def _takim_genel():
+    return _takim_sonuc({"matches": 5}, {"matches": 5})
+
+
+@pytest.mark.parametrize("soru", ["kac orta yapti", "yuzde kac isabet", "how many crosses"])
+def test_sayi_isteyen_soru_genel_takim_ozetine_dustuyse_not(soru):
+    assert cevapla(c("team_analysis", _takim_genel(), entities={"aspects": []}), "tr", soru)["text"].startswith(NOT_TR)
+
+
+@pytest.mark.parametrize("soru", ["nasil oynuyor", "kac gol atti", "son maclarda kac mac kazandi"])
+def test_genel_ozetin_cevapladigi_takim_sorusuna_not_yok(soru):
+    assert NOT_TR not in cevapla(c("team_analysis", _takim_genel(), entities={"aspects": []}), "tr", soru)["text"]
+
+
+def test_konu_cevaplandiysa_takim_sorusuna_not_yok():
+    r = _takim_sonuc({"matches": 5}, {"matches": 5})
+    r["analysis"]["summary"]["xg_for_avg"] = None
+    assert NOT_TR not in cevapla(c("team_analysis", r, entities={"aspects": ["xg"]}), "tr", "xg kac")["text"]
+
+
+OYUNCU_ISTAT = {"ok": True, "player": OYUNCU, "current_season": {}, "seasons": [],
+                "last_365": {"matches": 10, "minutes": 900, "goals": 2, "assists": 1, "squad_without_playing": 0, "source": "fotmob"}}
+
+
+def test_sayi_isteyen_soru_genel_oyuncu_ozetine_dustuyse_not():
+    assert cevapla(c("player_stats", OYUNCU_ISTAT, entities={}), "tr", "kac korner kullandi")["text"].startswith(NOT_TR)
+
+
+@pytest.mark.parametrize("soru", ["kac gol atti", "kac maca cikti", "istatistikleri", "kac sut atiyor"])
+def test_genel_oyuncu_ozetinin_cevapladigi_soruya_not_yok(soru):
+    assert NOT_TR not in cevapla(c("player_stats", OYUNCU_ISTAT, entities={}), "tr", soru)["text"]
+
+
+def test_takimda_oyuncu_soran_soruya_genel_ozette_not():
+    k = c("team_analysis", _takim_genel(), entities={"aspects": []})
+    assert cevapla(k, "tr", "en cok sut atan oyuncusu kim")["text"].startswith(NOT_TR)
+    assert NOT_TR not in cevapla(k, "tr", "takimin hocasi kim")["text"]

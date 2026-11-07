@@ -422,6 +422,144 @@ def oyuncu_yedek_katkisi(g, v):
     return {"ok": True, "player": _kimlik(_profil(pid)), "season": sezon, **yedek_ozeti(satirlar, g.son_dakika)}
 
 
+@arac("player_cards", OyuncuGirdi)
+@_cozumlu
+def oyuncu_kartlari(g, v):
+    """Takip edilen maçlardaki sarı ve kırmızı kartlar, kapsadığı maç sayısı ve tarih aralığı."""
+
+    pid = oyuncu_coz(g.player, g.club, v)
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT coalesce(sum(red_cards), 0), coalesce(sum(yellow_cards), 0), count(*), min(date), max(date)
+                FROM core.player_matches WHERE player_id = %s AND minutes > 0;
+                """,
+                (pid,),
+            )
+            kirmizi, sari, maclar, ilk, son = cur.fetchone()
+    finally:
+        conn.close()
+    return {"ok": True, "player": _kimlik(_profil(pid)), "red": int(kirmizi), "yellow": int(sari), "matches": maclar,
+            "since": ilk.isoformat() if ilk else None, "until": son.isoformat() if son else None}
+
+
+@arac("player_positions", OyuncuGirdi)
+@_cozumlu
+def oyuncu_mevkileri(g, v):
+    """Oynadığı mevkiler ve her birinde kaç maç (kaynak sezona ayırmıyor)."""
+
+    pid = oyuncu_coz(g.player, g.club, v)
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT label, matches FROM core.player_positions WHERE player_id = %s AND matches > 0 ORDER BY matches DESC;",
+                        (pid,))
+            satirlar = cur.fetchall()
+    finally:
+        conn.close()
+    return {"ok": True, "player": _kimlik(_profil(pid)), "positions": [{"label": a, "matches": n} for a, n in satirlar]}
+
+
+@arac("player_transfers", OyuncuGirdi)
+@_cozumlu
+def oyuncu_transferleri(g, v):
+    """Son transferler (yeniden eskiye): tarih, kulüpler, bedel. Bedel 0 = bedelsiz ya da kiralık; yok = bilinmiyor."""
+
+    pid = oyuncu_coz(g.player, g.club, v)
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT date, from_club_name, to_club_name, fee_eur FROM core.player_transfers
+                WHERE player_id = %s AND date IS NOT NULL ORDER BY date DESC, id DESC LIMIT 8;
+                """,
+                (pid,),
+            )
+            satirlar = cur.fetchall()
+    finally:
+        conn.close()
+    return {"ok": True, "player": _kimlik(_profil(pid)),
+            "transfers": [{"date": t.isoformat(), "from": a, "to": b, "fee_eur": f} for t, a, b, f in satirlar]}
+
+
+class TakimOlcumGirdi(KulupGirdi):
+    metrics: list[Literal["record", "rank", "shots", "fouls", "cards", "comebacks", "possession", "xg"]] = Field(default_factory=list)
+    last: int | None = Field(None, ge=1, le=60, description="Son N maç; verilmezse ve sezon da yoksa 10")
+    season: Literal["current", "previous"] | None = None
+    venue: Literal["home", "away", "both"] | None = None
+
+
+_MAC_ALANLARI = ("source", "match_id", "team_ref", "opponent_ref", "date", "season", "competition_ref", "is_home",
+                 "goals_for", "goals_against", "xg_for", "xg_against", "shots_for", "shots_against", "possession")
+
+
+@arac("team_metrics", TakimOlcumGirdi)
+@_cozumlu
+def takim_olcumu(g, v):
+    """Takımın seçilen dönem ve sahadaki sayıları: galibiyet, sıra, şut, faul, kart, geriden gelme, topa sahip olma, xG."""
+
+    from assistant.olcum import lig_sirasi, olcum_ozeti, sec_donem
+    from opponent_routes import gorunen_ad
+    from players_v2_routes import sezon_etiketi
+
+    kid = kulup_coz(g.club, v)
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(f"SELECT {gorunen_ad('cl.id', 'cl.name')} FROM core.clubs cl WHERE cl.id = %s;", (kid,))
+            satir = cur.fetchone()
+            ad = satir[0] if satir else None
+            cur.execute(f"SELECT {', '.join(_MAC_ALANLARI)} FROM core.team_matches "
+                        "WHERE club_id = %s AND goals_for IS NOT NULL AND goals_against IS NOT NULL ORDER BY date DESC;", (kid,))
+            maclar = [dict(zip(_MAC_ALANLARI, r)) for r in cur.fetchall()]
+
+            sezon, lig = None, None
+            if g.season and not g.last:
+                sezon, lig, maclar = sec_donem(maclar, g.season)
+            if g.venue in ("home", "away"):
+                maclar = [m for m in maclar if m["is_home"] == (g.venue == "home")]
+            if sezon is None:                       # "evinde son 5 maç": saha süzüldükten sonra son N
+                maclar = maclar[:g.last or 10]
+            if not maclar:
+                return {"ok": False, "reason": "no_data", "detail": "no_team_matches"}
+
+            ciftler = tuple({(m["source"], m["match_id"]) for m in maclar})
+            cur.execute("SELECT source, match_id, team_ref, sum(fouls) FROM core.match_player_stats "
+                        "WHERE (source, match_id) IN %s AND fouls IS NOT NULL GROUP BY 1, 2, 3;", (ciftler,))
+            faul = {(k, mid, t): int(n) for k, mid, t, n in cur.fetchall()}
+            cur.execute("SELECT source, match_id, team_ref, type, minute, added FROM core.match_events "
+                        "WHERE (source, match_id) IN %s AND type IN ('goal', 'own_goal', 'yellow', 'red', 'second_yellow');", (ciftler,))
+            olaylar = cur.fetchall()
+
+            sira = None
+            if sezon is not None and g.venue is None:
+                kaynak = maclar[0]["source"]
+                cur.execute("SELECT team_ref, goals_for, goals_against FROM core.team_matches WHERE source = %s AND season = %s "
+                            "AND competition_ref = %s AND goals_for IS NOT NULL AND goals_against IS NOT NULL;", (kaynak, sezon, lig))
+                sira = lig_sirasi(cur.fetchall(), maclar[0]["team_ref"])
+    finally:
+        conn.close()
+
+    kart = [(k, mid, t, tur) for k, mid, t, tur, _, _ in olaylar if tur in ("yellow", "red", "second_yellow")]
+    gol = {}
+    for k, mid, t, tur, dakika, uzatma in olaylar:
+        if tur in ("goal", "own_goal") and dakika is not None:
+            gol.setdefault((k, mid), []).append((t, tur, dakika, uzatma))
+
+    def ozet(alt):
+        return olcum_ozeti(alt, faul=faul, kart=kart, gol=gol)
+
+    sonuc = {"ok": True, "club": {"id": kid, "name": ad}, "metrics": g.metrics, "totals": ozet(maclar), "rank": sira,
+             "scope": {"last": None if sezon is not None else len(maclar), "season": sezon,
+                       "season_label": sezon_etiketi(sezon, lig) if sezon is not None else None, "venue": g.venue}}
+    if g.venue == "both":
+        sonuc["home"], sonuc["away"] = ozet([m for m in maclar if m["is_home"]]), ozet([m for m in maclar if not m["is_home"]])
+    return sonuc
+
+
 @arac("team_box_touches", TakimGirdi)
 @_cozumlu
 def takim_ceza_sahasi(g, v):

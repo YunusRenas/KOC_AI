@@ -18,6 +18,8 @@ TAKIM_KONULARI = [
 ]
 
 OYUNCU_KONULARI = [
+    # "son 20 dakikada yedekten girdiği maçlar": yalnız oyuna girişi anlatan ifadeler ("yedek kaleci" değil)
+    (r"\byedekten\b|oyuna sonradan|sonradan (?:oyuna )?gir\w*|off the bench|as a sub\w*|substitute appearance\w*", "yedek"),
     # 8.8: diğer konulardan önce; "son 5 maçta kaç maçta gol yemedi" form değil
     (r"gole kapat\w*|gol yeme\w*|kalesini kapat\w*|clean sheet\w*", "gol_yememe"),
     # "forma", "formasyon", "formation", "former" form değil
@@ -42,5 +44,5 @@ def takim_konusu(norm):
 
 
 def oyuncu_konusu(norm):
-    """form | yuzdelik | saha | None (sezon istatistikleri)."""
+    """yedek | gol_yememe | form | yuzdelik | saha | None (sezon istatistikleri)."""
     return _ilk(norm, OYUNCU_KONULARI)

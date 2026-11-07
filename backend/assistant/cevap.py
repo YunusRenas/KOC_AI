@@ -460,6 +460,24 @@ def _dilim_adi(b):
     return f"{a}-{s}+" if s in (45, 90) else f"{a}-{s}"
 
 
+def _ev_deplasman(ev, dep, dil):
+    def parca(d):
+        xg = f"{ondalik(d['xg_for_avg'], dil)} xG, " if d.get("xg_for_avg") is not None else ""
+        return (f"{d['matches']} maçta maç başına {xg}{ondalik(d['gf_avg'], dil)} gol attı, {ondalik(d['ga_avg'], dil)} yedi"
+                if dil == "tr" else
+                f"{_say(d['matches'], 'match', 'matches')}: {xg}{ondalik(d['gf_avg'], dil)} scored and {ondalik(d['ga_avg'], dil)} conceded per match")
+
+    if not (ev.get("matches") and dep.get("matches")):
+        return ("Ev-deplasman karşılaştırması için iki tarafta da maç gerekiyor." if dil == "tr"
+                else "A home-away comparison needs matches on both sides.")
+    fark = ""
+    if ev.get("xg_for_avg") is not None and dep.get("xg_for_avg") is not None:
+        deger = ondalik(abs(ev["xg_for_avg"] - dep["xg_for_avg"]), dil)
+        fark = f" Maç başına xG farkı {deger}." if dil == "tr" else f" The xG gap per match is {deger}."
+    return (f"Evde {parca(ev)}; deplasmanda {parca(dep)}.{fark}" if dil == "tr"
+            else f"At home, {parca(ev)}; away, {parca(dep)}.{fark}")
+
+
 def _takim(r, e, dil, baslik_onek=""):
     k, a = r["club"], r.get("analysis")
     link = f"/rakip?rakip={k['id']}"
@@ -543,6 +561,9 @@ def _takim(r, e, dil, baslik_onek=""):
             cumleler.append(f"xG {ondalik(s['xg_for_avg'], dil)} per match, opponents {ondalik(s['xg_against_avg'], dil)} "
                             f"(last {_say(s['xg_matches'], 'match', 'matches')} with xG data).")
 
+    if "home_away" in konu:
+        cumleler.append(_ev_deplasman(s["home"], s["away"], dil))
+
     if "box_touches" in konu:
         b = r.get("box_touches") or {}
         if not b.get("ok"):
@@ -563,6 +584,26 @@ def _takim(r, e, dil, baslik_onek=""):
         cumleler.append(ozet)
 
     return {"text": " ".join(cumleler), "link": link}
+
+
+def _yedek(r, dil):
+    p = r["player"]
+    if not r["matches"]:
+        return {"text": (f"{ek(p['name'], 'in')} bu sezon yedekten oyuna girdiği maç yok (takip ettiğimiz maçlar)." if dil == "tr"
+                         else f"{p['name']} has no substitute appearances this season (matches we track)."), "link": _oyuncu_link(p)}
+    f = r.get("filtered")
+    if dil == "tr":
+        metin = (f"{p['name']} bu sezon yedekten {r['matches']} maça girdi, {r['minutes']} dakikada "
+                 f"{r['goals']} gol, {r['assists']} asist yaptı.")
+        if f is not None:
+            metin += f" Bunlardan son {r['son_dakika']} dakikada girdiği {f['matches']} maçta {f['goals']} gol, {f['assists']} asist."
+    else:
+        metin = (f"{p['name']} came off the bench in {_say(r['matches'], 'match', 'matches')} this season: "
+                 f"{r['goals']} goals and {r['assists']} assists in {r['minutes']} minutes.")
+        if f is not None:
+            metin += (f" Entering in the last {r['son_dakika']} minutes ({_say(f['matches'], 'match', 'matches')}): "
+                      f"{f['goals']} goals, {f['assists']} assists.")
+    return {"text": metin, "link": _oyuncu_link(p)}
 
 
 def _gol_yememe(r, dil):
@@ -643,6 +684,11 @@ def _taktik_rakip(r, dil):
     if r.get("neden") == "mac_verisi_yok":
         return {"text": (f"{ad} için maç verisi yok; taktik öneri üretemiyorum." if dil == "tr"
                          else f"No match data for {ad}, so I can't suggest tactics."), "link": link}
+    if not liste and r.get("yon") == "savunma" and not r.get("calismayan"):
+        return {"text": (f"{ek(ad, 'in')} kornerlerinden belirgin bir gol tehdidi görmüyorum, bu yüzden özel bir savunma önerim yok."
+                         if dil == "tr" else
+                         f"I don't see a clear goal threat from {ad}'s corners, so I have no specific defensive recommendation."),
+                "link": link}
     if not liste:
         return {"text": (f"Belirgin bir örüntü bulamadım; {r.get('calismayan', 0)} kural veri yokluğundan çalışmadı."
                          if dil == "tr" else
@@ -1026,6 +1072,23 @@ def _mac_profili(r, dil, konu, soru):
     return {"text": metin, "link": link}
 
 
+KAPSAM_NOTU = {"tr": "Sorduğun ölçümü tam olarak veremiyorum; elimdeki en yakın veri bu. ",
+               "en": "I can't give the exact measure you asked for; this is the closest data I have. "}
+
+
+def _kapsam_disi(c, soru):
+    """Cevap genel özete düştü ve soruda karşılanmayan bir istek var. Cevabı engellemez, yalnız not ekler;
+    yanlış alarmın zararı az, haber vermeden yanlış cevap vermenin zararı çok."""
+
+    arac, kelime = c.get("tool"), (c.get("entities") or {}).get("uncovered_words")
+    # Liste ve karşılaştırma belirli bir istatistiğe göre sıralamaz ("en çok kilit pas atan")
+    if arac in ("find_players", "compare_players") and istenenler(soru, ISTENEN_STAT):
+        return True
+    if arac == "tactics":
+        return bool(kelime) and (c.get("params") or {}).get("mode") != "card"
+    return arac in ("find_players", "compare_players", "player_stats", "team_analysis") and bool(kelime)
+
+
 def cevapla(c, dil="tr", soru=""):
     """c: asistan.Cevap.to_dict(). soru: normalleştirilmiş soru (istenen istatistikleri bulmak için)."""
 
@@ -1088,6 +1151,8 @@ def cevapla(c, dil="tr", soru=""):
         cevap = _goller(r, e, dil)
     elif arac == "player_clean_sheets":
         cevap = _gol_yememe(r, dil)
+    elif arac == "player_bench":
+        cevap = _yedek(r, dil)
     elif arac == "compare_players":
         cevap = _karsilastir(r, e, dil)
     elif arac == "find_players":
@@ -1119,5 +1184,5 @@ def cevapla(c, dil="tr", soru=""):
     else:
         cevap = {"text": ""}
 
-    cevap["text"] = _varsayim(r, dil) + cevap["text"]
+    cevap["text"] = (KAPSAM_NOTU[dil] if _kapsam_disi(c, soru) else "") + _varsayim(r, dil) + cevap["text"]
     return cevap

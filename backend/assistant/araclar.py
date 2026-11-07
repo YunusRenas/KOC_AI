@@ -380,6 +380,48 @@ def kaleci_gol_yememe(g, v):
             "seasons": [{"season": s, "matches": n, "clean_sheets": t} for s, n, t in satirlar]}
 
 
+class YedekGirdi(OyuncuGirdi):
+    son_dakika: int | None = Field(None, ge=1, le=90, description="Yalnız maçın son N dakikasında girdiği maçlar da ayrıca sayılır")
+
+
+def yedek_ozeti(satirlar, son_dakika=None):
+    """satirlar: [(girdiği dakika, oynadığı dakika, gol, asist)]."""
+
+    def topla(s):
+        return {"matches": len(s), "minutes": int(sum(r[1] or 0 for r in s)),
+                "goals": int(sum(r[2] or 0 for r in s)), "assists": int(sum(r[3] or 0 for r in s))}
+
+    return {**topla(satirlar), "son_dakika": son_dakika,
+            "filtered": topla([r for r in satirlar if r[0] >= 90 - son_dakika]) if son_dakika else None}
+
+
+@arac("player_bench", YedekGirdi)
+@_cozumlu
+def oyuncu_yedek_katkisi(g, v):
+    """Bu sezon yedekten girdiği maçlar: maç, dakika, gol, asist (istenirse son N dakikada girdikleri ayrıca)."""
+
+    pid = oyuncu_coz(g.player, g.club, v)
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT max(season) FROM core.match_player_stats WHERE player_id = %s;", (pid,))
+            sezon = cur.fetchone()[0]
+            cur.execute(
+                """
+                SELECT mp.minute_in, s.minutes, s.goals, s.assists
+                FROM core.match_players mp
+                JOIN core.match_player_stats s ON s.source = mp.source AND s.match_id = mp.match_id
+                                              AND s.player_ref = mp.player_ref
+                WHERE mp.player_id = %s AND NOT mp.starter AND mp.minute_in IS NOT NULL AND s.season = %s;
+                """,
+                (pid, sezon),
+            )
+            satirlar = cur.fetchall()
+    finally:
+        conn.close()
+    return {"ok": True, "player": _kimlik(_profil(pid)), "season": sezon, **yedek_ozeti(satirlar, g.son_dakika)}
+
+
 @arac("team_box_touches", TakimGirdi)
 @_cozumlu
 def takim_ceza_sahasi(g, v):
@@ -555,6 +597,7 @@ class TaktikGirdi(BaseModel):
     club: int | str | None = Field(None, description="Rakip; 'next' = kendi takımın sıradaki rakibi")
     own: int | None = Field(None, description="Kendi takımın (core kimliği)")
     topic: str | None = Field(None, description="Kategori: duran_top, baski, savunma, hucum, son_dakikalar")
+    yon: Literal["savunma", "hucum"] | None = Field(None, description="Yalnız bu yöndeki kurallar (duran top)")
     formation: str | None = None
     query: str | None = Field(None, description="Normalleştirilmiş soru (bilgi kartı eşleştirmesi)")
     lang: Literal["tr", "en"] = "tr"
@@ -607,6 +650,6 @@ def taktik(g, v):
         return {"ok": True, "mode": "lineup", "club": {"id": g.own}, "rakip": {"id": rakip} if rakip else None,
                 "oneriler": r["oneriler"], "mevcut": r["mevcut"], "not": r["not"], "kurallar": r["kurallar"]}
 
-    r = motor.oneriler(rakip, g.own, dil=g.lang, kategori=g.topic)
-    return {"ok": True, "mode": "opponent", "club": r["rakip"], "kisa_liste": r["kisa_liste"],
+    r = motor.oneriler(rakip, g.own, dil=g.lang, kategori=g.topic, yon=g.yon)
+    return {"ok": True, "mode": "opponent", "yon": g.yon, "club": r["rakip"], "kisa_liste": r["kisa_liste"],
             "toplam": len(r["oneriler"]), "calismayan": len(r["calismayanlar"]), "neden": r.get("neden")}

@@ -80,7 +80,7 @@ def _havuz(istek):
                r.p_injury_365,
                CASE WHEN {POTANSIYEL_GUNCEL} THEN pt.percentile END AS potential_pct,
                CASE WHEN {POTANSIYEL_GUNCEL} THEN round(p.market_value_eur * pt.growth_factor) END AS value_2y_eur,
-               ro.role, s.stats, s.minutes AS fm_minutes
+               ro.role, s.stats, s.minutes AS fm_minutes, pr12.minutes AS m12_minutes
         FROM core.players p
         LEFT JOIN core.clubs cl ON cl.id = p.current_club_id
         LEFT JOIN core.competitions c ON c.key = cl.competition_key
@@ -93,6 +93,7 @@ def _havuz(istek):
         LEFT JOIN LATERAL (SELECT stats, minutes FROM core.player_season_stats
                            WHERE player_id = p.id AND source = 'fotmob'
                            ORDER BY season DESC, updated_at DESC LIMIT 1) s ON true
+        LEFT JOIN core.player_profile_12m pr12 ON pr12.player_id = p.id
         WHERE {" AND ".join(kosul)}
     """
     return sorgu, p
@@ -106,6 +107,13 @@ def _sorgu_df(sorgu, params):
             return pd.DataFrame(cur.fetchall())
     finally:
         conn.close()
+
+
+def dakika_tamamla(havuz):
+    """Özellik deposu, sezon ve 12 aylık maç dakikasının büyüğü: her biri "en az bu kadar oynadı" der.
+    TFF 1. Lig gibi liglerde depo 0 yazar, sezon istatistiği yoktur; dakika yalnız maçlardan gelir."""
+
+    return havuz[["minutes_365", "fm_minutes", "m12_minutes"]].astype(float).max(axis=1).fillna(0)
 
 
 def _dakikalar():
@@ -139,7 +147,7 @@ def recommend(istek: OneriIstegi):
         return {"ok": True, "total": 0, "players": []}
 
     havuz = havuz.merge(_dakikalar(), on="player_id", how="left")
-    havuz["minutes_365"] = havuz.minutes_365.fillna(havuz.fm_minutes).fillna(0)
+    havuz["minutes_365"] = dakika_tamamla(havuz)
     havuz = havuz[havuz.minutes_365 >= istek.min_minutes]
 
     if benzerlik is not None:

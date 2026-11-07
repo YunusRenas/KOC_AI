@@ -161,3 +161,17 @@ def test_bastirilan_dizilis_etkisi_eklenmez(tmp_path):
                                  kural("eski", "rakip.puan_ort > 0", dizilis_etkisi={"4-4-2": 3})])
     c = motor.calistir(sinyaller(), kitap(tmp_path), "tr", biz_var=False)
     assert c["dizilis_etkileri"].get("4-4-2", 0) == 0
+
+
+def test_yon_filtresi_diger_yondeki_kurali_gizler(tmp_path):
+    yaz(tmp_path, "duran_top.yaml", [kural("savun", "rakip.gol_ort > 0", yon="savunma"),
+                                     kural("saldir", "rakip.gol_ort > 0", yon="hucum")])
+    k = kitap(tmp_path)
+    assert [o["id"] for o in motor.calistir(sinyaller(), k, "tr", False, yon="savunma")["oneriler"]] == ["savun"]
+    assert {o["id"] for o in motor.calistir(sinyaller(), k, "tr", False)["oneriler"]} == {"savun", "saldir"}
+
+
+def test_duran_top_kurallarinda_yon_belli():
+    kurallar = [r for r in kitap().kurallar if r.kategori == "duran_top"]
+    assert {r.id: r.yon for r in kurallar} == {"korner-tehdidi": "savunma", "korner-zaafi": "hucum",
+                                               "serbest-vurus-zaafi": "hucum", "penalti-veren-savunma": "hucum"}

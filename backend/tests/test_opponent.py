@@ -221,3 +221,12 @@ def test_sonraki_mac():
     assert (s["opponent_name"], s["is_home"], s["competition"]) == ("D", True, "CUP_UEL")
     assert sonraki_mac(f, 99, date(2026, 10, 21)) is None
     assert sonraki_mac(pd.DataFrame(), 1, date(2026, 10, 21)) is None
+
+
+def test_ozet_ev_deplasman_ayri():
+    m = maclar(["4-4-2"] * 4, [(3, 0), (0, 1), (1, 1), (0, 2)])
+    m["xg_for"] = [2.0, 0.5, 1.0, None]
+    o = ozet(m)
+    assert o["home"]["matches"] == 2 and o["home"]["gf_avg"] == 2.0 and o["home"]["ga_avg"] == 0.5
+    assert o["home"]["xg_for_avg"] == 1.5 and o["home"]["xg_matches"] == 2
+    assert o["away"]["gf_avg"] == 0.0 and o["away"]["xg_for_avg"] == 0.5 and o["away"]["xg_matches"] == 1

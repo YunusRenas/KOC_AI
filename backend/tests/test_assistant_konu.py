@@ -107,3 +107,13 @@ def test_oyuncu_konusu_form(soru):
 ])
 def test_oyuncu_yeni_konular(soru, konu):
     assert oyuncu_konusu(soru) == konu
+
+
+@pytest.mark.parametrize("soru", ["son 20 dakikada yedekten girdigi maclarda", "yedekten girince katkisi",
+                                  "oyuna sonradan girdigi maclarda", "goals off the bench", "as a substitute"])
+def test_yedek_konusu(soru):
+    assert oyuncu_konusu(soru) == "yedek"
+
+
+def test_yedek_kaleci_yedek_konusu_degil():
+    assert oyuncu_konusu("yedek kaleci kim") is None

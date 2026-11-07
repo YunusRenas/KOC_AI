@@ -50,7 +50,11 @@ def ozet(maclar):
 
     def ayir(alt):
         p = alt.result.map({"W": 3, "D": 1, "L": 0})
-        return {"matches": int(len(alt)), "ppg": round(float(p.mean()), 2) if len(alt) else None}
+        xg_alt = alt.xg_for.dropna()
+        return {"matches": int(len(alt)), "ppg": round(float(p.mean()), 2) if len(alt) else None,
+                "gf_avg": round(float(alt.goals_for.mean()), 2) if len(alt) else None,
+                "ga_avg": round(float(alt.goals_against.mean()), 2) if len(alt) else None,
+                "xg_for_avg": round(float(xg_alt.mean()), 2) if len(xg_alt) else None, "xg_matches": int(len(xg_alt))}
 
     xg = m.dropna(subset=["xg_for", "xg_against"])
 

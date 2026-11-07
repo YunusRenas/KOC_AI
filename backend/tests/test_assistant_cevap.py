@@ -549,3 +549,81 @@ def test_bek_takibi_savunma_istatistiklerini_gosterir():
 def test_oyuncuya_karsi_taktik_sorusunda_kural_olmadigi_soylenir():
     assert _profil_cevabi("onlem", intent="tactical_advice").startswith("Oyuncuya özel plan kuralım yok")
     assert _profil_cevabi("how do we stop him", intent="tactical_advice", dil="en").startswith("I have no player-specific plan")
+
+
+def test_duran_top_savunmasinda_tehdit_yoksa_bunu_soyler():
+    r = {"ok": True, "mode": "opponent", "club": {"id": 5, "name": "Çorum FK"}, "kisa_liste": [], "toplam": 0,
+         "calismayan": 0, "yon": "savunma"}
+    tr = cevapla(c("tactics", r, intent="tactical_advice"), "tr")["text"]
+    assert "Çorum FK" in tr and "korner" in tr and "özel bir savunma önerim yok" in tr
+    assert "corners" in cevapla(c("tactics", r, intent="tactical_advice"), "en")["text"]
+    # Kural veri yokluğundan çalışmadıysa "tehdit yok" denemez
+    eksik = cevapla(c("tactics", {**r, "calismayan": 1}, intent="tactical_advice"), "tr")["text"]
+    assert "özel bir savunma önerim yok" not in eksik and "1 kural" in eksik
+
+
+# ---------------- dürüstlük notu ----------------
+
+NOT_TR, NOT_EN = "Sorduğun ölçümü tam olarak veremiyorum; elimdeki en yakın veri bu.", "I can't give the exact measure you asked for"
+BUL = {"ok": True, "total": 1, "players": [{"player_id": 1, "name": "Ali", "age": 20, "club": "X", "market_value_eur": 1000}]}
+
+
+def test_anlasilmayan_kelime_varsa_genel_cevaba_not_eklenir():
+    k = c("find_players", BUL, entities={"uncovered_words": ["maaliyeti"]})
+    assert cevapla(k, "tr", "santrafor bul")["text"].startswith(NOT_TR)
+    assert cevapla(k, "en", "find a striker")["text"].startswith(NOT_EN)
+
+
+def test_tum_kelimeler_anlasildiysa_not_yok():
+    assert NOT_TR not in cevapla(c("find_players", BUL, entities={"uncovered_words": []}), "tr", "santrafor bul")["text"]
+
+
+def test_oyuncu_listesi_istatistige_gore_siralanamaz_notu():
+    k = c("find_players", BUL, entities={"uncovered_words": []})
+    assert cevapla(k, "tr", "en cok kilit pas atan genc oyuncular")["text"].startswith(NOT_TR)
+
+
+def test_ozel_arac_cevabina_not_eklenmez():
+    r = {"ok": True, "player": OYUNCU, "season": "2026", "matches": 3, "minutes": 60, "goals": 1, "assists": 0,
+         "son_dakika": None, "filtered": None}
+    assert NOT_TR not in cevapla(c("player_bench", r, entities={"uncovered_words": ["girdigi"]}), "tr", "yedekten")["text"]
+
+
+# ---------------- ev-deplasman ve yedekten katkı ----------------
+
+def test_yedek_cevabi():
+    r = {"ok": True, "player": OYUNCU, "season": "2026/2027", "matches": 4, "minutes": 82, "goals": 1, "assists": 2,
+         "son_dakika": 20, "filtered": {"matches": 2, "minutes": 25, "goals": 1, "assists": 0}}
+    tr = cevapla(c("player_bench", r), "tr", "")["text"]
+    assert "4 maça" in tr and "1 gol" in tr and "2 asist" in tr and "son 20 dakikada" in tr and "2 maçta" in tr
+    en = cevapla(c("player_bench", r), "en", "")["text"]
+    assert "off the bench" in en and "last 20 minutes" in en
+
+
+def test_yedek_cevabi_mac_yoksa():
+    r = {"ok": True, "player": OYUNCU, "season": "2026/2027", "matches": 0, "minutes": 0, "goals": 0, "assists": 0,
+         "son_dakika": None, "filtered": None}
+    assert "yedekten oyuna girdiği maç yok" in cevapla(c("player_bench", r), "tr", "")["text"]
+
+
+def _takim_sonuc(ev, dep):
+    return {"ok": True, "club": {"id": 1, "name": "Trabzonspor"}, "analysis": {
+        "summary": {"matches": 10, "w": 5, "d": 3, "l": 2, "goals_for": 15, "goals_against": 9, "home": ev, "away": dep},
+        "formations": [], "probable_xi": None, "key_players": [],
+        "goal_timing": {"bins": [], "scored": [], "conceded": []}, "unavailable": [], "goal_types": {}}}
+
+
+def test_ev_deplasman_xg_farki():
+    ev = {"matches": 5, "gf_avg": 2.2, "ga_avg": 0.8, "xg_for_avg": 2.17, "xg_matches": 5}
+    dep = {"matches": 5, "gf_avg": 1.2, "ga_avg": 1.0, "xg_for_avg": 1.48, "xg_matches": 5}
+    k = c("team_analysis", _takim_sonuc(ev, dep), entities={"aspects": ["home_away"]})
+    tr = cevapla(k, "tr", "")["text"]
+    assert "Evde 5 maçta" in tr and "2,17" in tr and "deplasmanda 5 maçta" in tr and "1,48" in tr and "0,69" in tr
+    assert "away" in cevapla(k, "en", "")["text"]
+
+
+def test_ev_deplasman_xg_yoksa_yalniz_gol():
+    ev = {"matches": 5, "gf_avg": 2.2, "ga_avg": 0.8, "xg_for_avg": None, "xg_matches": 0}
+    dep = {"matches": 5, "gf_avg": 1.2, "ga_avg": 1.0, "xg_for_avg": None, "xg_matches": 0}
+    tr = cevapla(c("team_analysis", _takim_sonuc(ev, dep), entities={"aspects": ["home_away"]}), "tr", "")["text"]
+    assert "2,2" in tr and "xG" not in tr

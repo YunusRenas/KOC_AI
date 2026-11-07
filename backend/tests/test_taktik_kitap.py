@@ -257,3 +257,9 @@ def test_oyun_yapisi_kurallari_yuklenir():
     assert oyun["rakip-sag-bek-ileride"].bastirir == ("sag-bek-arkasi",)
     # Kullanıcının onayladığı sezonluk oyun kurucu kuralı öncelikli (aynı öneri iki kez görünmesin)
     assert {r.id: r for r in k.kurallar}["oyun-kurucuyu-baskila"].bastirir == ("oyun-kurucuyu-kapat",)
+
+
+def test_gecersiz_yon_hata_verir(tmp_path):
+    yaz(tmp_path, "duran_top.yaml", [kural("r1", "rakip.gol_ort > 0", yon="yan")])
+    k = kitap(tmp_path)
+    assert k.kurallar == [] and "yon" in k.hatalar[0]["mesaj"]

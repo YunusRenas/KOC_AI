@@ -17,12 +17,12 @@ class AyniTakim(ValueError):
     """Kendi takım ve rakip aynı kulüp."""
 
 
-def calistir(sinyaller, kitap, dil, biz_var, kategori=None):
+def calistir(sinyaller, kitap, dil, biz_var, kategori=None, yon=None):
     degerler = {ad: s.deger for ad, s in sinyaller.items()}
     oneriler, calismayanlar, hatalar, etkiler = [], [], list(kitap.hatalar), {}
 
     for k in kitap.kurallar:
-        if (kategori and k.kategori != kategori) or (k.taraf == "iki_taraf" and not biz_var):
+        if (kategori and k.kategori != kategori) or (yon and k.yon != yon) or (k.taraf == "iki_taraf" and not biz_var):
             continue
         try:
             sonuc = k.kosul.degerlendir(degerler)
@@ -79,7 +79,7 @@ def _mac_modeli(rakip, biz, saha):
             "biz.guc_farki": Sinyal(float(biz_elo - rakip_elo), 1, "durum")}
 
 
-def oneriler(rakip_id, kendi_id=None, son=10, dil="tr", kategori=None, saha="ev"):
+def oneriler(rakip_id, kendi_id=None, son=10, dil="tr", kategori=None, saha="ev", yon=None):
     if kendi_id is not None and kendi_id == rakip_id:
         raise AyniTakim("ayni_takim")
 
@@ -94,4 +94,4 @@ def oneriler(rakip_id, kendi_id=None, son=10, dil="tr", kategori=None, saha="ev"
     s = hesapla(rakip, biz)
     if biz is not None:
         s |= _mac_modeli(rakip, biz, saha)
-    return {**calistir(s, kitap_yukle(), dil, biz_var=biz is not None, kategori=kategori), **kimlik}
+    return {**calistir(s, kitap_yukle(), dil, biz_var=biz is not None, kategori=kategori, yon=yon), **kimlik}

@@ -106,3 +106,13 @@ def test_sozlesme_ve_boy_filtresi(client):
                     ([p["player_id"] for p in veri["players"]],))
         assert cur.fetchone()[0] >= 188
     conn.close()
+
+
+def test_dakika_tamamla_mac_verisine_duser():
+    from recommend_routes import dakika_tamamla
+
+    havuz = pd.DataFrame({"minutes_365": [3000.0, None, None, None, 0.0],
+                          "fm_minutes": [100.0, 540.0, None, None, None],
+                          "m12_minutes": [2000.0, 2500.0, 1300.0, None, 1500.0]})
+    # Üç kaynağın büyüğü: özellik deposu TFF 1. Lig oyuncularına boş değil 0 yazıyor (son satır)
+    assert dakika_tamamla(havuz).tolist() == [3000.0, 2500.0, 1300.0, 0.0, 1500.0]

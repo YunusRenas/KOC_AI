@@ -1,5 +1,7 @@
 from datetime import date
 
+import pytest
+
 from assistant.asistan import karar
 from assistant.varliklar import Varliklar
 
@@ -311,3 +313,66 @@ def test_ceza_sahasi_sorusunda_kutu_verisi_eklenir(monkeypatch):
     monkeypatch.setattr(asistan, "cikar", lambda m: v(kulupler=[7], aspects=["box_touches"], masked="KULUPADI"))
     c = asistan.sor("x")
     assert "team_box_touches" in cagrilar and c.result["box_touches"]["tool"] == "team_box_touches"
+
+
+def test_duran_top_savunma_sorusu_motora_yon_olarak_gider():
+    x = v(tactic_topic="duran_top", duran_top_savunma=True)
+    assert karar("tactical_advice", x, "", {"my_club_id": 1}) == \
+        ("tactics", {"mode": "opponent", "club": "next", "own": 1, "topic": "duran_top", "yon": "savunma"})
+
+
+def test_yedek_sorusu_yedek_aracina_gider():
+    assert karar("player_stats", v([5]), "yedekten girince katkisi", {}) == ("player_bench", {"player": 5})
+    assert karar("player_stats", v([5]), "son 20 dakikada yedekten girdigi maclarda", {}) == \
+        ("player_bench", {"player": 5, "son_dakika": 20})
+
+
+class _Model:
+    esik = 0.0
+
+    def __init__(self, niyet):
+        self.niyet = niyet
+
+    def tahmin(self, masked, k=3):
+        return [(self.niyet, 0.9), ("out_of_scope", 0.05), ("greeting_help", 0.05)]
+
+
+def test_filtresiz_ve_anlasilmayan_oyuncu_aramasi_liste_dokmez(monkeypatch):
+    import assistant.asistan as asistan
+
+    monkeypatch.setattr(asistan, "tahminci", lambda: _Model("find_players"))
+    monkeypatch.setattr(asistan, "calistir", lambda *a: pytest.fail("araç çağrılmamalı"))
+    c = asistan.sor("yorgunluk puani yuksek olanlara mikro toparlanma antrenmani")
+    assert c.intent == "out_of_scope" and c.tool is None
+
+
+def test_filtresiz_ama_anlasilan_oyuncu_aramasi_calisir(monkeypatch):
+    import assistant.asistan as asistan
+
+    monkeypatch.setattr(asistan, "tahminci", lambda: _Model("find_players"))
+    monkeypatch.setattr(asistan, "calistir", lambda *a: {"ok": True, "total": 0, "players": []})
+    assert asistan.sor("bana iyi bir oyuncu bul").tool == "find_players"
+
+
+def test_kapsanmayan_kelimeler_varliklarda(monkeypatch):
+    import assistant.asistan as asistan
+
+    monkeypatch.setattr(asistan, "tahminci", lambda: _Model("find_players"))
+    monkeypatch.setattr(asistan, "calistir", lambda *a: {"ok": True, "total": 0, "players": []})
+    c = asistan.sor("23 yaş altı stoper bul mikrotoparlanma")
+    assert c.entities["uncovered_words"] == ["mikrotoparlanma"]
+
+
+@pytest.mark.parametrize("metin", ["fizisel oyuncusnun", "atilan gol sayisi", "yapilan pas", "alinabilecek oyuncu",
+                                   "ceza sahasinda bulusma", "potansiyelli oyuncu"])
+def test_kapsanmayan_yazim_hatasi_ve_cekimi_saymaz(metin):
+    from assistant.asistan import kapsanmayan_kelimeler
+
+    assert kapsanmayan_kelimeler(metin) == []
+
+
+@pytest.mark.parametrize("metin, kelime", [("kademe hatasi", "kademe"), ("efor dususu", "efor"), ("mikro antrenman", "mikro")])
+def test_kapsanmayan_gercek_istegi_yakalar(metin, kelime):
+    from assistant.asistan import kapsanmayan_kelimeler
+
+    assert kelime in kapsanmayan_kelimeler(metin)

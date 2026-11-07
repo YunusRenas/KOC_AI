@@ -18,19 +18,22 @@ from datetime import date
 
 from rapidfuzz import fuzz
 
-from assistant.cozumle import hoca_bul, kulup_bul, normalize, oyuncu_bul, tam_ad_konumlari
+from assistant.cozumle import TAKMA_AD, hoca_bul, kulup_bul, normalize, oyuncu_bul, tam_ad_konumlari
 
 
 # ---------------- sözlükler ----------------
 
+# "kanat" santrforu, "bek" stoperi kapsamaz: grup yerine iki taraf da açıkça yazılır
+BEKLER, KANATLAR = ("Left-Back", "Right-Back"), ("Left Winger", "Right Winger")
+
 POZISYON = {
-    # ifade → (pozisyon grubu, Transfermarkt alt pozisyonu)
+    # ifade → (pozisyon grubu, Transfermarkt alt pozisyonu ya da alt pozisyonları)
     "kaleci": ("Goalkeeper", None), "goalkeeper": ("Goalkeeper", None), "keeper": ("Goalkeeper", None),
     "stoper": ("Defender", "Centre-Back"), "centre back": ("Defender", "Centre-Back"),
     "center back": ("Defender", "Centre-Back"), "defans": ("Defender", None), "defender": ("Defender", None),
     "sol bek": ("Defender", "Left-Back"), "left back": ("Defender", "Left-Back"),
     "sag bek": ("Defender", "Right-Back"), "right back": ("Defender", "Right-Back"),
-    "bek": ("Defender", None), "full back": ("Defender", None),
+    "bek": ("Defender", BEKLER), "full back": ("Defender", BEKLER), "kanat bek": ("Defender", BEKLER), "wing back": ("Defender", BEKLER),
     "on libero": ("Midfield", "Defensive Midfield"), "defensive midfielder": ("Midfield", "Defensive Midfield"),
     "alti numara": ("Midfield", "Defensive Midfield"), "6 numara": ("Midfield", "Defensive Midfield"),
     "merkez orta saha": ("Midfield", "Central Midfield"), "sekiz numara": ("Midfield", "Central Midfield"),
@@ -40,8 +43,8 @@ POZISYON = {
     "attacking midfielder": ("Midfield", "Attacking Midfield"),
     "sol kanat": ("Attack", "Left Winger"), "left winger": ("Attack", "Left Winger"),
     "sag kanat": ("Attack", "Right Winger"), "right winger": ("Attack", "Right Winger"),
-    "kanat": ("Attack", None), "winger": ("Attack", None),
-    "santrfor": ("Attack", "Centre-Forward"), "forvet": ("Attack", "Centre-Forward"), "golcu": ("Attack", "Centre-Forward"),
+    "kanat": ("Attack", KANATLAR), "winger": ("Attack", KANATLAR),
+    "santrfor": ("Attack", "Centre-Forward"), "santrafor": ("Attack", "Centre-Forward"), "forvet": ("Attack", "Centre-Forward"), "golcu": ("Attack", "Centre-Forward"),
     "dokuz numara": ("Attack", "Centre-Forward"), "9 numara": ("Attack", "Centre-Forward"),
     "striker": ("Attack", "Centre-Forward"), "centre forward": ("Attack", "Centre-Forward"),
     "hucumcu": ("Attack", None), "forward": ("Attack", None),
@@ -89,6 +92,8 @@ KONU = {
 # "ceza sahasında topla buluşma / dokunuş": ikisi birlikte geçmeli ("ceza sahası dışından şut" bu konu değil)
 CEZA_SAHASI, TOPLA_BULUSMA = r"\bceza saha\w*|\bpenalty (?:box|area)|\bin the box\b", r"\bbulus\w*|\bdokunus\w*|\btouch\w*"
 
+EV_DEPLASMAN = r"\bev(?:de|inde|imizde|lerinde)?\b|\bdeplasman\w*|\bhome\b|\baway\b"
+
 _SOZCUK_SAYI = {"bir": 1, "iki": 2, "uc": 3, "dort": 4, "bes": 5, "alti": 6, "yedi": 7, "sekiz": 8, "dokuz": 9,
                 "on": 10, "yirmi": 20, "otuz": 30, "elli": 50, "yuz": 100}
 
@@ -109,7 +114,7 @@ benzer benzeyen yer yerine alternatif oner oneri transfer lig avrupa dunya turk 
 pas sut isi harita pozisyon ortalama iyi kotu zayif arti eksi yon yuzde miktar oran verim verimli dikine
 hat hatlar arasi delici cevre tarz rahat basari basarili basarisiz neden klasman ozellik saha alan savunma
 hucum orta ceza kanat mevki kadro hoca teknik direktor ic dis ev deplasman forma numara lider sira siralama
-liste listem not
+liste listem not bit dol
 adam adi adin adli isim isimli kisi belli care dolar dollar lira geri asagi yukari sol one kenar kale
 sonra simdi herhalde sabah evi evinde don gec eder engel engelle incele kaldir kaydir karar kontra kurulus
 lisans marke mars pazar sagla seviye sorun soyler stad stadi tempo takib vaat yuksel futbol dan den
@@ -130,9 +135,12 @@ SOZLUK |= {"reyting", "reytingli", "reytingi", "rating", "rated", "highest", "lo
 YUMUSAK = {"yuksek", "dusuk", "umut", "can", "sari", "saglam", "baskan", "yener", "adil", "derby"}
 
 # Ekler (normalleştirilmiş, ASCII). Önce uzunlar. İsim çekim ekleri + sık fiil ekleri.
-_EKLER = sorted(set("""
+# Bir ada yalnız isim çekim eki gelir: "kademe" → Kade + "me" olmasın, "kadenin" → Kade + "nin" kalsın.
+_AD_EKLERI = set("""
 nin nun in un de da te ta den dan ten tan nde nda ndan nden ye ya yi yu e a i u yla yle la le
 si su ler lar leri lari lerin larin deki daki ndeki ndaki teki taki
+""".split())
+_EKLER = sorted(_AD_EKLERI | set("""
 mis mus mistir mustur iyor uyor yor acak ecek acagi ecegi digi dugu tigi tugu dik duk tik tuk
 di du ti tu dir dur tir tur ma me mak mek meli mali abilir ebilir abiliriz ebiliriz ir ur ar er
 an en yan yen ip up arak erek ince unca im um iz uz niz nuz sin sun lim
@@ -159,10 +167,12 @@ class Varliklar:
     last_n: int | None = None
     minute_from: int | None = None
     masked: str = ""
+    kalan: str = ""                                      # ad ve filtre kelimeleri çıkınca kalan metin: anlaşılmayan istek burada
     formation_text: str | None = None                    # "4-2-3-1" (taktik bilgi kartı için)
     tactic_topic: str | None = None                      # taktik motoru kategorisi: duran_top, baski, …
     lineup_request: bool = False                         # "elimdeki kadroyla hangi dizilişle çıkmalıyım"
     coaches: list = field(default_factory=list)          # sorudaki teknik direktörler (oyuncu sanılmasın)
+    duran_top_savunma: bool = False                      # "rakibin kornerini nasıl engelleriz": hücum önerisi verilmez
 
 
 def _sayi(metin):
@@ -205,6 +215,9 @@ TAKTIK_KONU = [
     (r"savunma\w*|defans\w*|defen[cs]e|defend\w*", "savunma"),
     (r"hucum\w*|atak\b|attack\w*", "hucum"),
 ]
+DURAN_TOP_SAVUNMA = (r"\b(?:savun\w*|engelle\w*|onle\w*|defend\w*|defen[cs]e|markaj\w*|marking|stop(?:ping)?|prevent\w*)\b"
+                     r"|\brakib(?:in|imizin) (?:korner|duran top|frikik|serbest vurus)"
+                     r"|\b(?:their|opponent\w*) (?:corner|set piece|free kick)")
 KADRO_ISTEGI = r"\b(elimdeki kadro\w*|elimizdeki kadro\w*|kadrom\w*|kadromuz\w*|hangi dizilis\w*|which formation|my squad|our squad)\b"
 
 
@@ -219,6 +232,7 @@ def _taktik(norm, v):
     for desen, konu in TAKTIK_KONU:
         if re.search(rf"\b(?:{desen})", norm):
             v.tactic_topic = konu
+            v.duran_top_savunma = konu == "duran_top" and re.search(DURAN_TOP_SAVUNMA, norm) is not None
             break
     # "my squad" gibi ifadeler oyuncu adı sanılmasın: metinden çıkarılır
     for m in re.finditer(KADRO_ISTEGI, norm):
@@ -276,8 +290,9 @@ def kurallar(norm, v, bugun=None):
         norm = _kaldir(norm, *m.span())
 
     # Bonservissiz / sözleşmesi biten
-    if re.search(r"bonservis\w*\s*olmayan|bonservissiz|serbest oyuncu|sozlesmesi (?:biten|bitecek|bitiyor)"
-                 r"|free agent|out of contract|expiring contract", norm):
+    if re.search(r"bonservis\w*\s*olmayan|bonservissiz|serbest oyuncu"
+                 r"|sozlesmesi (?!ne zaman)(?:[a-z]+ ){0,3}?(?:biten|bitecek|bitiyor|bitmek uzere|dolan|dolacak|doluyor)"
+                 r"|free agent|out of contract|expiring contract|contract (?:expir|end)\w*", norm):
         v.filters["contract_until_max"] = _sezon_sonu(bugun)
 
     # Sözlüklü ifadeler; bölge ligden önce ("avrupanın 1. ligleri" Türkiye 1. Lig sanılmasın)
@@ -289,8 +304,10 @@ def kurallar(norm, v, bugun=None):
                 deger = sozluk[anahtar]
                 if hedef == "position":
                     v.filters.setdefault("position", deger[0])
-                    if deger[1] and deger[1] not in v.filters.setdefault("sub_positions", []):
-                        v.filters["sub_positions"].append(deger[1])
+                    altlar = deger[1] if isinstance(deger[1], tuple) else (deger[1],) if deger[1] else ()
+                    for alt in altlar:
+                        if alt not in v.filters.setdefault("sub_positions", []):
+                            v.filters["sub_positions"].append(alt)
                 elif hedef == "foot":
                     v.filters["foot"] = deger
                 elif deger not in v.filters.setdefault(hedef, []):
@@ -313,6 +330,8 @@ def kurallar(norm, v, bugun=None):
             v.aspects.append(KONU[anahtar])
     if re.search(CEZA_SAHASI, norm) and re.search(TOPLA_BULUSMA, norm):
         v.aspects.append("box_touches")
+    if re.search(EV_DEPLASMAN, norm):
+        v.aspects.append("home_away")
 
     return norm
 
@@ -348,7 +367,11 @@ def _kokler(aday):
 
 
 def _kulup(aday):
+    tek = " " not in aday
     for kok in _kokler(aday):
+        # Ek soyulunca kalan kısa kök kulüp değil ("hamle" → West Ham); bilinen kısaltma olabilir ("psgye")
+        if tek and kok != aday and len(kok) < EKLI_EN_KISA and kok not in TAKMA_AD:
+            continue
         s = kulup_bul(kok)
         if s.status == "ok" and s.match.score >= 0.92:
             return s.match.score, {"id": s.match.id, "name": s.match.name, "query": aday}
@@ -373,7 +396,7 @@ def _oyuncu(aday, kulup_baglami):
     for kok in _kokler(aday):
         # Adda tek ek soyulur: "barselonanin" → barselona (+nin); "mertensin" → mert (+ensin) olmaz
         kalan = son[len(kok.split()[-1]):]
-        if kalan and kalan not in _EKLER:
+        if kalan and kalan not in _AD_EKLERI:
             continue
         s = oyuncu_bul(kok, kulup_baglami)
         ekli = bool(kalan)
@@ -475,4 +498,5 @@ def cikar(metin, bugun=None):
     maske = [etiket[i][0] if i in etiket else k for i, k in enumerate(norm.split())
              if i not in etiket or etiket[i][1] == i]
     v.masked = ondalik_geri(" ".join(maske))
+    v.kalan = " ".join(k for i, k in enumerate(kalan.split()) if i not in etiket)
     return v

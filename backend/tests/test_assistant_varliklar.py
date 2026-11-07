@@ -243,3 +243,106 @@ def test_bek_mevkii_benzer_kelimelerde_filtre_olmaz(metin):
 
 def test_bek_mevkii_cekimli_bulunur():
     assert _kural("beklerin performansı").filters["position"] == "Defender"
+
+
+# ---------------- kör sınav 2 düzeltmeleri (2026-11-07) ----------------
+
+@pytest.fixture
+def sinav2_dizin(genis_dizin):
+    genis_dizin.oyuncular += [(32, "Anton Kade", normalize("Anton Kade"), None, None, 15_000_000)]
+    genis_dizin.kulupler += [(72, "West Ham United", {"west ham united"}, 400_000_000),
+                             (73, "Paris Saint-Germain", {"paris saint germain"}, 900_000_000)]
+    genis_dizin.tm_kulup[583] = 73
+    return genis_dizin
+
+
+def test_ek_soyulunca_uc_harfe_inen_kok_kulup_olmaz(sinav2_dizin):
+    v = cikar("ilk hangi iki mevkiye hamle yapmalıyım", BUGUN)
+    assert v.clubs == [] and v.players == []
+
+
+@pytest.mark.parametrize("metin, kimlik", [("west ham nasıl oynuyor", 72), ("west hamle oynarken", 72), ("psgye karşı", 73)])
+def test_kulup_adi_ve_kisaltma_eklerle_bulunur(sinav2_dizin, metin, kimlik):
+    assert [c["id"] for c in cikar(metin, BUGUN).clubs] == [kimlik]
+
+
+def test_fiil_eki_soyularak_oyuncu_adi_bulunmaz(sinav2_dizin):
+    v = cikar("sol bekin kademe hataları", BUGUN)
+    assert v.players == [] and v.problems == []
+
+
+@pytest.mark.parametrize("metin", ["Anton Kade nasıl oynuyor", "kadenin golleri", "Kade'nin golleri", "kadeye bak"])
+def test_isim_ekiyle_oyuncu_bulunur(sinav2_dizin, metin):
+    assert [p["id"] for p in cikar(metin, BUGUN).players] == [32]
+
+
+@pytest.mark.parametrize("metin", ["santrafor profilleri", "santraforlar", "santrafora ihtiyaç var"])
+def test_santrafor_yazimi(metin):
+    f = _kural(metin).filters
+    assert f["position"] == "Attack" and f["sub_positions"] == ["Centre-Forward"]
+
+
+@pytest.mark.parametrize("metin", ["kanat oyuncuları", "kanatlar", "winger"])
+def test_kanat_santrforu_kapsamaz(metin):
+    f = _kural(metin).filters
+    assert f["position"] == "Attack" and sorted(f["sub_positions"]) == ["Left Winger", "Right Winger"]
+
+
+def test_sol_kanat_tek_taraf_kalir():
+    assert _kural("sol kanat").filters["sub_positions"] == ["Left Winger"]
+
+
+@pytest.mark.parametrize("metin", ["bek oyuncuları", "kanat bekler", "full back"])
+def test_bek_stoperi_kapsamaz(metin):
+    f = _kural(metin).filters
+    assert f["position"] == "Defender" and sorted(f["sub_positions"]) == ["Left-Back", "Right-Back"]
+
+
+@pytest.mark.parametrize("metin", [
+    "sözleşmesi sezon sonu bitecek", "sözleşmesi bu sezon sonunda bitiyor", "sözleşmesi bitmek üzere",
+    "sözleşmesi yazın dolacak", "contract expires", "sözleşmesi biten",
+])
+def test_sozlesmesi_bitecek_filtresi(metin):
+    assert _kural(metin).filters["contract_until_max"] == date(2027, 6, 30)
+
+
+@pytest.mark.parametrize("metin", ["sözleşmesi 2029'da bitecek", "sözleşmesi ne zaman", "sezon sonu kim bitirecek"])
+def test_sozlesme_filtresi_baska_sorularda_olmaz(metin):
+    assert "contract_until_max" not in _kural(metin).filters
+
+
+@pytest.mark.parametrize("metin", [
+    "Rakibin kornerlerde ön direkte yaptığı kafa vuruşlarını engellemek için ne yapmalıyız",
+    "korner savunması nasıl olmalı", "duran top savunmamızı nasıl kuralım", "rakibin kornerleri için plan",
+    "how do we defend corners",
+])
+def test_duran_top_savunma_sorusu(metin):
+    v = _kural(metin)
+    assert v.tactic_topic == "duran_top" and v.duran_top_savunma
+
+
+@pytest.mark.parametrize("metin", ["rakibe karşı korner kazanmak için ne yapalım", "kornerlerde nasıl gol atarız",
+                                   "savunma nasıl kurulmalı"])
+def test_duran_top_savunma_sorusu_degil(metin):
+    assert not _kural(metin).duran_top_savunma
+
+
+def test_sozlesme_ne_zaman_sorusu_filtre_degil():
+    assert "contract_until_max" not in _kural("sözleşmesi ne zaman bitiyor").filters
+
+
+def test_kalan_ad_ve_filtre_kelimelerini_icermez(sahte_dizin):
+    v = cikar("Fenerde oynayan balkan kanat oyuncuları kademe", BUGUN)
+    assert "balkan" not in v.kalan and "kanat" not in v.kalan and "fenerde" not in v.kalan
+    assert "kademe" in v.kalan
+
+
+@pytest.mark.parametrize("metin", ["evinde ve deplasmanda xG farkı", "deplasmanda kaç gol attı", "evde nasıl",
+                                   "home and away xg"])
+def test_ev_deplasman_konusu(metin):
+    assert "home_away" in _kural(metin).aspects
+
+
+@pytest.mark.parametrize("metin", ["evrensel bir soru", "evet nasıl oynuyor"])
+def test_ev_deplasman_konusu_degil(metin):
+    assert "home_away" not in _kural(metin).aspects

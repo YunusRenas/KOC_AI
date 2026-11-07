@@ -12,11 +12,13 @@ import re
 import threading
 from dataclasses import asdict, dataclass, field
 
+from rapidfuzz import fuzz, process
+
 from assistant.araclar import calistir
 from assistant.cevap import sezona_dus
 from assistant.konu import oyuncu_konusu, takim_konusu
 from assistant.veri_uret import bilinen_kelimeler
-from assistant.varliklar import _EKLER, KULUP_ETIKETI, OYUNCU_ETIKETI, cikar, ek_soy, sozlukte
+from assistant.varliklar import _EKLER, KULUP_ETIKETI, OYUNCU_ETIKETI, SOZLUK, cikar, ek_soy, sozlukte
 
 
 OYUNCU_NIYETLERI = {"player_profile", "player_stats", "player_injuries", "player_goals",
@@ -25,6 +27,10 @@ KULUP_NIYETLERI = {"team_analysis", "next_match"}
 
 _UCUZ = re.compile(r"\b(ucuz\w*|cheap\w*|daha az|uygun fiyat\w*|butce\w*|budget)\b")
 _BIZ = re.compile(r"\b(biz|bizim|takimim\w*|takimimiz\w*|we|us|our)\b")
+
+# Ad olmaya aday sayılmayan sık çekim kökleri (edilgen ve yeterlilik): "atılan", "yapılan", "alınabilecek"
+SIK_KOKLER = {"atil", "yapil", "alin", "alinabil", "yapilabil", "saglayabil", "bulus", "sayi", "nokta", "uret", "gir"}
+YAZIM_ESIK = 88             # "fizisel" → fiziksel (93); "kademe", "efor" sözlükteki hiçbir kelimeye bu kadar yakın değil
 
 _tahminci, _kilit = None, threading.Lock()
 
@@ -38,6 +44,15 @@ def bilinmeyen_kelimeler(maske):
     """Ne soru sözlüğünde ne eğitim şablonlarında geçen kelimeler: bulunamayan ad adayı ("icardi")."""
 
     return [k for k in maske.split() if not _bilinen(k)]
+
+
+def kapsanmayan_kelimeler(metin):
+    """Dürüstlük notu için anlaşılmayan istek kelimeleri: sık çekimler ve yazım hataları ("fizisel") sayılmaz."""
+
+    bilinen = bilinen_kelimeler() | SOZLUK
+    return [k for k in bilinmeyen_kelimeler(metin)
+            if not any(kok in SIK_KOKLER for kok in ek_soy(k))
+            and not process.extractOne(k, bilinen, scorer=fuzz.ratio, score_cutoff=YAZIM_ESIK)]
 
 
 def anlamsiz(v):
@@ -118,7 +133,10 @@ def _taktik_karari(v, norm, baglam):
         if not benim:
             return None, "club"
         rakip = "next"                            # sıradaki rakip (fikstürden)
-    return "tactics", {"mode": "opponent", "club": rakip, "own": benim, "topic": v.tactic_topic}
+    parametre = {"mode": "opponent", "club": rakip, "own": benim, "topic": v.tactic_topic}
+    if v.duran_top_savunma:
+        parametre["yon"] = "savunma"
+    return "tactics", parametre
 
 
 def karar(niyet, v, norm, baglam):
@@ -137,6 +155,10 @@ def karar(niyet, v, norm, baglam):
         if niyet == "player_stats" and (konu := oyuncu_konusu(norm)):
             if konu == "gol_yememe":
                 return "player_clean_sheets", p
+            if konu == "yedek":
+                if m := re.search(r"\b(?:son|last) (\d{1,2}) (?:dakika|dk|minute)", norm):
+                    p["son_dakika"] = int(m.group(1))
+                return "player_bench", p
             return "player_match_profile", {**p, "topic": konu}      # son maçlar / yüzdelik / sahada nerede
         return niyet, p                  # bu niyetlerde araç adı niyetle aynı
 
@@ -209,7 +231,8 @@ def sor(metin, baglam=None):
 
     varliklar = {"players": v.players, "clubs": v.clubs, "problems": v.problems, "filters": v.filters,
                  "aspects": v.aspects, "last_n": v.last_n, "minute_from": v.minute_from,
-                 "unknown_words": bilinmeyen_kelimeler(v.masked), "coaches": v.coaches}
+                 "unknown_words": bilinmeyen_kelimeler(v.masked), "coaches": v.coaches,
+                 "uncovered_words": kapsanmayan_kelimeler(v.kalan)}
     cevap = Cevap(niyet, round(guven, 3), "ok", alternatives=[(n, round(p, 3)) for n, p in tahmin[1:]],
                   entities=varliklar, context=baglam)
 
@@ -219,6 +242,11 @@ def sor(metin, baglam=None):
 
     if guven < model.esik or anlamsiz(v):
         cevap.status = "unclear"
+        return cevap
+
+    # Hiç filtre yok ve anlaşılmayan istek var: rastgele oyuncu listesi cevap değil
+    if niyet == "find_players" and not v.filters and varliklar["uncovered_words"]:
+        cevap.intent = "out_of_scope"
         return cevap
 
     arac, parametre = karar(niyet, v, v.masked.lower(), baglam)

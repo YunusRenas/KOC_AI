@@ -119,3 +119,23 @@ def test_player_match_profile_araci():
                                        "assists", "xg"}
     assert sonuc["heat_window"] in ("season", "last5")
     assert sum(sonuc["heat_summary"]["lanes"].values()) == 100
+
+
+def test_yedek_ozeti():
+    from assistant.araclar import yedek_ozeti
+
+    # (girdiği dakika, oynadığı dakika, gol, asist)
+    satirlar = [(60, 30, 1, 0), (75, 15, 0, 1), (85, 5, 1, 0), (46, None, None, None)]
+    o = yedek_ozeti(satirlar, son_dakika=20)
+    assert o["matches"] == 4 and o["minutes"] == 50 and o["goals"] == 2 and o["assists"] == 1
+    assert o["filtered"] == {"matches": 2, "minutes": 20, "goals": 1, "assists": 1}
+    assert yedek_ozeti(satirlar)["filtered"] is None
+
+
+def test_yedek_ozeti_tam_sayi_dondurur():
+    from decimal import Decimal
+
+    from assistant.araclar import yedek_ozeti
+
+    o = yedek_ozeti([(80, Decimal("10.0"), 1.0, 1.0)], son_dakika=20)
+    assert str(o["minutes"]) == "10" and str(o["goals"]) == "1" and str(o["filtered"]["assists"]) == "1"

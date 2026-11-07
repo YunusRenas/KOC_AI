@@ -1,6 +1,7 @@
 # Duran toplar: korner, serbest vuruş, taç, penaltı.
 
 - id: korner-tehdidi
+  yon: savunma
   baslik: {tr: "Kornerlerde dikkat", en: "Corner threat"}
   taraf: rakip
   durum: taslak
@@ -15,6 +16,7 @@
     en: "{rakip.ad} scored {rakip.korner_gol_payi:yuzde} of their goals from corners in the last {rakip.mac_sayisi:sayi} matches."
 
 - id: korner-zaafi
+  yon: hucum
   baslik: {tr: "Korner kazanmaya oyna", en: "Play for corners"}
   taraf: rakip
   durum: taslak
@@ -29,6 +31,7 @@
     en: "{rakip.korner_yenen_payi:yuzde} of the goals {rakip.ad} conceded came from corners."
 
 - id: serbest-vurus-zaafi
+  yon: hucum
   baslik: {tr: "Serbest vuruş ve taç organizasyonları", en: "Free-kick and throw-in routines"}
   taraf: rakip
   durum: taslak
@@ -43,6 +46,7 @@
     en: "{rakip.duran_top_yenen_payi:yuzde} of the goals {rakip.ad} conceded came from non-corner set pieces."
 
 - id: penalti-veren-savunma
+  yon: hucum
   baslik: {tr: "Ceza sahasında birebire gir", en: "Take them on in the box"}
   taraf: rakip
   durum: taslak

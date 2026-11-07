@@ -43,6 +43,7 @@ class Kural:
     dizilis_etkisi: dict
     dosya: str
     bastirir: tuple = ()          # ikisi birden tetiklenince gizlenen kural id'leri (aynı öneri, zayıf kanıt)
+    yon: str | None = None        # savunma / hucum: "kornerini nasıl engelleriz" sorusuna hücum önerisi gitmesin
 
 
 @dataclass
@@ -120,11 +121,15 @@ def _kural(ham, dosya):
     if ham["id"] in bastirir:
         raise _Hata("bastirir: kural kendini bastıramaz")
 
+    yon = ham.get("yon")
+    if yon not in (None, "savunma", "hucum"):
+        raise _Hata("yon savunma ya da hucum olmalı")
+
     return Kural(id=ham["id"], kategori=Path(dosya).stem, baslik=metinler["baslik"], taraf=taraf,
                  durum=_secim(ham, "durum", DURUMLAR), yazar=str(ham.get("yazar") or "—"),
                  oncelik=_secim(ham, "oncelik", ONCELIKLER), kosul=kosul, oneri=metinler["oneri"],
                  neden=metinler["neden"], dizilis_etkisi={str(k): float(v) for k, v in etki.items()}, dosya=dosya,
-                 bastirir=tuple(bastirir))
+                 bastirir=tuple(bastirir), yon=yon)
 
 
 def _kart(ham, dosya):

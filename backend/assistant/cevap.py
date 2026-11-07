@@ -9,6 +9,7 @@ import re
 from datetime import date, timedelta
 
 from assistant.konu import takim_olcutleri, takimda_oyuncu_soruluyor
+from ingest.leagues import BY_KEY
 
 
 # ---------------- Türkçe ekler ----------------
@@ -166,6 +167,7 @@ ISTENEN_STAT = [
     (r"pas analiz|pas\w* |passing", ["successful_passes", "successful_passes_accuracy", "line_breaking_passes",
                                    "long_balls_accurate", "chances_created", "expected_assists"]),
     (r"\bxg\b|beklenen gol", ["expected_goals", "non_penalty_xg"]),
+    (r"uzun (?:top|pas|degaj)\w*|\bdegaj\w*|long ball\w*", ["long_balls_accurate"]),
     (r"\bsut|shot", ["shots", "expected_goals"]),
     (r"ikili|duel", ["duel_won_percent"]),
     (r"hava topu|aerial", ["aerials_won_percent"]),
@@ -386,19 +388,21 @@ def _sakatlik(r, e, dil):
 def _goller(r, e, dil):
     p, s = r["player"], r["summary"]
     gun = (date.today() - date.fromisoformat(str(r["since"])[:10])).days
+    donem_tr = "bu sezon" if r.get("current_season") else f"son {gun} günde"
+    donem_en = "this season" if r.get("current_season") else f"over the last {gun} days"
     if s["goals"] == 0:
-        return {"text": (f"{p['name']} son {gun} günde kayıtlı maçlarda gol atmamış." if dil == "tr"
-                         else f"{p['name']} has no goals in recorded matches over the last {gun} days."),
+        return {"text": (f"{p['name']} {donem_tr} kayıtlı maçlarda gol atmamış." if dil == "tr"
+                         else f"{p['name']} has no goals in recorded matches {donem_en}."),
                 "link": _oyuncu_link(p)}
     if dil == "tr":
-        metin = (f"{p['name']} son {gun} günde {s['goals']} gol attı: {s['non_penalty']} penaltısız, {s['penalty']} penaltı. "
+        metin = (f"{p['name']} {donem_tr} {s['goals']} gol attı: {s['non_penalty']} penaltısız, {s['penalty']} penaltı. "
                  f"{s['first_team_goal']} kez takımının ilk, {s['second_team_goal']} kez ikinci golünü attı. "
                  f"Skoru değiştiren gol: {s['score_changing']} ({s['equalizers']} eşitleyen, {s['go_ahead']} öne geçiren); "
                  f"{s['winners']} tanesi galibiyet golü.")
         if s["unordered"]:
             metin += f" {s['unordered']} golün dakikası bilinmediği için sırası hesaplanamadı."
     else:
-        metin = (f"{p['name']} scored {_say(s['goals'], 'goal')} in the last {gun} days: {s['non_penalty']} non-penalty, "
+        metin = (f"{p['name']} scored {_say(s['goals'], 'goal')} {donem_en}: {s['non_penalty']} non-penalty, "
                  f"{_say(s['penalty'], 'penalty', 'penalties')}. {s['first_team_goal']} were the team's first goal, {s['second_team_goal']} the second. "
                  f"Score-changing goals: {s['score_changing']} ({s['equalizers']} equalisers, {s['go_ahead']} go-ahead); "
                  f"{s['winners']} winners.")
@@ -408,7 +412,26 @@ def _goller(r, e, dil):
     return {"text": metin, "items": satirlar, "link": _oyuncu_link(p)}
 
 
-def _karsilastir(r, e, dil):
+def _stat_degeri(x, k, dil):
+    yuzdeli = "accuracy" in k or "percent" in k or k == "save_percentage"
+    if yuzdeli:
+        return f"%{ondalik(x.get('value'), dil, 0)}" if dil == "tr" else f"{ondalik(x.get('value'), dil, 0)}%", False
+    return ondalik(x.get("per90") if x.get("per90") is not None else x.get("value"), dil), True
+
+
+def _istenen_kiyas(oyuncular, soru):
+    """Soruda istenen ve iki oyuncuda da olan istatistikler: [(anahtar, [o1 değeri, o2 değeri])]."""
+
+    sonuc = []
+    for grup in istenenler(soru, ISTENEN_STAT):
+        for k in grup:
+            degerler = [((o.get("season") or {}).get("stats") or {}).get(k) for o in oyuncular[:2]]
+            if all(degerler) and k not in [s[0] for s in sonuc]:
+                sonuc.append((k, degerler))
+    return sonuc
+
+
+def _karsilastir(r, e, dil, soru=""):
     a, b = r["players"][0], r["players"][1]
     pc = r["pros_cons"]
     arti = ", ".join(STAT[dil].get(x["key"], x["key"]) for x in pc["pros"]) or "—"
@@ -427,6 +450,13 @@ def _karsilastir(r, e, dil):
             metin += " They play in different leagues; account for league strength."
     satirlar = [{"label": o["name"], "detail": f"{o.get('age')}, {o.get('club') or '—'}, {euro(o.get('market_value_eur'), dil)}",
                  "link": _oyuncu_link(o)} for o in r["players"]]
+    istenen = []
+    for k, degerler in _istenen_kiyas(r["players"], soru):
+        metinler = [_stat_degeri(x, k, dil) for x in degerler]
+        ek_birim = (" / 90 dk" if dil == "tr" else " per 90") if metinler[0][1] else ""
+        istenen.append({"label": STAT[dil].get(k, k),
+                        "detail": f"{a['name']} {metinler[0][0]}, {b['name']} {metinler[1][0]}{ek_birim}"})
+    satirlar = istenen + satirlar
     return {"text": metin, "items": satirlar,
             "link": "/karsilastir?ids=" + ",".join(str(o["id"]) for o in r["players"])}
 
@@ -440,12 +470,58 @@ def _oyuncu_listesi(r, dil, baslik):
     return {"text": baslik, "items": satirlar}
 
 
-def _bul(r, e, dil):
+BOLGE_ADI = {"tr": {"balkans": "Balkan ligleri", "south_america": "Güney Amerika", "europe2": "Avrupa 2. ligleri", "top5": "büyük 5 lig"},
+             "en": {"balkans": "Balkan leagues", "south_america": "South America", "europe2": "European second tiers", "top5": "big five leagues"}}
+
+
+def _uygulanan_filtreler(p, dil):
+    tr, sonuc = dil == "tr", []
+    # Kayıtlı ad ülkesiz olabilir ("1. Lig"): koçun anlayacağı ad
+    sonuc += [{"TUR2": "TFF 1. Lig"}.get(k) or (BY_KEY[k].name if k in BY_KEY else k) for k in p.get("competitions") or []]
+    sonuc += [BOLGE_ADI[dil].get(b, b) for b in p.get("regions") or []]
+    if p.get("sub_positions"):
+        sonuc += [POZISYON[dil].get(a, a) for a in p["sub_positions"]]
+    elif p.get("position"):
+        sonuc.append(POZISYON[dil].get(p["position"], p["position"]))
+    if p.get("age_min") is not None:
+        sonuc.append(f"{p['age_min']} yaş ve üstü" if tr else f"aged {p['age_min']} or over")
+    if p.get("age_max") is not None:
+        sonuc.append(f"{p['age_max']} yaş ve altı" if tr else f"aged {p['age_max']} or under")
+    if p.get("max_value") is not None:
+        sonuc.append(f"en çok {euro(p['max_value'], dil)}" if tr else f"up to {euro(p['max_value'], dil)}")
+    if p.get("foot"):
+        sonuc.append({"left": "sol ayaklı", "right": "sağ ayaklı"}.get(p["foot"], p["foot"]) if tr else f"{p['foot']}-footed")
+    if p.get("contract_until_max"):
+        sonuc.append(f"sözleşmesi en geç {str(p['contract_until_max'])[:7]}" if tr else f"contract ending by {str(p['contract_until_max'])[:7]}")
+    if p.get("min_height_cm"):
+        sonuc.append(f"en az {p['min_height_cm']} cm" if tr else f"at least {p['min_height_cm']} cm")
+    return sonuc
+
+
+def _uygulanamayan_istekler(e, soru, dil):
+    """Listede karşılanmayan istekler: istatistik ölçütleri, anlaşılmayan kelimeler, takip etmediğimiz lig."""
+
+    sonuc = [STAT[dil].get(grup[0], grup[0]) for grup in istenenler(soru, ISTENEN_STAT)]
+    sonuc += e.get("uncovered_words") or []
+    if e.get("untracked_league"):
+        sonuc.append(e["untracked_league"])
+    return list(dict.fromkeys(sonuc))
+
+
+def _bul(r, e, dil, params=None, soru=""):
+    uygulanan, eksik = _uygulanan_filtreler(params or {}, dil), _uygulanamayan_istekler(e, soru, dil)
+    on = ""
+    if uygulanan:
+        on += f"Uyguladığım filtreler: {', '.join(uygulanan)}. " if dil == "tr" else f"Filters applied: {', '.join(uygulanan)}. "
+    if eksik:
+        on += f"Uygulayamadığım: {', '.join(eksik)}. " if dil == "tr" else f"Not applied: {', '.join(eksik)}. "
     n = r["total"]
     baslik = (f"{n} uygun oyuncu buldum; performans, fiyat/performans, potansiyel ve sakatlık riskine göre ilk "
               f"{len(r['players'])}:" if dil == "tr" else
               f"Found {n} matching players; top {len(r['players'])} by performance, value, potential and injury risk:")
-    return _oyuncu_listesi(r, dil, baslik)
+    cevap = _oyuncu_listesi(r, dil, baslik)
+    cevap["text"] = on + cevap["text"]
+    return cevap
 
 
 def _benzer(r, e, dil):
@@ -1225,6 +1301,11 @@ TAKIM_OZETI_CEVAPLAR = r"\bgol\w*|\bmac\w*|\bkazan\w*|\byedi\w*|\bgoals?\b|\bmat
 OYUNCU_OZETI_CEVAPLAR = r"\bgol\w*|\basist\w*|\bmac\w*|\bdakika\w*|\bistatisti\w*|\bgoals?\b|\bassist\w*|\bmatch\w*|\bminute\w*|\bstat\w*"
 
 
+# Bir ölçümü belirli bir duruma göre ayıramıyoruz: "3. bölgede", "baskı altında", "ilk 5 saniyede"
+OLCULEMEYEN_NITELIK = r"\bbolge\w*|\bbaski altinda\b|under pressure|\bsaniye\w*|\bceza sahasi dis\w*|\b(?:on|arka) direk\w*"
+SAKATLIK_OZEL = r"\byogun\w*|\bfikstur\w*|\bfiziksel\b|\btekrar\w*|\bdakika\w*"
+
+
 def _kapsam_disi(c, soru):
     """Cevap genel özete düştü ve soruda karşılanmayan bir istek var. Cevabı engellemez, yalnız not ekler;
     yanlış alarmın zararı az, haber vermeden yanlış cevap vermenin zararı çok."""
@@ -1232,6 +1313,14 @@ def _kapsam_disi(c, soru):
     arac, e = c.get("tool"), c.get("entities") or {}
     kelime = e.get("uncovered_words")
     sayi_soruluyor = re.search(SAYI_ISTEGI, soru or "") is not None
+    if arac == "player_injuries":
+        return bool(kelime) or re.search(SAKATLIK_OZEL, soru or "") is not None
+    if arac == "compare_players":               # sorulan istatistik gösterildiyse not gerekmez
+        istenen = bool(istenenler(soru, ISTENEN_STAT))
+        veri = bool(_istenen_kiyas((c.get("result") or {}).get("players") or [], soru))
+        return bool(kelime) or (istenen and not veri) or re.search(OLCULEMEYEN_NITELIK, soru or "") is not None
+    if arac in ("player_stats", "team_analysis") and re.search(OLCULEMEYEN_NITELIK, soru or ""):
+        return True
     if arac == "team_metrics":                  # istenen sayılar verildi; baskı yoğunluğunu ölçen veri yok
         return bool(kelime) or re.search(r"\bbaski\w*|\bpres\w*|\bpress\w*", soru or "") is not None
     if arac == "team_analysis" and takimda_oyuncu_soruluyor(soru) and takim_olcutleri(soru):
@@ -1243,12 +1332,9 @@ def _kapsam_disi(c, soru):
     if arac == "player_stats" and sayi_soruluyor and not istenenler(soru, ISTENEN_STAT) \
             and not re.search(OYUNCU_OZETI_CEVAPLAR, soru):
         return True
-    # Liste ve karşılaştırma belirli bir istatistiğe göre sıralamaz ("en çok kilit pas atan")
-    if arac in ("find_players", "compare_players") and istenenler(soru, ISTENEN_STAT):
-        return True
     if arac == "tactics":
         return bool(kelime) and (c.get("params") or {}).get("mode") != "card"
-    return arac in ("find_players", "compare_players", "player_stats", "team_analysis") and bool(kelime)
+    return arac in ("player_stats", "team_analysis") and bool(kelime)
 
 
 def cevapla(c, dil="tr", soru=""):
@@ -1258,6 +1344,18 @@ def cevapla(c, dil="tr", soru=""):
     durum, niyet, r, e = c["status"], c["intent"], c.get("result") or {}, c.get("entities") or {}
     oneriler = ORNEKLER[dil][:3]
 
+    if durum == "untracked_league":
+        lig = e["untracked_league"]
+        return {"text": (f"{lig} takip ettiğimiz ligler arasında değil, bu yüzden oradan liste veremem. Takip ettiklerim: büyük 5 lig, "
+                         "Süper Lig ve TFF 1. Lig, Avrupa 2. ligleri, Balkan ligleri ve Güney Amerika." if dil == "tr" else
+                         f"{lig} isn't among the leagues we track, so I can't list players from it. We track the big five leagues, "
+                         "the Turkish top two divisions, European second tiers, Balkan leagues and South America.")}
+    if durum == "list_refused":
+        eksik = ", ".join(_uygulanamayan_istekler(e, soru, dil))
+        return {"text": (f"Şu isteğe göre süzemiyorum: {eksik}. Yalnız mevkiye göre binlerce oyuncu listelemek işine yaramaz; "
+                         "lig, yaş ya da bütçe eklersen listeyi daraltabilirim." if dil == "tr" else
+                         f"I can't filter by: {eksik}. Listing thousands of players by position alone won't help; "
+                         "add a league, age or budget and I can narrow it down."), "suggestions": oneriler}
     if durum == "unclear":
         secenek = [NIYET_ADI[dil][n] for n, _ in [(niyet, c["confidence"])] + c["alternatives"][:1]]
         return {"text": (f"Tam anlayamadım. Şunlardan birini mi soruyorsun: {secenek[0]} ya da {secenek[1]}?" if dil == "tr"
@@ -1324,9 +1422,9 @@ def cevapla(c, dil="tr", soru=""):
     elif arac == "player_transfers":
         cevap = _oyuncu_transferleri(r, dil)
     elif arac == "compare_players":
-        cevap = _karsilastir(r, e, dil)
+        cevap = _karsilastir(r, e, dil, soru)
     elif arac == "find_players":
-        cevap = _bul(r, e, dil)
+        cevap = _bul(r, e, dil, c.get("params"), soru)
     elif arac == "similar_players":
         cevap = _benzer(r, e, dil)
     elif arac == "team_analysis":

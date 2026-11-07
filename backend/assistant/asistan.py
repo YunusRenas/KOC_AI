@@ -15,8 +15,8 @@ from dataclasses import asdict, dataclass, field
 from rapidfuzz import fuzz, process
 
 from assistant.araclar import calistir
-from assistant.cevap import sezona_dus
-from assistant.konu import (donem_secimi, oyuncu_konusu, oyuncu_olcum_konusu, saha_secimi, takim_konusu, takim_olcutleri,
+from assistant.cevap import ISTENEN_STAT, istenenler, sezona_dus
+from assistant.konu import (donem_secimi, kadro_ici_soru, oyuncu_konusu, oyuncu_olcum_konusu, saha_secimi, takim_konusu, takim_olcutleri,
                            takimda_oyuncu_soruluyor, xg_soruluyor)
 from assistant.veri_uret import bilinen_kelimeler
 from assistant.varliklar import _EKLER, KULUP_ETIKETI, OYUNCU_ETIKETI, SOZLUK, cikar, ek_soy, sozlukte
@@ -28,7 +28,11 @@ KULUP_NIYETLERI = {"team_analysis", "next_match"}
 # Niyet modeli sayısal soruyu bunlara da gönderebiliyor; ölçüm kelimesi ve varlık varsa kuralla düzeltilir.
 # Karşılaştırma, oyuncu bulma, tahmin, taktik gibi başka iş soran niyetlere dokunulmaz.
 OLCUME_DONEN_NIYETLER = {"out_of_scope", "player_stats", "player_profile", "player_goals", "player_injuries", "team_analysis"}
-OYUNCU_OLCUM_ARACI = {"kart": "player_cards", "mevki": "player_positions", "transfer": "player_transfers"}
+OYUNCU_OLCUM_ARACI = {"kart": "player_cards", "mevki": "player_positions", "transfer": "player_transfers",
+                      "sakatlik": "player_injuries", "gol_baglam": "player_goals"}
+TAKIPSIZ_LIG_NIYETLERI = {"find_players", "team_analysis", "out_of_scope"}
+# Bu parametreler listeyi anlamlı daraltır; yalnız mevki binlerce oyuncu döker
+MEVKI_FILTRELERI = {"position", "sub_positions"}
 
 _UCUZ = re.compile(r"\b(ucuz\w*|cheap\w*|daha az|uygun fiyat\w*|butce\w*|budget)\b")
 _BIZ = re.compile(r"\b(biz|bizim|takimim\w*|takimimiz\w*|we|us|our)\b")
@@ -181,7 +185,10 @@ def karar(niyet, v, norm, baglam):
     if niyet in OLCUME_DONEN_NIYETLER:
         # Soruda yalnız takım varsa önceki sohbetteki oyuncuya gidilmez
         if (konu := oyuncu_olcum_konusu(norm)) and oyuncular and not (v.clubs and not v.players):
-            return OYUNCU_OLCUM_ARACI[konu], {"player": oyuncular[0]}
+            p = {"player": oyuncular[0]}
+            if konu == "gol_baglam" and donem_secimi(norm) == "current":
+                p["current_season"] = True
+            return OYUNCU_OLCUM_ARACI[konu], p
         # Kullanıcı adını yazdıysa: niyet oyuncu ya da kapsam dışı olsa da takım sayısı soruluyor
         if niyet != "team_analysis" and v.clubs and not v.players and takim_olcutleri(norm):
             if olcum := _takim_olcumu(v, norm, v.clubs[0]["id"]):
@@ -214,6 +221,10 @@ def karar(niyet, v, norm, baglam):
         if len(ids) < 2:
             return None, "two_players"
         return "compare_players", {"players": ids[:4]}
+
+    if niyet == "find_players" and kadro_ici_soru(norm):      # dünyadan oyuncu değil, kendi kadromuzdan seçim
+        benim = baglam.get("my_club_id")
+        return ("tactics", {"mode": "lineup", "own": benim, "club": None}) if benim else (None, "own_team")
 
     if niyet == "find_players":
         izinli = {"position", "sub_positions", "age_min", "age_max", "max_value", "competitions", "regions",
@@ -277,12 +288,18 @@ def sor(metin, baglam=None):
     varliklar = {"players": v.players, "clubs": v.clubs, "problems": v.problems, "filters": v.filters,
                  "aspects": v.aspects, "last_n": v.last_n, "minute_from": v.minute_from,
                  "unknown_words": bilinmeyen_kelimeler(v.masked), "coaches": v.coaches,
-                 "uncovered_words": kapsanmayan_kelimeler(v.kalan)}
+                 "uncovered_words": kapsanmayan_kelimeler(v.kalan), "untracked_league": v.takipsiz_lig}
     cevap = Cevap(niyet, round(guven, 3), "ok", alternatives=[(n, round(p, 3)) for n, p in tahmin[1:]],
                   entities=varliklar, context=baglam)
 
     if v.coaches and not (v.players or v.clubs):        # hoca analizi aracı yok; takımı da söylenmemiş
         cevap.intent, cevap.confidence = "out_of_scope", 1.0
+        return cevap
+
+    # Takip etmediğimiz lig soruluyor: başka liglerden liste vermek yanıltır
+    if (v.takipsiz_lig and niyet in TAKIPSIZ_LIG_NIYETLERI and not (v.players or v.clubs)
+            and not (v.filters.get("competitions") or v.filters.get("regions"))):
+        cevap.status = "untracked_league"
         return cevap
 
     if guven < model.esik or anlamsiz(v):
@@ -305,6 +322,13 @@ def sor(metin, baglam=None):
 
     if niyet == "out_of_scope":                          # model yanılmış: kural ölçüm aracı buldu
         cevap.intent = "team_analysis" if arac == "team_metrics" else "player_stats"
+    if niyet == "find_players" and arac == "tactics":
+        cevap.intent = "tactical_advice"
+    # Yalnız mevkiye göre binlerce oyuncu, karşılanamayan isteğin cevabı değil
+    if arac == "find_players" and not set(parametre) - MEVKI_FILTRELERI \
+            and (varliklar["uncovered_words"] or istenenler(v.masked.lower(), ISTENEN_STAT)):
+        cevap.status = "list_refused"
+        return cevap
     if arac == "tactics":
         parametre = {**parametre, "lang": baglam.get("lang", "tr")}      # öneri metinleri motorda doldurulur
     cevap.tool, cevap.params = arac, parametre

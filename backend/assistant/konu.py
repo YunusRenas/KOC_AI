@@ -56,6 +56,9 @@ EV_DEGIL = r"\baway from home\b"
 OYUNCU_OLCUMLERI = [
     (r"\bkart(?!al)\w*|\bcards?\b", "kart"),
     (r"\bkac (?:farkli )?(?:pozisyon|mevki)\w*|\bfarkli (?:pozisyon|mevki)\w*|how many (?:different )?positions", "mevki"),
+    (r"\bone gec\w*|\bskorda one\b|\besitleyen\w*|\bgalibiyet gol\w*|\bskor degistir\w*|\bkilit gol\w*"
+     r"|\bgo.?ahead\b|\bequali[sz]\w*|\bwinning goal\w*|\bgame.?winn\w*", "gol_baglam"),
+    (r"\bsakat\w*|\binjur\w*|\brisk\w*|\badale\w*|\bhamstring\w*", "sakatlik"),
     (r"\btransfer\w* (?:oldu|bedel|ucret|gecmis|fee|history)\w*|\bkaca (?:transfer|alin|gel|satil)\w*"
      r"|\bbonservis (?:bedel|ucret)\w*|how much .*(?:cost|sign)", "transfer"),
 ]
@@ -102,8 +105,14 @@ def saha_secimi(norm):
 
 
 def oyuncu_olcum_konusu(norm):
-    """kart | mevki | transfer | None."""
+    """kart | mevki | gol_baglam | sakatlik | transfer | None."""
     return _ilk(norm, OYUNCU_OLCUMLERI)
+
+
+def kadro_ici_soru(norm):
+    """Kendi kadromuz içinde seçim ("mevcut kadrodaki hangi stoper"); "kadroma sol bek bul" transfer aramasıdır."""
+    return re.search(r"\bmevcut kadro\w*|\bkadrodaki\w*|\bkadro(?:m|muz)daki\w*|\belim(?:de|iz)(?:de)?(?:ki)? kadro\w*|\b(?:our|my) squad\b",
+                     norm or "") is not None
 
 
 def oyuncu_konusu(norm):

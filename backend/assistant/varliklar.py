@@ -71,6 +71,20 @@ LIG = {
     "paraguay": "PAR1", "uruguay": "URU1",
 }
 
+# Takip etmediğimiz ligler: oyuncu listesi yerine bunu söylemek gerekir. Uyruk değil ("Hollandalı") yalnız lig/ülke.
+_TAKIPSIZ_ULKE = {"portekiz": "Portekiz ligi", "belcika": "Belçika ligi", "iskocya": "İskoçya ligi", "avusturya": "Avusturya ligi",
+                  "isvicre": "İsviçre ligi", "danimarka": "Danimarka ligi", "norvec": "Norveç ligi", "isvec": "İsveç ligi",
+                  "polonya": "Polonya ligi", "cekya": "Çekya ligi", "rusya": "Rusya ligi", "ukrayna": "Ukrayna ligi",
+                  "japonya": "Japonya ligi", "meksika": "Meksika ligi", "katar": "Katar ligi"}
+TAKIPSIZ_LIG = [
+    (r"\beredivisie\w*|\bhollanda(?!l[iu])\w*|\bnetherlands\b", "Eredivisie"),
+    (r"\btff 2\b|\bturkiye 2 lig\w*", "TFF 2. Lig"), (r"\btff 3\b|\bturkiye 3 lig\w*", "TFF 3. Lig"), (r"\bbal lig\w*", "BAL Ligi"),
+    (r"\bliga portugal\b|\bprimeira liga\b|\bportugal\b", "Portekiz ligi"), (r"\bjupiler\w*|\bbelgium\b", "Belçika ligi"),
+    (r"\bmls\b|\bmajor league soccer\b|\babd lig\w*|\bamerika lig\w*", "MLS"),
+    (r"\bsuudi\w*|\bsaudi\w*|\broshn\b", "Suudi Arabistan ligi"), (r"\bscotland\b|\bscottish\b", "İskoçya ligi"),
+    *((rf"\b{ulke}(?!l[iu])\w*", ad) for ulke, ad in _TAKIPSIZ_ULKE.items()),
+]
+
 AYAK = {"sol ayak": "left", "solak": "left", "left foot": "left", "sag ayak": "right", "right foot": "right"}
 
 KONU = {
@@ -153,6 +167,7 @@ EKLI_ESIK = 0.92            # ek soyulmuş tek kelime daha da sıkı: "kaleyi" �
 EKLI_EN_KISA = 4            # ek soyulunca 3 harfe inen kök ad değil: "geri" → "ger", "derin" → "der"
 LIG_YAZIM_ESIK = 88         # "ispanaya" → ispanya (93); "ispanyol" (80), "fransız" (77) lig değil
 GENC_YETENEK_YAS = 21
+GENC_YAS = 23               # "genç stoper": yaş açıkça söylenmediyse üst sınır
 GENC_YETENEK = (r"\b(?:wonderkid\w*|(?:umut|gelecek) vaat\w*(?: eden\w*)?|genc yetenek\w*|yetenekli genc\w*"
                 r"|young talent\w*|promising\w*)")
 
@@ -172,6 +187,7 @@ class Varliklar:
     tactic_topic: str | None = None                      # taktik motoru kategorisi: duran_top, baski, …
     lineup_request: bool = False                         # "elimdeki kadroyla hangi dizilişle çıkmalıyım"
     coaches: list = field(default_factory=list)          # sorudaki teknik direktörler (oyuncu sanılmasın)
+    takipsiz_lig: str | None = None                      # soruda geçen, takip etmediğimiz lig ("Eredivisie")
     duran_top_savunma: bool = False                      # "rakibin kornerini nasıl engelleriz": hücum önerisi verilmez
 
 
@@ -218,7 +234,7 @@ TAKTIK_KONU = [
 DURAN_TOP_SAVUNMA = (r"\b(?:savun\w*|engelle\w*|onle\w*|defend\w*|defen[cs]e|markaj\w*|marking|stop(?:ping)?|prevent\w*)\b"
                      r"|\brakib(?:in|imizin) (?:korner|duran top|frikik|serbest vurus)"
                      r"|\b(?:their|opponent\w*) (?:corner|set piece|free kick)")
-KADRO_ISTEGI = r"\b(elimdeki kadro\w*|elimizdeki kadro\w*|kadrom\w*|kadromuz\w*|hangi dizilis\w*|which formation|my squad|our squad)\b"
+KADRO_ISTEGI = r"\b(mevcut kadro\w*|kadrodaki\w*|elimdeki kadro\w*|elimizdeki kadro\w*|kadrom\w*|kadromuz\w*|hangi dizilis\w*|which formation|my squad|our squad)\b"
 
 
 def _taktik(norm, v):
@@ -281,6 +297,9 @@ def kurallar(norm, v, bugun=None):
         v.filters.setdefault("age_max", GENC_YETENEK_YAS)
         norm = _kaldir(norm, *m.span())
 
+    if re.search(r"\bgenc(?!lerbirl)\w*|\byoung\w*", norm):
+        v.filters.setdefault("age_max", GENC_YAS)
+
     # Son N maç, N. dakikadan sonra
     for m in re.finditer(r"\b(?:son|last)\s+(\d{1,2})\s*(?:mac\w*|games?|matches)", norm):
         v.last_n = int(m.group(1))
@@ -294,6 +313,11 @@ def kurallar(norm, v, bugun=None):
                  r"|sozlesmesi (?!ne zaman)(?:[a-z]+ ){0,3}?(?:biten|bitecek|bitiyor|bitmek uzere|dolan|dolacak|doluyor)"
                  r"|free agent|out of contract|expiring contract|contract (?:expir|end)\w*", norm):
         v.filters["contract_until_max"] = _sezon_sonu(bugun)
+
+    for desen, ad in TAKIPSIZ_LIG:
+        for m in re.finditer(desen, norm):
+            v.takipsiz_lig = v.takipsiz_lig or ad
+            norm = _kaldir(norm, *m.span())
 
     # Sözlüklü ifadeler; bölge ligden önce ("avrupanın 1. ligleri" Türkiye 1. Lig sanılmasın)
     for sozluk, hedef in ((POZISYON, "position"), (BOLGE, "regions"), (LIG, "competitions"), (AYAK, "foot")):
@@ -383,6 +407,9 @@ def _tek_kelime_uyar(kok, aday, ekli=False):
     "icardi" → ek sanılıp "icard" → Picard (0,91) olmasın; "osimen" yine Osimhen'i bulsun."""
 
     if ekli and (len(kok) < EKLI_EN_KISA or aday.score < EKLI_ESIK):
+        return False
+    # Hem ek soyulup hem adın yalnız başı tutmaz: "kayması" → "kayma" → Kayman olmasın
+    if ekli and any(k != kok and k.startswith(kok) for k in normalize(aday.name).split()):
         return False
     return aday.score >= TEK_KELIME_ESIK and any(k[0] == kok[0] for k in normalize(aday.name).split())
 

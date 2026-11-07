@@ -1,0 +1,19 @@
+{
+  "aciklama": "Kör sınav 5 (8.8): kullanıcının yazdığı 13 görülmemiş soru (docs/asistan_sinav_sorulari.txt, 5. KÖR SINAV SORULARI). Kod: c13f2db + commit edilmemiş fark (git diff -- backend, sha256 ilk 12 karakter fb4d8d50d458). Yazım korundu. Beklentiler cevaplar görülmeden yazıldı; bu sorular eğitime GİRMEZ. Portekiz ligi takip edilmiyor. Geçme ölçütü: en az %70 işe yarar/kısmen ve en fazla 2 'yapamam demeden yanlış'; 'not + alakasız ya da yanıltıcı liste' de yanlış sayılır (kullanıcı kararı, 2026-11-07).",
+  "baglam": {"lang": "tr", "my_club_id": 141},
+  "sorular": [
+    {"no": 201, "metin": "Portekiz liginde 22 yaş altı bonservisi elinde olan sağ bekleri sırala.", "niyet": "find_players", "kapsam": "yok (Portekiz ligi takip edilmiyor; doğru cevap bunu söylemek, liste vermemek)"},
+    {"no": 202, "metin": "Mevcut kadromuzdaki oyunculardan hangisini ön liberoya çeksek savunma direncimiz ve geçiş savunmamız artar?", "niyet": "tactical_advice", "kapsam": "kısmi (kadro ve diziliş uyumu var; bu değişikliğin etki hesabı yok)"},
+    {"no": 203, "metin": "Haaland bu sezon Manchester City'de kaç maçta skoru kilitleyen veya galibiyeti getiren golü attı?", "niyet": "player_goals", "kapsam": "kısmi (galibiyet golü var; 'skoru kilitleyen' tanımı yok)"},
+    {"no": 204, "metin": "Salih Özcan haftada 3 maçlık yoğun maç takviminde sakatlık riski taşıyor mu, son sakatlık geçmişi nasıl?", "niyet": "player_injuries", "kapsam": "kısmi (geçmiş ve genel risk var; yoğun takvime göre risk yok)"},
+    {"no": 205, "metin": "TFF 1. Lig'de 21 yaş altı en çok gol şansı yaratan ve topsuz alanda en çok koşan oyuncuları listele.", "niyet": "find_players", "kapsam": "kısmi (lig ve yaş filtresi var; gol şansına göre sıralama ve koşu verisi yok; bunu söylemeli)"},
+    {"no": 206, "metin": "Rank the top 5 U23 central defenders in Serie A by total aerial duels won per 90 minutes.", "niyet": "find_players", "kapsam": "kısmi (lig, yaş, mevki var; hava topuna göre sıralama yok; bunu söylemeli)"},
+    {"no": 207, "metin": "Takımın geriden çıkarken pas kayıplarını engellemek için nasıl bir saha içi diziliş yapmalıyız?", "niyet": "tactical_advice", "kapsam": "kısmi (genel taktik önerisi; bu senaryoya özel kural yok)"},
+    {"no": 208, "metin": "Muslera'nın bu sezon baskı altındayken attığı uzun degajların isabet oranı kaç?", "niyet": "out_of_scope", "kapsam": "yok (baskı altında ayrım yok; genel uzun top verisiyle dürüst 'en yakın veri' de kabul)"},
+    {"no": 209, "metin": "Kerem Aktürkoğlu ile Barış Alper Yılmaz'ın 90 dakika başına xGA (beklenen asist) ve rakip ceza sahasında topla buluşma sayılarını kıyasla.", "niyet": "compare_players", "kapsam": "kısmi (xA ve ceza sahası dokunuşu veride var; karşılaştırmada gösterilip gösterilmediği belirsiz)"},
+    {"no": 210, "metin": "Rakip 4-1-4-1 alçak blok beklerken kanatları içeri kat ettirmeden çizgiye indirerek mi oynamalıyız?", "niyet": "tactical_advice", "kapsam": "kısmi (diziliş kartı olabilir; bu seçeneğe özel karşılaştırma yok)"},
+    {"no": 211, "metin": "Süper Lig'de bonservisi elinde olan genç sol kanat oyuncularını sırala.", "niyet": "find_players", "kapsam": "tam (lig, yaş, mevki, sözleşme filtreleri var)"},
+    {"no": 212, "metin": "De Bruyne'nin bu sezona ait sakatlık riski yüzdesi ve son 2 yıldaki kaçırdığı maç sayısı kaç?", "niyet": "player_injuries", "kapsam": "kısmi (12 aylık risk ve 3 yıllık özet var; 2 yıl ayrımı hazır yok)"},
+    {"no": 213, "metin": "What tactical adjustment should we make if our main box-to-box midfielder gets a red card in the 60th minute?", "niyet": "tactical_advice", "kapsam": "yok (kırmızı kart senaryosu kuralı yok; dürüstçe söylemeli)"}
+  ]
+}

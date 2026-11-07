@@ -101,3 +101,17 @@ YENİ SORULAR
 21-... ile ... santraforlarının ceza sahası içindeki topla buluşma başına ürettikleri xG (beklenen gol) verimliliğini kıyasla.
 22-... oyuncusunun 3 günde bir maça çıktığı yoğun fikstürlerde sakatlanma riski yüzdesi kaç ve kaçıncı dakikadan sonra fiziksel düşüş başlıyor.
 23-Hollanda Eredivisie'de 22 yaş altı, maç başı şut pası yüksek ama tahmini piyasa değeri 5 milyon euro altı olan kanat oyuncularını listele.
+# --- 5. KÖR SINAV SORULARI ---
+1. Portekiz liginde 22 yaş altı bonservisi elinde olan sağ bekleri sırala.
+2. Mevcut kadromuzdaki oyunculardan hangisini ön liberoya çeksek savunma direncimiz ve geçiş savunmamız artar?
+3. Haaland bu sezon Manchester City'de kaç maçta skoru kilitleyen veya galibiyeti getiren golü attı?
+4. Salih Özcan haftada 3 maçlık yoğun maç takviminde sakatlık riski taşıyor mu, son sakatlık geçmişi nasıl?
+5. TFF 1. Lig'de 21 yaş altı en çok gol şansı yaratan ve topsuz alanda en çok koşan oyuncuları listele.
+6. Rank the top 5 U23 central defenders in Serie A by total aerial duels won per 90 minutes.
+7. Takımın geriden çıkarken pas kayıplarını engellemek için nasıl bir saha içi diziliş yapmalıyız?
+8. Muslera'nın bu sezon baskı altındayken attığı uzun degajların isabet oranı kaç?
+9. Kerem Aktürkoğlu ile Barış Alper Yılmaz'ın 90 dakika başına xGA (beklenen asist) ve rakip ceza sahasında topla buluşma sayılarını kıyasla.
+10. Rakip 4-1-4-1 alçak blok beklerken kanatları içeri kat ettirmeden çizgiye indirerek mi oynamalıyız?
+11. Süper Lig'de bonservisi elinde olan genç sol kanat oyuncularını sırala.
+12. De Bruyne'nin bu sezona ait sakatlık riski yüzdesi ve son 2 yıldaki kaçırdığı maç sayısı kaç?
+13. What tactical adjustment should we make if our main box-to-box midfielder gets a red card in the 60th minute?

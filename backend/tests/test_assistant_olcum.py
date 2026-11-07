@@ -193,3 +193,32 @@ def test_kartal_kart_degil(soru):
     from assistant.konu import oyuncu_olcum_konusu, takim_olcutleri
 
     assert "cards" not in takim_olcutleri(soru) and oyuncu_olcum_konusu(soru) is None
+
+
+@pytest.mark.parametrize("soru", ["sakatlanma riski yuzdesi kac", "sakatliklari nasil", "injury risk", "arka adale riski"])
+def test_oyuncu_sakatlik_konusu(soru):
+    from assistant.konu import oyuncu_olcum_konusu
+
+    assert oyuncu_olcum_konusu(soru) == "sakatlik"
+
+
+@pytest.mark.parametrize("soru", ["attigi gollerin kaci takimini skorda one geciren", "one geciren gol sayisi", "esitleyen gol",
+                                  "kac galibiyet golu atti", "skor degistiren gol", "go ahead goals", "kilit gollerdi"])
+def test_oyuncu_gol_baglami_konusu(soru):
+    from assistant.konu import oyuncu_olcum_konusu
+
+    assert oyuncu_olcum_konusu(soru) == "gol_baglam"
+
+
+@pytest.mark.parametrize("soru", ["mevcut kadroda sol bek", "kadrodaki stoper", "kadromuzdaki kanat", "elimizdeki kadroda", "our squad"])
+def test_kadro_ici_soru(soru):
+    from assistant.konu import kadro_ici_soru
+
+    assert kadro_ici_soru(soru)
+
+
+@pytest.mark.parametrize("soru", ["kadroma sol bek bul", "kadromuza transfer", "takim kadrosu"])
+def test_transfer_arayan_soru_kadro_ici_degil(soru):
+    from assistant.konu import kadro_ici_soru
+
+    assert not kadro_ici_soru(soru)

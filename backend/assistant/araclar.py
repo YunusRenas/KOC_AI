@@ -184,6 +184,7 @@ def oyuncu_sakatlik(g, v):
 
 class GolGirdi(OyuncuGirdi):
     days: int = Field(365, ge=30, le=1500, description="Son kaç gün")
+    current_season: bool = Field(False, description="Son N gün yerine oyuncunun son sezonu")
 
 
 @arac("player_goals", GolGirdi)
@@ -200,6 +201,10 @@ def oyuncu_golleri(g, v):
 
     try:
         cur = conn.cursor()
+        if g.current_season:
+            cur.execute("SELECT min(date) FROM core.match_player_stats WHERE player_id = %s AND season = "
+                        "(SELECT max(season) FROM core.match_player_stats WHERE player_id = %s);", (pid, pid))
+            baslangic = cur.fetchone()[0] or baslangic
         maclar = _df(
             cur,
             """
@@ -221,7 +226,8 @@ def oyuncu_golleri(g, v):
     finally:
         conn.close()
 
-    return {"ok": True, "player": _kimlik(_profil(pid)), "since": baslangic, **gol_dokumu(olaylar, maclar, pid)}
+    return {"ok": True, "player": _kimlik(_profil(pid)), "since": baslangic, "current_season": g.current_season,
+            **gol_dokumu(olaylar, maclar, pid)}
 
 
 def _sezon_istatistigi(p):

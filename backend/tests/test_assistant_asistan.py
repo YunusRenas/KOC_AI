@@ -459,3 +459,69 @@ def test_soruda_takim_varken_baglamdaki_oyuncuya_gidilmez():
 def test_takimda_oyuncu_soran_soru_takim_toplamina_gitmez(soru):
     assert karar("team_analysis", v(kulupler=[7]), soru, {})[0] != "team_metrics"
     assert karar("player_stats", v(kulupler=[7]), soru, {})[0] != "team_metrics"
+
+
+# ---------------- kör sınav 4: yönlendirme ----------------
+
+def test_sakatlik_kelimesi_oyuncuyu_sakatlik_aracina_gonderir():
+    assert karar("player_stats", v([5]), "OYUNCUADI sakatlanma riski yuzdesi kac", {}) == ("player_injuries", {"player": 5})
+
+
+def test_one_geciren_gol_gol_dokumune_gider():
+    assert karar("player_stats", v([5]), "OYUNCUADI one geciren gol sayisi", {}) == ("player_goals", {"player": 5})
+    assert karar("player_stats", v([5]), "OYUNCUADI bu sezon attigi gollerin kaci one geciren", {}) == \
+        ("player_goals", {"player": 5, "current_season": True})
+
+
+def test_kadro_ici_soru_dunyadan_listeye_gitmez():
+    x = v(filters={"position": "Defender"})
+    arac, p = karar("find_players", x, "mevcut kadrodaki hangi stoper sol bekte oynar", {"my_club_id": 1})
+    assert arac == "tactics" and p["mode"] == "lineup" and p["own"] == 1
+
+
+def _sor_sahte(monkeypatch, niyet, varlik, cagri=None):
+    import assistant.asistan as asistan
+
+    monkeypatch.setattr(asistan, "tahminci", lambda: _Model(niyet))
+    monkeypatch.setattr(asistan, "cikar", lambda m: varlik)
+    monkeypatch.setattr(asistan, "calistir", cagri or (lambda *a: pytest.fail("araç çağrılmamalı")))
+    return asistan
+
+
+def test_takip_edilmeyen_ligde_liste_verilmez(monkeypatch):
+    x = v(filters={"age_max": 21}, takipsiz_lig="Eredivisie", masked="eredivisie 22 yas alti kanat")
+    c = _sor_sahte(monkeypatch, "find_players", x).sor("x")
+    assert c.status == "untracked_league" and c.tool is None and c.entities["untracked_league"] == "Eredivisie"
+
+
+def test_takipsiz_lig_ve_takip_edilen_lig_birlikteyse_liste_verilir(monkeypatch):
+    x = v(filters={"competitions": ["TUR1"]}, takipsiz_lig="Eredivisie", masked="super lig ve eredivisie oyunculari")
+    a = _sor_sahte(monkeypatch, "find_players", x, lambda *k: {"ok": True, "total": 0, "players": []})
+    assert a.sor("x").tool == "find_players"
+
+
+def test_yalniz_mevki_ve_karsilanamayan_istekte_liste_verilmez(monkeypatch):
+    x = v(filters={"position": "Attack", "sub_positions": ["Centre-Forward"]}, masked="gecise yatkin santrfor bul", kalan="gecise yatkin")
+    a = _sor_sahte(monkeypatch, "find_players", x)
+    monkeypatch.setattr(a, "kapsanmayan_kelimeler", lambda m: ["gecise", "yatkin"])
+    c = a.sor("x")
+    assert c.status == "list_refused" and c.tool is None and c.entities["uncovered_words"] == ["gecise", "yatkin"]
+
+
+def test_yalniz_mevki_ve_istatistik_isteginde_liste_verilmez(monkeypatch):
+    x = v(filters={"position": "Midfield"}, masked="en cok kilit pas atan orta saha")
+    c = _sor_sahte(monkeypatch, "find_players", x).sor("x")
+    assert c.status == "list_refused"
+
+
+def test_baska_filtre_varsa_karsilanamayan_istekte_de_liste_verilir(monkeypatch):
+    x = v(filters={"competitions": ["TUR2"], "age_max": 20}, masked="en cok kilit pas atan genc")
+    a = _sor_sahte(monkeypatch, "find_players", x, lambda *k: {"ok": True, "total": 0, "players": []})
+    assert a.sor("x").tool == "find_players"
+
+
+def test_kadro_ici_soruda_niyet_taktige_duzelir(monkeypatch):
+    x = v(filters={"position": "Defender"}, masked="mevcut kadrodaki hangi stoper sol bekte oynar")
+    a = _sor_sahte(monkeypatch, "find_players", x, lambda *k: {"ok": True, "mode": "lineup"})
+    c = a.sor("x", {"my_club_id": 1})
+    assert c.tool == "tactics" and c.intent == "tactical_advice"

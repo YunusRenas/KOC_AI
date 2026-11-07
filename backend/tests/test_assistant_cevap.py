@@ -565,13 +565,15 @@ def test_duran_top_savunmasinda_tehdit_yoksa_bunu_soyler():
 # ---------------- dürüstlük notu ----------------
 
 NOT_TR, NOT_EN = "Sorduğun ölçümü tam olarak veremiyorum; elimdeki en yakın veri bu.", "I can't give the exact measure you asked for"
+OYUNCU_ISTAT = {"ok": True, "player": OYUNCU, "current_season": {}, "seasons": [],
+                "last_365": {"matches": 10, "minutes": 900, "goals": 2, "assists": 1, "squad_without_playing": 0, "source": "fotmob"}}
 BUL = {"ok": True, "total": 1, "players": [{"player_id": 1, "name": "Ali", "age": 20, "club": "X", "market_value_eur": 1000}]}
 
 
 def test_anlasilmayan_kelime_varsa_genel_cevaba_not_eklenir():
-    k = c("find_players", BUL, entities={"uncovered_words": ["maaliyeti"]})
-    assert cevapla(k, "tr", "santrafor bul")["text"].startswith(NOT_TR)
-    assert cevapla(k, "en", "find a striker")["text"].startswith(NOT_EN)
+    k = c("player_stats", OYUNCU_ISTAT, entities={"uncovered_words": ["maaliyeti"]})
+    assert cevapla(k, "tr", "istatistikleri")["text"].startswith(NOT_TR)
+    assert cevapla(k, "en", "stats")["text"].startswith(NOT_EN)
 
 
 def test_tum_kelimeler_anlasildiysa_not_yok():
@@ -580,7 +582,8 @@ def test_tum_kelimeler_anlasildiysa_not_yok():
 
 def test_oyuncu_listesi_istatistige_gore_siralanamaz_notu():
     k = c("find_players", BUL, entities={"uncovered_words": []})
-    assert cevapla(k, "tr", "en cok kilit pas atan genc oyuncular")["text"].startswith(NOT_TR)
+    t = cevapla(k, "tr", "en cok kilit pas atan genc oyuncular")["text"]
+    assert "Uygulayamadığım: gol şansı yaratma" in t and NOT_TR not in t
 
 
 def test_ozel_arac_cevabina_not_eklenmez():
@@ -773,10 +776,6 @@ def test_konu_cevaplandiysa_takim_sorusuna_not_yok():
     assert NOT_TR not in cevapla(c("team_analysis", r, entities={"aspects": ["xg"]}), "tr", "xg kac")["text"]
 
 
-OYUNCU_ISTAT = {"ok": True, "player": OYUNCU, "current_season": {}, "seasons": [],
-                "last_365": {"matches": 10, "minutes": 900, "goals": 2, "assists": 1, "squad_without_playing": 0, "source": "fotmob"}}
-
-
 def test_sayi_isteyen_soru_genel_oyuncu_ozetine_dustuyse_not():
     assert cevapla(c("player_stats", OYUNCU_ISTAT, entities={}), "tr", "kac korner kullandi")["text"].startswith(NOT_TR)
 
@@ -790,3 +789,109 @@ def test_takimda_oyuncu_soran_soruya_genel_ozette_not():
     k = c("team_analysis", _takim_genel(), entities={"aspects": []})
     assert cevapla(k, "tr", "en cok sut atan oyuncusu kim")["text"].startswith(NOT_TR)
     assert NOT_TR not in cevapla(k, "tr", "takimin hocasi kim")["text"]
+
+
+# ---------------- kör sınav 4: dürüst liste ----------------
+
+def _bul_k(params, kelime=(), soru="", dil="tr"):
+    k = c("find_players", BUL, entities={"uncovered_words": list(kelime)})
+    k["params"] = params
+    return cevapla(k, dil, soru)["text"]
+
+
+def test_liste_uygulanan_filtreleri_soyler():
+    t = _bul_k({"competitions": ["TUR2"], "age_max": 20, "max_value": 5_000_000, "position": "Attack",
+                "sub_positions": ["Left Winger", "Right Winger"], "regions": ["balkans"]})
+    assert "Uyguladığım filtreler:" in t and "TFF 1. Lig" in t and "20 yaş ve altı" in t and "5,0 mn €" in t
+    assert "sol kanat" in t and "sağ kanat" in t and "Balkan" in t and "Uygulayamadığım" not in t
+
+
+def test_liste_uygulanamayan_istegi_soyler():
+    t = _bul_k({"position": "Attack"}, ["maaliyeti", "dusuk"], "kilit pas atan")
+    assert "Uygulayamadığım: gol şansı yaratma, maaliyeti, dusuk" in t
+
+
+def test_liste_ingilizce_filtreler():
+    t = _bul_k({"age_max": 20, "competitions": ["TUR1"]}, ["xyz"], "", "en")
+    assert "Filters applied:" in t and "aged 20 or under" in t and "Not applied: xyz" in t
+
+
+def test_filtre_yoksa_uygulanan_satiri_yazilmaz():
+    assert "Uyguladığım" not in _bul_k({})
+
+
+def test_takip_edilmeyen_lig_cevabi():
+    k = {"status": "untracked_league", "intent": "find_players", "confidence": 0.9, "alternatives": [],
+         "entities": {"untracked_league": "Eredivisie"}, "tool": None, "result": None}
+    t = cevapla(k, "tr", "")["text"]
+    assert "Eredivisie takip ettiğimiz ligler arasında değil" in t and "liste" in t and "Süper Lig" in t
+    assert "Eredivisie isn't" in cevapla(k, "en", "")["text"]
+
+
+def test_liste_reddi_cevabi_nedenini_ve_cikisi_soyler():
+    k = {"status": "list_refused", "intent": "find_players", "confidence": 0.9, "alternatives": [], "tool": None, "result": None,
+         "entities": {"uncovered_words": ["gecise"], "filters": {"position": "Attack"}}}
+    t = cevapla(k, "tr", "en cok kilit pas atan")["text"]
+    assert "gol şansı yaratma" in t and "gecise" in t and "lig, yaş ya da bütçe" in t
+    assert "league, age or budget" in cevapla(k, "en", "")["text"]
+
+
+# ---------------- kör sınav 4: karşılaştırmada istenen sayı ----------------
+
+def _kiyas():
+    ist = lambda d: {"season": {"stats": {"recoveries": {"per90": d, "pct90": 80}}}}
+    return {"ok": True, "same_league": True, "pros_cons": {"pros": [], "cons": [], "basis": "percentile"},
+            "players": [{"id": 1, "name": "Rice", **ist(6.5)}, {"id": 2, "name": "Guendouzi", **ist(5.2)}]}
+
+
+def test_karsilastirma_sorulan_istatistigi_gosterir():
+    k = cevapla(c("compare_players", _kiyas(), entities={"uncovered_words": []}), "tr", "top kazanma sayilarini kiyasla")
+    assert {"label": "top kazanma", "detail": "Rice 6,50, Guendouzi 5,20 / 90 dk"} in k["items"] and NOT_TR not in k["text"]
+
+
+def test_karsilastirma_sorulan_istatistik_yoksa_not():
+    r = _kiyas()
+    r["players"][1]["season"] = None
+    assert cevapla(c("compare_players", r, entities={"uncovered_words": []}), "tr", "top kazanma kiyasla")["text"].startswith(NOT_TR)
+
+
+def test_olculemeyen_nitelik_varsa_not():
+    k = c("compare_players", _kiyas(), entities={"uncovered_words": []})
+    assert cevapla(k, "tr", "3 bolgede top kazanma kiyasla")["text"].startswith(NOT_TR)
+    assert cevapla(c("player_stats", OYUNCU_ISTAT, entities={}), "tr", "baski altinda pas istatistikleri")["text"].startswith(NOT_TR)
+
+
+def test_uzun_top_istatistigi_taninir():
+    from assistant.cevap import ISTENEN_STAT, istenenler
+
+    assert ["long_balls_accurate"] in istenenler("uzun degajlari", ISTENEN_STAT)
+    assert ["long_balls_accurate"] in istenenler("long balls", ISTENEN_STAT)
+
+
+# ---------------- kör sınav 4: sakatlıkta türe özel istek ----------------
+
+SAKAT = {"ok": True, "player": OYUNCU, "injuries": [], "current_injury": None, "injury_risk": None}
+
+
+@pytest.mark.parametrize("soru", ["yogun fikstur sakatlanma riski", "kacinci dakikadan sonra fiziksel dusus", "tekrarlama riski"])
+def test_sakatlik_ozel_istegine_not(soru):
+    assert cevapla(c("player_injuries", SAKAT, entities={}), "tr", soru)["text"].startswith(NOT_TR)
+
+
+def test_sakatlik_genel_sorusuna_not_yok():
+    assert NOT_TR not in cevapla(c("player_injuries", SAKAT, entities={}), "tr", "sakatlik riski ne")["text"]
+
+
+def test_gol_dokumu_bu_sezon_diye_yazar():
+    s = {"goals": 4, "non_penalty": 3, "penalty": 1, "first_team_goal": 1, "second_team_goal": 1, "score_changing": 2,
+         "equalizers": 1, "go_ahead": 1, "winners": 1, "unordered": 0}
+    r = {"ok": True, "player": OYUNCU, "since": "2026-08-01", "summary": s, "goals": [], "matches": 4, "current_season": True}
+    t = cevapla(c("player_goals", r), "tr", "")["text"]
+    assert "bu sezon 4 gol" in t and "1 öne geçiren" in t
+    assert "this season" in cevapla(c("player_goals", r), "en", "")["text"]
+
+
+def test_liste_takipsiz_ligi_uygulanamayan_sayar():
+    k = c("find_players", BUL, entities={"uncovered_words": [], "untracked_league": "Eredivisie"})
+    k["params"] = {"competitions": ["TUR1"]}
+    assert "Uygulayamadığım: Eredivisie" in cevapla(k, "tr", "")["text"]

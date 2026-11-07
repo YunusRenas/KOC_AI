@@ -374,3 +374,41 @@ def test_tam_oyuncu_adi_kulubu_gecer(cakisma_dizin):
 
 def test_kulup_olmayan_soyad_oyuncu_kalir(cakisma_dizin):
     assert [p["id"] for p in cikar("Guimaraes kaç gol attı", BUGUN).players] == [51]
+
+
+# ---------------- kör sınav 4 düzeltmeleri ----------------
+
+@pytest.mark.parametrize("metin, lig", [
+    ("Hollanda Eredivisie'de kanat oyuncuları", "Eredivisie"), ("Alt liglerde (TFF 2. Lig / 3. Lig) genç stoper", "TFF 2. Lig"),
+    ("tff 3. ligde oyuncular", "TFF 3. Lig"), ("Portekiz liginde stoper", "Portekiz ligi"), ("MLS'te oynayan", "MLS"),
+    ("suudi liginde forvet", "Suudi Arabistan ligi"),
+])
+def test_takip_edilmeyen_lig_tanınır(metin, lig):
+    assert _kural(metin).takipsiz_lig == lig
+
+
+@pytest.mark.parametrize("metin", ["Hollandalı stoper", "Portekizli kanat", "TFF 1. Lig'de oyuncular", "Süper Lig stoper",
+                                   "Abdullah kaç gol attı"])
+def test_takip_edilen_ya_da_uyruk_takipsiz_lig_degil(metin):
+    assert _kural(metin).takipsiz_lig is None
+
+
+@pytest.mark.parametrize("metin", ["genç stoper adayları", "gençler", "young strikers"])
+def test_genc_kelimesi_yas_filtresi(metin):
+    assert _kural(metin).filters["age_max"] == 23
+
+
+@pytest.mark.parametrize("metin", ["Gençlerbirliği nasıl oynuyor"])
+def test_genclerbirligi_yas_filtresi_degil(metin):
+    assert "age_max" not in _kural(metin).filters
+
+
+def test_acik_yas_genc_kelimesinden_once_gelir():
+    assert _kural("21 yaş altı genç stoper").filters["age_max"] == 20
+
+
+def test_ek_soyulunca_kismi_ad_kabul_edilmez(genis_dizin):
+    genis_dizin.oyuncular += [(60, "Abdulsamet Kayman", normalize("Abdulsamet Kayman"), None, None, 100_000)]
+    assert cikar("nasıl bir savunma kayması yapmalıyız", BUGUN).players == []
+    assert [p["id"] for p in cikar("Kaymanın golleri", BUGUN).players] == [60]
+    assert [p["id"] for p in cikar("osimenin golleri", BUGUN).players] == [3]     # yazım hatası + ek yine bulunur

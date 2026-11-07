@@ -160,8 +160,19 @@ def oyuncu_istatistik(g, v):
     son_yil = [m for m in maclar if m["date"] and m["date"] >= yil_once]
     oynadi = [m for m in son_yil if (m["minutes"] or 0) > 0]
 
+    # Sezon istatistiği sayfası son maçların gerisinde kalabiliyor: lig maçlarının toplamı da verilir
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT sum(minutes), sum(goals), sum(assists) FROM core.match_player_stats WHERE player_id = %s AND season = "
+                        "(SELECT max(season) FROM core.match_player_stats WHERE player_id = %s);", (pid, pid))
+            dk, gol, asist = cur.fetchone()
+    finally:
+        conn.close()
+    lig_sezonu = {"minutes": int(dk), "goals": int(gol or 0), "assists": int(asist or 0)} if dk else None
+
     return {
-        "ok": True, "player": _kimlik(p), "current_season": p["current_season"],
+        "ok": True, "player": _kimlik(p), "current_season": p["current_season"], "league_season": lig_sezonu,
         "last_365": {"matches": len(oynadi), "minutes": sum(m["minutes"] or 0 for m in oynadi),
                      "goals": sum(m["goals"] or 0 for m in oynadi), "assists": sum(m["assists"] or 0 for m in oynadi),
                      "squad_without_playing": len(son_yil) - len(oynadi), "source": "fotmob"},
@@ -263,6 +274,9 @@ def oyuncu_karsilastir(g, v):
 class BulGirdi(BaseModel):
     position: Pozisyon | None = None
     sub_positions: list[str] | None = None
+    sort_stat: str | None = None
+    sort_per90: bool = False
+    min_stat: float | None = None
     age_min: int | None = Field(None, ge=14, le=45)
     age_max: int | None = Field(None, ge=14, le=45)
     max_value: int | None = Field(None, ge=0)
@@ -451,6 +465,34 @@ def oyuncu_kartlari(g, v):
             "since": ilk.isoformat() if ilk else None, "until": son.isoformat() if son else None}
 
 
+def deger_ozeti(satirlar):
+    """satirlar: [(tarih, değer)] eskiden yeniye. En yüksek değer ve yalnız değerin değiştiği kayıtlar (yeniden eskiye, en çok 8)."""
+
+    satirlar = [(t, d) for t, d in satirlar if d is not None]
+    if not satirlar:
+        return {"peak": None, "changes": []}
+    tepe = max(satirlar, key=lambda s: s[1])
+    degisen = [s for i, s in enumerate(satirlar) if i == 0 or s[1] != satirlar[i - 1][1]]
+    return {"peak": {"date": tepe[0].isoformat(), "value": tepe[1]},
+            "changes": [{"date": t.isoformat(), "value": d} for t, d in reversed(degisen)][:8]}
+
+
+@arac("player_value_history", OyuncuGirdi)
+@_cozumlu
+def oyuncu_deger_gecmisi(g, v):
+    """Piyasa değerinin zaman içindeki değişimi: şu anki değer, en yüksek değer, değişim kayıtları."""
+
+    pid = oyuncu_coz(g.player, g.club, v)
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT date, value_eur FROM core.player_market_values WHERE player_id = %s ORDER BY date;", (pid,))
+            satirlar = cur.fetchall()
+    finally:
+        conn.close()
+    return {"ok": True, "player": _kimlik(_profil(pid)), **deger_ozeti(satirlar)}
+
+
 @arac("player_positions", OyuncuGirdi)
 @_cozumlu
 def oyuncu_mevkileri(g, v):
@@ -492,13 +534,13 @@ def oyuncu_transferleri(g, v):
 
 
 class TakimOlcumGirdi(KulupGirdi):
-    metrics: list[Literal["record", "rank", "shots", "fouls", "cards", "comebacks", "possession", "xg"]] = Field(default_factory=list)
+    metrics: list[Literal["record", "rank", "shots", "fouls", "cards", "comebacks", "possession", "xg", "results", "defense", "attack"]] = Field(default_factory=list)
     last: int | None = Field(None, ge=1, le=60, description="Son N maç; verilmezse ve sezon da yoksa 10")
     season: Literal["current", "previous"] | None = None
     venue: Literal["home", "away", "both"] | None = None
 
 
-_MAC_ALANLARI = ("source", "match_id", "team_ref", "opponent_ref", "date", "season", "competition_ref", "is_home",
+_MAC_ALANLARI = ("source", "match_id", "team_ref", "opponent_ref", "opponent_name", "date", "season", "competition_ref", "is_home",
                  "goals_for", "goals_against", "xg_for", "xg_against", "shots_for", "shots_against", "possession")
 
 
@@ -563,7 +605,136 @@ def takim_olcumu(g, v):
                        "season_label": sezon_etiketi(sezon, lig) if sezon is not None else None, "venue": g.venue}}
     if g.venue == "both":
         sonuc["home"], sonuc["away"] = ozet([m for m in maclar if m["is_home"]]), ozet([m for m in maclar if not m["is_home"]])
+    if "results" in g.metrics:
+        sonuc["matches"] = [{"date": m["date"].isoformat(), "opponent": m["opponent_name"], "is_home": bool(m["is_home"]),
+                             "gf": int(m["goals_for"]), "ga": int(m["goals_against"])} for m in maclar[:15]]
     return sonuc
+
+
+class IkiTakimGirdi(BaseModel):
+    club_a: int | str
+    club_b: int | str
+    last: int = Field(5, ge=1, le=20)
+
+
+def _kulup_adi(cur, kid):
+    from opponent_routes import gorunen_ad
+
+    cur.execute(f"SELECT {gorunen_ad('cl.id', 'cl.name')} FROM core.clubs cl WHERE cl.id = %s;", (kid,))
+    satir = cur.fetchone()
+    return satir[0] if satir else None
+
+
+@arac("team_h2h", IkiTakimGirdi)
+@_cozumlu
+def takimlar_arasi(g, v):
+    """İki takımın aralarında oynadığı son maçlar: sonuçlar ve galibiyet dağılımı."""
+
+    a, b = kulup_coz(g.club_a, v), kulup_coz(g.club_b, v)
+    if a == b:
+        return {"ok": False, "reason": "same_team"}
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            ad_a, ad_b = _kulup_adi(cur, a), _kulup_adi(cur, b)
+            cur.execute("SELECT date, is_home, goals_for, goals_against, competition_ref FROM core.team_matches "
+                        "WHERE club_id = %s AND opponent_club_id = %s AND goals_for IS NOT NULL AND goals_against IS NOT NULL "
+                        "ORDER BY date DESC LIMIT %s;", (a, b, g.last))
+            satirlar = cur.fetchall()
+    finally:
+        conn.close()
+    maclar = [{"date": t.isoformat(), "home": ad_a if ev else ad_b, "away": ad_b if ev else ad_a,
+               "home_goals": int(ag if ev else yg), "away_goals": int(yg if ev else ag), "competition": lig}
+              for t, ev, ag, yg, lig in satirlar]
+    return {"ok": True, "club_a": {"id": a, "name": ad_a}, "club_b": {"id": b, "name": ad_b}, "matches": maclar,
+            "wins_a": sum(s[2] > s[3] for s in satirlar), "draws": sum(s[2] == s[3] for s in satirlar),
+            "wins_b": sum(s[2] < s[3] for s in satirlar)}
+
+
+class IkiTakimKiyasGirdi(BaseModel):
+    club_a: int | str
+    club_b: int | str
+
+
+@arac("team_compare", IkiTakimKiyasGirdi)
+@_cozumlu
+def takimlari_karsilastir(g, v):
+    """İki takımın bu sezonki lig sayıları yan yana: puan, gol, xG, şut, topa sahip olma."""
+
+    a, b = kulup_coz(g.club_a, v), kulup_coz(g.club_b, v)
+    if a == b:
+        return {"ok": False, "reason": "same_team"}
+    oa = takim_olcumu(TakimOlcumGirdi(club=a, metrics=["record"], season="current"))
+    ob = takim_olcumu(TakimOlcumGirdi(club=b, metrics=["record"], season="current"))
+    if not (oa.get("ok") and ob.get("ok")):
+        return {"ok": False, "reason": "no_data", "detail": "no_team_matches"}
+    return {"ok": True, "season_label": oa["scope"]["season_label"], "a": oa, "b": ob}
+
+
+LIDER_SUTUNLARI = {"goals", "assists", "total_shots", "fouls", "minutes", "chances_created", "tackles", "xg", "xa", "recoveries", "touches_opp_box"}
+ORTALAMA_EN_AZ_DAKIKA = 180
+
+
+def lider_satirlari(satirlar, metric, adet=5):
+    """satirlar: [(ad, maç, dakika, değer)]. Ortalama ölçütte (reyting) çok az oynayan öne geçmesin; toplamda 0 liste dışı."""
+
+    if metric == "rating":
+        secilen = [s for s in satirlar if s[3] is not None and (s[2] or 0) >= ORTALAMA_EN_AZ_DAKIKA]
+    else:
+        secilen = [s for s in satirlar if s[3]]
+    secilen = sorted(secilen, key=lambda s: s[3], reverse=True)[:adet]
+    return [{"name": a, "matches": int(n), "minutes": int(d or 0), "value": round(float(x), 2)} for a, n, d, x in secilen]
+
+
+class LiderGirdi(KulupGirdi):
+    metric: str
+
+
+@arac("team_leaders", LiderGirdi)
+@_cozumlu
+def takim_liderleri(g, v):
+    """Takımın bu sezon lig maçlarında bir ölçütte en önde olan oyuncuları (gol, asist, şut, faul, dakika, kart, sakatlık...)."""
+
+    from players_v2_routes import sezon_etiketi
+
+    kid = kulup_coz(g.club, v)
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            ad = _kulup_adi(cur, kid)
+            cur.execute("SELECT season, competition_ref FROM core.match_player_stats WHERE club_id = %s "
+                        "ORDER BY season DESC, date DESC LIMIT 1;", (kid,))
+            satir = cur.fetchone()
+            sezon, lig = satir if satir else (None, None)
+            if g.metric == "injuries":              # son 3 yıl, şu anki kadro
+                cur.execute("SELECT p.name, count(*), coalesce(sum(i.days_out), 0), count(*) FROM core.player_injuries i "
+                            "JOIN core.players p ON p.id = i.player_id WHERE p.current_club_id = %s AND p.is_active "
+                            "AND i.date_from >= current_date - 1095 AND i.category <> 'illness' GROUP BY p.name;", (kid,))
+                satirlar = cur.fetchall()
+            elif sezon is None:
+                satirlar = []
+            elif g.metric == "cards":
+                # player_matches takım kodu 'fotmob:<id>', team_matches 'fm:<id>': eşleşme kulübün FotMob kimliğiyle
+                cur.execute("SELECT p.name, count(*), sum(pm.minutes), sum(pm.yellow_cards) + sum(pm.red_cards) FROM core.player_matches pm "
+                            "JOIN core.clubs cl ON pm.team_ref = 'fotmob:' || cl.fotmob_id "
+                            "JOIN core.team_matches t ON t.source = pm.source AND t.match_id = pm.match_id AND t.club_id = cl.id "
+                            "JOIN core.players p ON p.id = pm.player_id WHERE cl.id = %s AND t.season = %s AND pm.minutes > 0 GROUP BY p.name;",
+                            (kid, sezon))
+                satirlar = cur.fetchall()
+            elif g.metric == "rating":
+                cur.execute("SELECT name, count(*), sum(minutes), avg(rating) FROM core.match_player_stats "
+                            "WHERE club_id = %s AND season = %s AND minutes > 0 GROUP BY name;", (kid, sezon))
+                satirlar = cur.fetchall()
+            elif g.metric in LIDER_SUTUNLARI:       # sütun adı sabit kümeden, kullanıcı girdisi değil
+                cur.execute(f"SELECT name, count(*), sum(minutes), sum({g.metric}) FROM core.match_player_stats "
+                            "WHERE club_id = %s AND season = %s AND minutes > 0 GROUP BY name;", (kid, sezon))
+                satirlar = cur.fetchall()
+            else:
+                satirlar = []
+    finally:
+        conn.close()
+    return {"ok": True, "club": {"id": kid, "name": ad}, "metric": g.metric, "leaders": lider_satirlari(satirlar, g.metric),
+            "season_label": sezon_etiketi(sezon, lig) if sezon is not None and g.metric != "injuries" else None}
 
 
 @arac("team_box_touches", TakimGirdi)
@@ -688,7 +859,13 @@ def mac_tahmini(g, v):
     ev, dep = kulup_coz(g.home, v), kulup_coz(g.away, v)
     if ev == dep:
         return {"ok": False, "reason": "same_team"}
-    return predict_match(home=ev, away=dep)
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            adlar = {"home_name": _kulup_adi(cur, ev), "away_name": _kulup_adi(cur, dep)}
+    finally:
+        conn.close()
+    return {**predict_match(home=ev, away=dep), **adlar}
 
 
 # ---------------- izleme listesi ----------------

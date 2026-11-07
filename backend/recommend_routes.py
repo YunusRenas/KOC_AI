@@ -26,6 +26,9 @@ class Agirliklar(BaseModel):
 class OneriIstegi(BaseModel):
     position: Pozisyon | None = None
     sub_positions: list[str] | None = Field(None, description="Transfermarkt alt pozisyonları, ör. ['Left-Back']")
+    sort_stat: str | None = Field(None, description="Bu sezon istatistiğine göre sırala (FotMob anahtarı); yoksa genel puan")
+    sort_per90: bool = Field(False, description="Toplam yerine 90 dakika başına")
+    min_stat: float | None = Field(None, description="sort_stat için alt sınır")
     age_min: int | None = Field(None, ge=14, le=45)
     age_max: int | None = Field(None, ge=14, le=45)
     max_value: int | None = Field(None, ge=0, description="En yüksek piyasa değeri (€)")
@@ -80,7 +83,7 @@ def _havuz(istek):
                r.p_injury_365,
                CASE WHEN {POTANSIYEL_GUNCEL} THEN pt.percentile END AS potential_pct,
                CASE WHEN {POTANSIYEL_GUNCEL} THEN round(p.market_value_eur * pt.growth_factor) END AS value_2y_eur,
-               ro.role, s.stats, s.minutes AS fm_minutes, pr12.minutes AS m12_minutes
+               ro.role, s.stats, s.minutes AS fm_minutes, pr12.minutes AS m12_minutes, pr12.stats AS m12_stats
         FROM core.players p
         LEFT JOIN core.clubs cl ON cl.id = p.current_club_id
         LEFT JOIN core.competitions c ON c.key = cl.competition_key
@@ -107,6 +110,57 @@ def _sorgu_df(sorgu, params):
             return pd.DataFrame(cur.fetchall())
     finally:
         conn.close()
+
+
+# Sezon istatistiği yoksa (TFF 1. Lig) 12 aylık maç profili: sezon anahtarı → profil anahtarı
+M12_KARSILIK = {"chances_created": "chances_created", "shots": "total_shots", "expected_goals": "xg", "expected_assists": "xa",
+                "touches_opp_box": "touches_opp_box", "recoveries": "recoveries", "interceptions": "interceptions",
+                "matchstats.headers.tackles": "tackles", "fouls": "fouls", "saves": "saves", "long_balls_accurate": "long_balls",
+                "dribbles_succeeded": "dribbles", "aerials_won_percent": "aerial_duels", "successful_passes_accuracy": "passes"}
+
+
+def stat_degeri(stats, anahtar, per90=False, m12=None, m12_dakika=None):
+    """Oyuncunun sıralama değeri; yüzde ve reyting olduğu gibi, diğerleri toplam ya da 90 dk başına. Veri yoksa None."""
+
+    yuzdeli = "accuracy" in anahtar or "percent" in anahtar
+    x = (stats or {}).get(anahtar)
+    if x:
+        deger = x.get("value") if (yuzdeli or anahtar == "rating" or not per90) else x.get("per90")
+        if deger is not None:
+            return float(deger)
+    y = (m12 or {}).get(M12_KARSILIK.get(anahtar))
+    if not y:
+        return None
+    if yuzdeli:
+        return y.get("pct")
+    if y.get("p90") is None:
+        return None
+    return float(y["p90"]) if per90 else round(float(y["p90"]) * float(m12_dakika or 0) / 90, 1)
+
+
+SIRALAMA_EN_AZ_DAKIKA = 270      # oran ve ortalamalarda: birkaç dakikalık %100 ya da 8,1 reyting sıralamayı bozmasın
+
+
+def oranli_olcut(anahtar, per90):
+    """Yüzde, reyting ya da 90 dk başına: az süreyle yanıltıcı olabilir. Toplamlar (gol sayısı) için süre şartı gerekmez."""
+
+    return per90 or anahtar == "rating" or "accuracy" in anahtar or "percent" in anahtar
+
+
+def yeterli_sure(havuz, anahtar, per90):
+    if not oranli_olcut(anahtar, per90):
+        return pd.Series(True, index=havuz.index)
+    sure = havuz.fm_minutes.astype(float).fillna(havuz.m12_minutes.astype(float))
+    return sure >= SIRALAMA_EN_AZ_DAKIKA
+
+
+def stat_sutunu(havuz, anahtar, per90):
+    """Havuzun sıralama değerleri. Sezon verisi ile 12 aylık tahmin aynı birim değil: kimsede sezon verisi yoksa 12 aya düşülür."""
+
+    sezonluk = [stat_degeri(s, anahtar, per90) for s in havuz.stats]
+    if any(d is not None for d in sezonluk):
+        return sezonluk
+    return [stat_degeri(None, anahtar, per90, m, d) for m, d in zip(havuz.m12_stats, havuz.m12_minutes)]
 
 
 def dakika_tamamla(havuz):
@@ -153,6 +207,12 @@ def recommend(istek: OneriIstegi):
     if benzerlik is not None:
         havuz = havuz[havuz.player_id.isin(benzerlik)]
 
+    if istek.sort_stat and not havuz.empty:
+        havuz = havuz.assign(stat_value=stat_sutunu(havuz, istek.sort_stat, istek.sort_per90))
+        havuz = havuz[havuz.stat_value.notna() & yeterli_sure(havuz, istek.sort_stat, istek.sort_per90)]
+        if istek.min_stat is not None:
+            havuz = havuz[havuz.stat_value >= istek.min_stat]
+
     if havuz.empty:
         return {"ok": True, "total": 0, "players": []}
 
@@ -160,6 +220,8 @@ def recommend(istek: OneriIstegi):
         havuz[sutun] = pd.to_numeric(havuz[sutun], errors="coerce").astype(float)
 
     puanli = puanla(bilesenler(havuz), istek.weights.model_dump(), benzerlik).sort_values("score", ascending=False)
+    if istek.sort_stat:
+        puanli = puanli.sort_values(["stat_value", "score"], ascending=False)
     ust = puanli.head(istek.limit)
 
     oyuncular = []
@@ -176,6 +238,7 @@ def recommend(istek: OneriIstegi):
             "components": {k: (None if pd.isna(r.get(f"c_{k}")) else round(float(r[f"c_{k}"]), 3))
                            for k in ["performance", "value", "potential", "risk", "similarity"] if f"c_{k}" in r},
             "reasons": nedenler(r),
+            "stat_value": None if pd.isna(r.get("stat_value")) else float(r["stat_value"]),
         })
 
     return {"ok": True, "total": int(len(puanli)), "players": oyuncular}

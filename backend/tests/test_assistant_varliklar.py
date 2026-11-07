@@ -412,3 +412,26 @@ def test_ek_soyulunca_kismi_ad_kabul_edilmez(genis_dizin):
     assert cikar("nasıl bir savunma kayması yapmalıyız", BUGUN).players == []
     assert [p["id"] for p in cikar("Kaymanın golleri", BUGUN).players] == [60]
     assert [p["id"] for p in cikar("osimenin golleri", BUGUN).players] == [3]     # yazım hatası + ek yine bulunur
+
+
+# ---------------- kör sınav 5 düzeltmeleri ----------------
+
+@pytest.mark.parametrize("metin", ["bonservisi elinde olan sol kanat", "bonservisi kendi elinde oyuncular", "kendi bonservisine sahip stoper"])
+def test_bonservisi_elinde_sozlesme_filtresi(metin):
+    assert _kural(metin).filters["contract_until_max"] == date(2027, 6, 30)
+
+
+@pytest.mark.parametrize("metin", ["central defenders", "central defender", "centre defenders"])
+def test_ingilizce_stoper(metin):
+    f = _kural(metin).filters
+    assert f["position"] == "Defender" and f["sub_positions"] == ["Centre-Back"]
+
+
+@pytest.mark.parametrize("metin", ["top 5 liglerinde oyuncular", "top 5 leagues", "top 5 te oynayan", "avrupa top 5"])
+def test_top_5_lig_bolgesi(metin):
+    assert _kural(metin).filters["regions"] == ["top5"]
+
+
+@pytest.mark.parametrize("metin", ["rank the top 5 U23 central defenders in Serie A", "bana top 5 stoper listele"])
+def test_siralama_ifadesi_top_5_bolge_degil(metin):
+    assert "regions" not in _kural(metin).filters

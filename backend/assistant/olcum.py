@@ -80,6 +80,7 @@ def olcum_ozeti(maclar, faul=None, kart=None, gol=None):
 
     return {
         "matches": len(maclar), "w": w, "d": d, "l": len(maclar) - w - d, "points": 3 * w + d,
+        "clean_sheets": sum(m["goals_against"] == 0 for m in maclar),
         "goals_for": int(sum(m["goals_for"] for m in maclar)), "goals_against": int(sum(m["goals_against"] for m in maclar)),
         "xg_for_avg": _ortalama(xg), "xg_against_avg": _ortalama(xg_rakip), "xg_matches": len(xg),
         "shots_for_total": int(sum(sut)) if sut else None, "shots_for_avg": _ortalama(sut, 1),

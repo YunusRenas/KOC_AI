@@ -222,3 +222,11 @@ def test_transfer_arayan_soru_kadro_ici_degil(soru):
     from assistant.konu import kadro_ici_soru
 
     assert not kadro_ici_soru(soru)
+
+
+@pytest.mark.parametrize("soru", ["skoru kilitleyen veya galibiyeti getiren golu", "galibiyeti getiren gol", "maci kazandiran gol",
+                                  "kazandiran gol sayisi"])
+def test_gol_baglami_baska_ifadeler(soru):
+    from assistant.konu import oyuncu_olcum_konusu
+
+    assert oyuncu_olcum_konusu(soru) == "gol_baglam"

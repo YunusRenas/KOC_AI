@@ -27,6 +27,7 @@ DIZIN_OMRU = 3600            # saniye
 # geçer; olmayan bir oyuncu için "icardi"→Picard (0,83) gibi yanlış eşleşmeler elenir.
 ESIK = 0.85
 YAKIN = 0.015                # en iyi adaya bu kadar yakın olanlar "eşit" sayılır
+SOYAD_PAYI = 0.025           # soyad eki (+0,02) kadar geride ama çok daha tanınmış aday varsayılır: "vinicius" → Vinicius Jr, Carlos Vinícius değil
 TANINMISLIK_KATI = 3.0
 # Kelime başı eşleşmesi için sorgunun adın en az ne kadarı olması gerekir. Kulüpte gevşek: "sivas" → sivasspor.
 # Oyuncuda sıkı: "belli" → Bellingham, "asagi" → Asagidigbi olmasın; "akturk" → Aktürkoğlu kalsın.
@@ -193,6 +194,10 @@ def _sec(adaylar, oncelikli=None):
 
     adaylar.sort(key=lambda a: (a.score, a.value), reverse=True)
     en_iyi = adaylar[0].score
+    yakin = [a for a in adaylar if a.score >= en_iyi - SOYAD_PAYI]
+    taninmis = max(yakin, key=lambda a: a.value)
+    if taninmis is not adaylar[0] and taninmis.score < en_iyi - YAKIN and taninmis.value >= TANINMISLIK_KATI * max(adaylar[0].value, 1):
+        return Sonuc("ok", taninmis, yakin[:5], assumed=True)
     esit = [a for a in adaylar if a.score >= en_iyi - YAKIN]
 
     if len(esit) == 1:

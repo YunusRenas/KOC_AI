@@ -509,7 +509,7 @@ def test_yalniz_mevki_ve_karsilanamayan_istekte_liste_verilmez(monkeypatch):
 
 
 def test_yalniz_mevki_ve_istatistik_isteginde_liste_verilmez(monkeypatch):
-    x = v(filters={"position": "Midfield"}, masked="en cok kilit pas atan orta saha")
+    x = v(filters={"position": "Midfield"}, masked="kilit pas atan orta saha")
     c = _sor_sahte(monkeypatch, "find_players", x).sor("x")
     assert c.status == "list_refused"
 
@@ -525,3 +525,44 @@ def test_kadro_ici_soruda_niyet_taktige_duzelir(monkeypatch):
     a = _sor_sahte(monkeypatch, "find_players", x, lambda *k: {"ok": True, "mode": "lineup"})
     c = a.sor("x", {"my_club_id": 1})
     assert c.tool == "tactics" and c.intent == "tactical_advice"
+
+
+# ---------------- kör sınav 5: ilgisiz taktik önerisi ----------------
+
+def _taktik_v(masked, **kw):
+    return v(masked=masked, **kw)
+
+
+def test_senaryo_sorusunda_kural_yoksa_siradaki_rakip_onerileri_dokulmez(monkeypatch):
+    x = _taktik_v("takimin geriden cikarken pas kayiplarini engellemek icin")
+    a = _sor_sahte(monkeypatch, "tactical_advice", x)
+    monkeypatch.setattr(a, "kapsanmayan_kelimeler", lambda m: ["kayiplarini"])
+    c = a.sor("x", {"my_club_id": 1})
+    assert c.status == "no_rule" and c.tool is None
+
+
+@pytest.mark.parametrize("masked, kw, baglam", [
+    ("rakibe karsi kayiplarini nasil", {}, {"my_club_id": 1}),
+    ("next opponent kayiplarini", {}, {"my_club_id": 1}),
+    ("baski nasil kayiplarini", {"tactic_topic": "baski"}, {"my_club_id": 1}),
+    ("KULUPADI kayiplarini", {"kulupler": [7]}, {"my_club_id": 1}),
+    ("nasil kayiplarini", {}, {"my_club_id": 1, "club_id": 7}),     # açık sayfadaki rakip
+])
+def test_rakip_ya_da_konu_belliyse_oneri_verilir(monkeypatch, masked, kw, baglam):
+    x = _taktik_v(masked, **kw)
+    a = _sor_sahte(monkeypatch, "tactical_advice", x, lambda *k: {"ok": True, "kisa_liste": []})
+    monkeypatch.setattr(a, "kapsanmayan_kelimeler", lambda m: ["kayiplarini"])
+    assert a.sor("x", baglam).tool == "tactics"
+
+
+def test_anlasilmayan_kelime_yoksa_siradaki_rakip_onerileri_verilir(monkeypatch):
+    a = _sor_sahte(monkeypatch, "tactical_advice", _taktik_v("nasil bir taktikle cikmaliyiz"), lambda *k: {"ok": True, "kisa_liste": []})
+    monkeypatch.setattr(a, "kapsanmayan_kelimeler", lambda m: [])
+    assert a.sor("x", {"my_club_id": 1}).tool == "tactics"
+
+
+@pytest.mark.parametrize("metin", ["gol sansi yaratan", "rank by total aerial duels won per 90 minutes"])
+def test_kapsanmayan_sik_kelimeler(metin):
+    from assistant.asistan import kapsanmayan_kelimeler
+
+    assert kapsanmayan_kelimeler(metin) == []

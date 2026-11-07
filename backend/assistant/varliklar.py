@@ -30,6 +30,8 @@ POZISYON = {
     # ifade → (pozisyon grubu, Transfermarkt alt pozisyonu ya da alt pozisyonları)
     "kaleci": ("Goalkeeper", None), "goalkeeper": ("Goalkeeper", None), "keeper": ("Goalkeeper", None),
     "stoper": ("Defender", "Centre-Back"), "centre back": ("Defender", "Centre-Back"),
+    "central defender": ("Defender", "Centre-Back"), "centre defender": ("Defender", "Centre-Back"),
+    "center defender": ("Defender", "Centre-Back"),
     "center back": ("Defender", "Centre-Back"), "defans": ("Defender", None), "defender": ("Defender", None),
     "sol bek": ("Defender", "Left-Back"), "left back": ("Defender", "Left-Back"),
     "sag bek": ("Defender", "Right-Back"), "right back": ("Defender", "Right-Back"),
@@ -60,6 +62,7 @@ BOLGE = {
 
 LIG = {
     "super lig": "TUR1", "tff 1 lig": "TUR2", "turkiye 1 lig": "TUR2",
+    "almanya 2": "GER2", "ispanya 2": "ESP2", "italya 2": "ITA2", "fransa 2": "FRA2", "ingiltere 2": "ENG2",
     "premier lig": "ENG1", "premier league": "ENG1", "ingiltere": "ENG1", "championship": "ENG2",
     "la liga": "ESP1", "laliga": "ESP1", "ispanya": "ESP1", "segunda": "ESP2", "laliga2": "ESP2",
     "serie a": "ITA1", "italya": "ITA1", "serie b": "ITA2",
@@ -289,6 +292,9 @@ def kurallar(norm, v, bugun=None):
     for m in re.finditer(r"\b1d(\d{2})\b(?:\s*(?:m|metre))?|\b(1\d{2})\s*cm\b", norm):
         v.filters["min_height_cm"] = 100 + int(m.group(1)) if m.group(1) else int(m.group(2))
         norm = _kaldir(norm, *m.span())
+    for m in re.finditer(r"\bboy\w*\s+(1\d{2})\b|\b(1[5-9]\d|20\d|21\d)\s*(?:cm\s*)?(?:ve\s+)?(?:ustu\w*|uzeri\w*)\b", norm):
+        v.filters["min_height_cm"] = int(m.group(1) or m.group(2))
+        norm = _kaldir(norm, *m.span())
     if re.search(r"\buzun boylu|\btall\b|fiziksel olarak guclu|fiziksel guc|physically strong", norm):
         v.filters.setdefault("min_height_cm", 185)
 
@@ -310,6 +316,7 @@ def kurallar(norm, v, bugun=None):
 
     # Bonservissiz / sözleşmesi biten
     if re.search(r"bonservis\w*\s*olmayan|bonservissiz|serbest oyuncu"
+                 r"|bonservis\w* (?:kendi )?elinde|kendi bonservis\w*"
                  r"|sozlesmesi (?!ne zaman)(?:[a-z]+ ){0,3}?(?:biten|bitecek|bitiyor|bitmek uzere|dolan|dolacak|doluyor)"
                  r"|free agent|out of contract|expiring contract|contract (?:expir|end)\w*", norm):
         v.filters["contract_until_max"] = _sezon_sonu(bugun)
@@ -322,9 +329,11 @@ def kurallar(norm, v, bugun=None):
     # Sözlüklü ifadeler; bölge ligden önce ("avrupanın 1. ligleri" Türkiye 1. Lig sanılmasın)
     for sozluk, hedef in ((POZISYON, "position"), (BOLGE, "regions"), (LIG, "competitions"), (AYAK, "foot")):
         for anahtar in sorted(sozluk, key=len, reverse=True):
-            # "bek" mevkii "beklenti" / "bekliyor" değil
-            for m in re.finditer(r"\bbek(?!lent|liy|ley|led|lem|les)\w*" if anahtar == "bek"
-                                 else rf"\b{re.escape(anahtar)}\w*", norm):
+            # "bek" mevkii "beklenti" / "bekliyor" değil; "top 5" yalnız lig anlamında ("rank the top 5 stoper" değil)
+            desen = (r"\bbek(?!lent|liy|ley|led|lem|les)\w*" if anahtar == "bek"
+                     else rf"\b{re.escape(anahtar)}\b(?= (?:lig|league|te\b|de\b|ta\b|da\b)|\s*$)" if anahtar in ("top 5", "top five")
+                     else rf"\b{re.escape(anahtar)}\w*")
+            for m in re.finditer(desen, norm):
                 deger = sozluk[anahtar]
                 if hedef == "position":
                     v.filters.setdefault("position", deger[0])
@@ -354,6 +363,8 @@ def kurallar(norm, v, bugun=None):
             v.aspects.append(KONU[anahtar])
     if re.search(CEZA_SAHASI, norm) and re.search(TOPLA_BULUSMA, norm):
         v.aspects.append("box_touches")
+    if v.filters.get("foot") and "foot" not in v.aspects:
+        v.aspects.append("foot")
     if re.search(EV_DEPLASMAN, norm):
         v.aspects.append("home_away")
 

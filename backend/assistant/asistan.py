@@ -15,8 +15,9 @@ from dataclasses import asdict, dataclass, field
 from rapidfuzz import fuzz, process
 
 from assistant.araclar import calistir
+from assistant.cozumle import normalize
 from assistant.cevap import ISTENEN_STAT, istenenler, sezona_dus
-from assistant.konu import (donem_secimi, kadro_ici_soru, oyuncu_konusu, oyuncu_olcum_konusu, saha_secimi, takim_konusu, takim_olcutleri,
+from assistant.konu import (donem_secimi, iki_takim_sorusu, kadro_ici_soru, lider_olcutu, liste_limiti, liste_olcutu, oyuncu_konusu, oyuncu_olcum_konusu, saha_secimi, takim_konusu, takim_olcutleri,
                            takimda_oyuncu_soruluyor, xg_soruluyor)
 from assistant.veri_uret import bilinen_kelimeler
 from assistant.varliklar import _EKLER, KULUP_ETIKETI, OYUNCU_ETIKETI, SOZLUK, cikar, ek_soy, sozlukte
@@ -29,17 +30,21 @@ KULUP_NIYETLERI = {"team_analysis", "next_match"}
 # Karşılaştırma, oyuncu bulma, tahmin, taktik gibi başka iş soran niyetlere dokunulmaz.
 OLCUME_DONEN_NIYETLER = {"out_of_scope", "player_stats", "player_profile", "player_goals", "player_injuries", "team_analysis"}
 OYUNCU_OLCUM_ARACI = {"kart": "player_cards", "mevki": "player_positions", "transfer": "player_transfers",
-                      "sakatlik": "player_injuries", "gol_baglam": "player_goals"}
+                      "sakatlik": "player_injuries", "gol_baglam": "player_goals", "deger": "player_value_history"}
+KENDI_TAKIM = re.compile(r"\bkadro(?:m|muz)\w*|\btakimim\w*|\bbizim\b|\bour (?:team|squad)\b|\bmy (?:team|squad)\b")
+TAHMIN_ISTEGI = re.compile(r"\bihtimal\w*|\bolasilik\w*|\bkazan\w*|\btahmin\w*|\bchance\w*|\bprobab\w*|\bpredict\w*|\bwho will\b")
+RAKIP_ANILDI = re.compile(r"\brakip\w*|\brakib\w*|\bopponent\w*|\bsiradaki\b|\bkarsi(?:miz|sin)\w*|\bnext (?:match|game)\b")
 TAKIPSIZ_LIG_NIYETLERI = {"find_players", "team_analysis", "out_of_scope"}
 # Bu parametreler listeyi anlamlı daraltır; yalnız mevki binlerce oyuncu döker
-MEVKI_FILTRELERI = {"position", "sub_positions"}
+MEVKI_FILTRELERI = {"position", "sub_positions", "limit"}
 
 _UCUZ = re.compile(r"\b(ucuz\w*|cheap\w*|daha az|uygun fiyat\w*|butce\w*|budget)\b")
 _BIZ = re.compile(r"\b(biz|bizim|takimim\w*|takimimiz\w*|we|us|our)\b")
 
 # Ad olmaya aday sayılmayan sık çekim kökleri (edilgen ve yeterlilik): "atılan", "yapılan", "alınabilecek"
 SIK_KOKLER = {"atil", "yapil", "alin", "alinabil", "yapilabil", "saglayabil", "bulus", "sayi", "nokta", "uret", "gir",
-              "faul", "foul", "kart", "card"}
+              "faul", "foul", "kart", "card", "yarat", "rank", "by", "total", "aerial", "duel", "duels", "per", "minutes", "won",
+              "gor", "sahib", "sahip", "record", "home", "away", "uzer", "uzeri", "ust", "ustu", "kartli"}
 YAZIM_ESIK = 88             # "fizisel" → fiziksel (93); "kademe", "efor" sözlükteki hiçbir kelimeye bu kadar yakın değil
 
 _tahminci, _kilit = None, threading.Lock()
@@ -155,6 +160,9 @@ def _takim_olcumu(v, norm, kulup):
     if takimda_oyuncu_soruluyor(norm):              # "en çok şut atan oyuncusu": takım toplamı cevap değil
         return None
     olcutler = takim_olcutleri(norm)
+    # "hangi kanattan hücum ediyor": asıl soru kanat; hücum/savunma kelimesi tek başına ölçüm değil
+    if takim_konusu(norm) and set(olcutler) <= {"attack", "defense"}:
+        olcutler = []
     donem, saha = donem_secimi(norm), saha_secimi(norm)
     if xg_soruluyor(norm) and (donem or saha):      # dönem ya da saha yoksa genel takım cevabı xG'yi zaten veriyor
         olcutler = olcutler + ["xg"]
@@ -181,6 +189,26 @@ def karar(niyet, v, norm, baglam):
     """Niyet + varlıklar → (araç, parametreler) ya da (None, eksik varlık)."""
 
     oyuncular, kulupler = _oyuncu_listesi(v, baglam), _kulup_listesi(v, baglam)
+
+    # İki takım: geçmiş maçlar ya da karşılaştırma tahmin değildir
+    if len(v.clubs) >= 2 and niyet in {"predict_match", "team_analysis", "out_of_scope", "compare_players"}:
+        tur = iki_takim_sorusu(norm)
+        a, b = v.clubs[0]["id"], v.clubs[1]["id"]
+        if tur == "h2h":
+            return "team_h2h", {"club_a": a, "club_b": b, "last": v.last_n or 5}
+        if tur == "compare":
+            return "team_compare", {"club_a": a, "club_b": b}
+
+    # "Sıradaki maçı kazanma ihtimalimiz": kendi maçımız; next_match cevabı tahmini de ekler
+    if niyet == "predict_match" and len(v.clubs) < 2 and baglam.get("my_club_id") and re.search(r"\bsonraki\b|\bsiradaki\b|\bnext\b", norm):
+        return "next_match", {"club": baglam["my_club_id"]}
+
+    # "Fenerbahçe'nin en çok gol atan oyuncusu"
+    if niyet in OLCUME_DONEN_NIYETLER | {"find_players"} and not v.players and takimda_oyuncu_soruluyor(norm) and (m := lider_olcutu(norm)):
+        kulup = (v.clubs[0]["id"] if v.clubs else baglam.get("my_club_id") if KENDI_TAKIM.search(norm)
+                 else baglam.get("club_id") if niyet == "team_analysis" else None)
+        if kulup:
+            return "team_leaders", {"club": kulup, "metric": m}
 
     if niyet in OLCUME_DONEN_NIYETLER:
         # Soruda yalnız takım varsa önceki sohbetteki oyuncuya gidilmez
@@ -229,7 +257,12 @@ def karar(niyet, v, norm, baglam):
     if niyet == "find_players":
         izinli = {"position", "sub_positions", "age_min", "age_max", "max_value", "competitions", "regions",
                   "foot", "contract_until_max", "min_height_cm"}
-        return "find_players", {k: v.filters[k] for k in izinli if k in v.filters}
+        p = {k: v.filters[k] for k in izinli if k in v.filters}
+        if olcut := liste_olcutu(norm):
+            p |= olcut
+        if limit := liste_limiti(norm):
+            p["limit"] = limit
+        return "find_players", p
 
     if niyet in KULUP_NIYETLERI:
         if not kulupler:
@@ -289,6 +322,9 @@ def sor(metin, baglam=None):
                  "aspects": v.aspects, "last_n": v.last_n, "minute_from": v.minute_from,
                  "unknown_words": bilinmeyen_kelimeler(v.masked), "coaches": v.coaches,
                  "uncovered_words": kapsanmayan_kelimeler(v.kalan), "untracked_league": v.takipsiz_lig}
+    # Kullanıcıya özgün yazımıyla gösterilir ("dusuk" değil "düşük")
+    yazim = {normalize(t): t for t in re.findall(r"[^\W\d_]+", metin or "")}
+    varliklar["uncovered_display"] = [yazim.get(k, k) for k in varliklar["uncovered_words"]]
     cevap = Cevap(niyet, round(guven, 3), "ok", alternatives=[(n, round(p, 3)) for n, p in tahmin[1:]],
                   entities=varliklar, context=baglam)
 
@@ -311,7 +347,21 @@ def sor(metin, baglam=None):
         cevap.intent = "out_of_scope"
         return cevap
 
-    arac, parametre = karar(niyet, v, v.masked.lower(), baglam)
+    norm = v.masked.lower()
+    # "Rakip takım ..." ve açık kulüp yok: rakip, kendi takımımızın sıradaki rakibidir
+    if (niyet == "team_analysis" and not v.clubs and not baglam.get("club_id") and baglam.get("my_club_id")
+            and RAKIP_ANILDI.search(norm)):
+        sonraki = calistir("next_match", {"club": baglam["my_club_id"]})
+        if sonraki.get("ok") and (sonraki.get("match") or {}).get("opponent_club_id"):
+            baglam = {**baglam, "club_id": sonraki["match"]["opponent_club_id"]}
+
+    arac, parametre = karar(niyet, v, norm, baglam)
+
+    # Kapsam dışı sanılan oyuncu sorusu ("Icardi'nin kaç faulü var"): sorun, ad bulunamaması
+    if (arac is None and parametre is None and niyet == "out_of_scope" and not v.clubs and not v.players and not KENDI_TAKIM.search(norm)
+            and 0 < len(varliklar["uncovered_words"]) <= 2 and (istenenler(norm, ISTENEN_STAT) or oyuncu_olcum_konusu(norm))):
+        cevap.intent, cevap.status, cevap.missing = "player_stats", "need_entity", "player"
+        return cevap
 
     if arac is None:
         if parametre:                                        # eksik varlık
@@ -324,6 +374,11 @@ def sor(metin, baglam=None):
         cevap.intent = "team_analysis" if arac == "team_metrics" else "player_stats"
     if niyet == "find_players" and arac == "tactics":
         cevap.intent = "tactical_advice"
+    # Rakip sorulmadı, konu da belli değil, soruda karşılanamayan senaryo var: sıradaki rakibin önerileri ilgisiz kalır
+    if (arac == "tactics" and parametre.get("club") == "next" and not v.tactic_topic and varliklar["uncovered_words"]
+            and not RAKIP_ANILDI.search(v.masked.lower())):
+        cevap.status = "no_rule"
+        return cevap
     # Yalnız mevkiye göre binlerce oyuncu, karşılanamayan isteğin cevabı değil
     if arac == "find_players" and not set(parametre) - MEVKI_FILTRELERI \
             and (varliklar["uncovered_words"] or istenenler(v.masked.lower(), ISTENEN_STAT)):
@@ -358,6 +413,10 @@ def sor(metin, baglam=None):
                 cevap.result["box_touches"] = calistir("team_box_touches", {"club": parametre["club"], "last": parametre["last"]})
         if arac == "next_match" and (m := cevap.result.get("match")) and m.get("opponent_club_id"):
             cevap.context["club_id"] = m["opponent_club_id"]       # "rakip takım" artık sıradaki rakip
+            if TAHMIN_ISTEGI.search(norm):                          # "kazanma ihtimalimiz"
+                biz, rakip = parametre["club"], m["opponent_club_id"]
+                ev, dep = (biz, rakip) if m.get("is_home") else (rakip, biz)
+                cevap.result["prediction"] = calistir("predict_match", {"home": ev, "away": dep})
             # "sıradaki rakibin dizilişi, hocası, kilit oyuncuları": rakibin analizi de eklenir
             cevap.result["opponent_analysis"] = calistir("team_analysis", {"club": m["opponent_club_id"], "last": 10})
     return cevap

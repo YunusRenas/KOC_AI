@@ -887,11 +887,84 @@ def test_gol_dokumu_bu_sezon_diye_yazar():
          "equalizers": 1, "go_ahead": 1, "winners": 1, "unordered": 0}
     r = {"ok": True, "player": OYUNCU, "since": "2026-08-01", "summary": s, "goals": [], "matches": 4, "current_season": True}
     t = cevapla(c("player_goals", r), "tr", "")["text"]
-    assert "bu sezon 4 gol" in t and "1 öne geçiren" in t
-    assert "this season" in cevapla(c("player_goals", r), "en", "")["text"]
+    # Maç olayları yalnız ligde: kupa ve milli maç golleri bu sayıya dahil değil, "bu sezon" tek başına yanıltır
+    assert "bu sezon ligde 4 gol" in t and "1 öne geçiren" in t
+    assert "in the league this season" in cevapla(c("player_goals", r), "en", "")["text"]
 
 
 def test_liste_takipsiz_ligi_uygulanamayan_sayar():
     k = c("find_players", BUL, entities={"uncovered_words": [], "untracked_league": "Eredivisie"})
     k["params"] = {"competitions": ["TUR1"]}
     assert "Uygulayamadığım: Eredivisie" in cevapla(k, "tr", "")["text"]
+
+
+# ---------------- kör sınav 5 ----------------
+
+def test_kural_yok_cevabi_cikis_yolu_verir():
+    k = {"status": "no_rule", "intent": "tactical_advice", "confidence": 0.9, "alternatives": [], "tool": None, "result": None, "entities": {}}
+    t = cevapla(k, "tr", "")["text"]
+    assert "bu senaryoya özel kuralım yok" in t and "Rakip takımı" in t
+    assert "no rule for this scenario" in cevapla(k, "en", "")["text"]
+
+
+@pytest.mark.parametrize("soru, parametre, beklenen", [
+    ("bonservisi elinde genc sol kanat", {"position": "Attack"}, "sözleşme durumu"),
+    ("sozlesmesi bitmeyen stoper", {"position": "Defender", "age_max": 21}, "sözleşme durumu"),
+    ("bonservis maaliyeti dusuk santrfor", {"position": "Attack", "age_max": 21}, "fiyat"),
+    ("ucuz stoper", {"position": "Defender", "age_max": 21}, "fiyat"),
+])
+def test_karsilanmayan_sozlesme_ve_fiyat_yazilir(soru, parametre, beklenen):
+    assert beklenen in _bul_k(parametre, soru=soru).split("Uygulayamadığım:")[1].split(".")[0]
+
+
+@pytest.mark.parametrize("soru, parametre", [
+    ("bonservisi elinde sol kanat", {"contract_until_max": "2027-06-30"}), ("5 milyon altinda ucuz stoper", {"max_value": 5_000_000}),
+])
+def test_karsilanan_sozlesme_ve_fiyat_uygulanamayan_degil(soru, parametre):
+    assert "Uygulayamadığım" not in _bul_k(parametre, soru=soru)
+
+
+@pytest.mark.parametrize("soru, anahtar", [
+    ("en cok gol sansi yaratan", "chances_created"), ("xga kiyasla", "expected_assists"), ("beklenen asist", "expected_assists"),
+    ("rakip ceza sahasinda topla bulusma", "touches_opp_box"), ("touches in the box", "touches_opp_box"),
+])
+def test_yeni_istatistik_kaliplari(soru, anahtar):
+    from assistant.cevap import ISTENEN_STAT, istenenler
+
+    assert any(anahtar in grup for grup in istenenler(soru, ISTENEN_STAT))
+
+
+def test_aerial_duels_tek_istatistik():
+    from assistant.cevap import ISTENEN_STAT, istenenler
+
+    assert istenenler("aerial duels won", ISTENEN_STAT) == [["aerials_won_percent"]]
+
+
+def test_karsilastirma_xa_ve_kutu_dokunusu():
+    ist = lambda x, b: {"season": {"stats": {"expected_assists": {"per90": x}, "touches_opp_box": {"per90": b}}}}
+    r = {"ok": True, "same_league": True, "pros_cons": {"pros": [], "cons": [], "basis": "percentile"},
+         "players": [{"id": 1, "name": "Kerem", **ist(0.37, 5.74)}, {"id": 2, "name": "Barış", **ist(0.20, 6.49)}]}
+    k = cevapla(c("compare_players", r, entities={"uncovered_words": []}), "tr", "90 dakika basina xga ve rakip ceza sahasinda topla bulusma kiyasla")
+    assert {"label": "beklenen asist (xA)", "detail": "Kerem 0,37, Barış 0,20 / 90 dk"} in k["items"]
+    assert {"label": "rakip ceza sahasında topla buluşma", "detail": "Kerem 5,74, Barış 6,49 / 90 dk"} in k["items"]
+
+
+def test_gol_dokumunde_tanimsiz_istege_not():
+    s = {"goals": 4, "non_penalty": 3, "penalty": 1, "first_team_goal": 1, "second_team_goal": 1, "score_changing": 2,
+         "equalizers": 1, "go_ahead": 1, "winners": 1, "unordered": 0}
+    r = {"ok": True, "player": OYUNCU, "since": "2026-08-01", "summary": s, "goals": [], "matches": 4, "current_season": True}
+    assert cevapla(c("player_goals", r, entities={"uncovered_words": ["kilitleyen"]}), "tr", "")["text"].startswith(NOT_TR)
+    assert NOT_TR not in cevapla(c("player_goals", r, entities={"uncovered_words": []}), "tr", "")["text"]
+
+
+def test_kart_yoksa_konular_metinde_yazar():
+    r = {"ok": True, "mode": "card", "kart": None, "oneriler_kart": ["4-1-4-1: ön libero", "4-1-4-1: pres"]}
+    k = cevapla(c("tactics", r, intent="tactical_advice"), "tr", "")
+    assert "4-1-4-1: ön libero" in k["text"] and "4-1-4-1: pres" in k["text"] and not k["text"].endswith(":")
+
+
+def test_dizilis_icin_hic_kart_yoksa_liste_vaat_edilmez():
+    r = {"ok": True, "mode": "card", "kart": None, "oneriler_kart": []}
+    t = cevapla(c("tactics", r, intent="tactical_advice"), "tr", "")["text"]
+    assert "şunlar var" not in t and "kartım yok" in t
+    assert not cevapla(c("tactics", r, intent="tactical_advice"), "en", "")["text"].endswith(":")

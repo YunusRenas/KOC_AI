@@ -404,7 +404,7 @@ def _sakatlik(r, e, dil):
         if r.get("current_injury"):
             metin += f" Şu an sakat ({sakatlik_adi(r['current_injury'], dil)})."
         if risk:
-            metin += f" Önümüzdeki 12 ayda sakatlanma olasılığı {olasilik(risk['p_injury_365'], dil)}"
+            metin += f" Önümüzdeki 12 ayda en az 4 gün kaçırtan bir sakatlık olasılığı {olasilik(risk['p_injury_365'], dil)}"
             metin += f" (aynı pozisyondakilerin {round(risk['percentile'])}. diliminde)." if risk.get("percentile") is not None else "."
     else:
         if son:
@@ -417,7 +417,7 @@ def _sakatlik(r, e, dil):
         if r.get("current_injury"):
             metin += f" Currently injured ({sakatlik_adi(r['current_injury'], dil)})."
         if risk:
-            metin += f" Probability of an injury in the next 12 months: {olasilik(risk['p_injury_365'], dil)}"
+            metin += f" Probability of an injury costing at least 4 days in the next 12 months: {olasilik(risk['p_injury_365'], dil)}"
             metin += f" ({round(risk['percentile'])}th percentile for the position)." if risk.get("percentile") is not None else "."
     return {"text": metin, "items": satirlar, "link": _oyuncu_link(p)}
 

@@ -587,3 +587,11 @@ def test_olcum_kelimeleri_anlasilmayan_degil(soru):
 def test_gol_sansi_ayrica_gol_sayilmaz():
     assert istenenler("en cok gol sansi yaratan", ISTENEN_STAT) == [["chances_created"]]
     assert ["goals"] in istenenler("kac gol ve gol sansi", ISTENEN_STAT) or ["goals"] in istenenler("kac gol atti", ISTENEN_STAT)
+
+
+def test_sakatlik_riski_neyi_olctugunu_soyler():
+    r = {"ok": True, "player": OYUNCU, "injuries": [], "current_injury": None, "injury_risk": {"p_injury_365": 0.94, "percentile": 99}}
+    tr = cevapla(c("player_injuries", r, entities={}), "tr", "")["text"]
+    assert "en az 4 gün kaçırtan bir sakatlık" in tr and "%94" in tr
+    assert "keeps him out" not in cevapla(c("player_injuries", r, entities={}), "en", "")["text"]
+    assert "at least 4 days" in cevapla(c("player_injuries", r, entities={}), "en", "")["text"]

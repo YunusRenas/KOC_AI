@@ -10,7 +10,31 @@ export const MAC_GRUPLARI = [
   { grup: "defense", anahtarlar: ["tackles", "interceptions", "recoveries", "clearances", "blocks", "dribbled_past"] },
   { grup: "duels", anahtarlar: ["duels_won", "ground_duels", "aerial_duels", "was_fouled", "fouls"] },
   { grup: "goalkeeping", anahtarlar: ["saves", "saves_inside_box", "goals_prevented", "goals_conceded", "high_claims", "sweeper_actions", "punches"] },
+  { grup: "physical", anahtarlar: ["distance", "running_distance", "sprint_distance", "sprints", "top_speed"] },
 ];
+
+// Koşu verisi: metre → km; en yüksek hız 90 dk değeri değil, dönemin en büyüğü (value)
+const FIZIKSEL_BICIM = {
+  distance: (s, f) => `${f.ondalik(s.p90 / 1000, 1)} km`,
+  running_distance: (s, f) => `${f.ondalik(s.p90 / 1000, 1)} km`,
+  sprint_distance: (s, f) => `${f.ondalik(s.p90, 0)} m`,
+  sprints: (s, f) => f.ondalik(s.p90, 1),
+  top_speed: (s, f, t) => `${f.ondalik(s.value, 1)} ${t("player.kmh")}`,
+};
+
+export const EN_BUYUK = new Set(["top_speed"]);
+export const FIZIKSEL_ANAHTARLAR = new Set(Object.keys(FIZIKSEL_BICIM));
+
+// Fiziksel istatistiğin metni; fiziksel değilse null (çağıran olağan 90 dk biçimini kullanır)
+export function fizikselMetin(k, s, f, t) {
+  const bicim = FIZIKSEL_BICIM[k];
+  return bicim ? bicim(s, f, t) : null;
+}
+
+// Satırda gösterilecek sayı: en yüksek hızda value, diğerlerinde p90
+export function gosterilenDeger(k, s) {
+  return EN_BUYUK.has(k) ? s?.value : s?.p90;
+}
 
 // Satırdaki en iyi değer(ler)in sırası; tek oyuncu ya da eşit değerlerde vurgu yok
 export function enIyiler(degerler, yuksekIyi = true) {
@@ -28,13 +52,13 @@ export function macSatirlari(profiller) {
   const kaleci = var_.some((p) => p.position_group === "GK");
   const hepsiKaleci = var_.every((p) => p.position_group === "GK");
   const sira = hepsiKaleci
-    ? ["goalkeeping", "passing"]
-    : ["passing", "attack", "defense", "duels", ...(kaleci ? ["goalkeeping"] : [])];
+    ? ["goalkeeping", "passing", "physical"]
+    : ["passing", "attack", "defense", "duels", ...(kaleci ? ["goalkeeping"] : []), "physical"];
   return sira
     .map((grup) => ({
       grup,
       anahtarlar: MAC_GRUPLARI.find((g) => g.grup === grup).anahtarlar
-        .filter((k) => var_.some((p) => p.stats[k]?.p90 != null)),
+        .filter((k) => var_.some((p) => gosterilenDeger(k, p.stats[k]) != null)),
     }))
     .filter((g) => g.anahtarlar.length);
 }

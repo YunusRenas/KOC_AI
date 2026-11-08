@@ -7,6 +7,7 @@ import { api } from "../api/client";
 import { HeatMap } from "../components/pitch";
 import { Empty, ErrorBox, Loading, Panel } from "../components/ui";
 import { useDomain, useFormat } from "../i18n";
+import { EN_BUYUK, fizikselMetin } from "../lib/macVerisi";
 import { yuzdelikTonu } from "../lib/oyunStili";
 
 const TON_RENGI = { high: "var(--accent)", mid: "var(--muted)", low: "var(--warn)" };
@@ -83,13 +84,14 @@ function Satir({ s }) {
   const f = useFormat();
   const ton = yuzdelikTonu(s.percentile);
   const etiket = t(`player.matchProfile.stat.${s.key}`);
+  const fiziksel = fizikselMetin(s.key, s, f, t);
 
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 py-1.5">
       <span className="truncate text-sm" title={etiket}>{etiket}</span>
       <span className="num text-sm">
-        {f.ondalik(s.p90, 2)}
-        <span className="ml-1 text-xs text-muted">/{t("player.matchProfile.per90")}</span>
+        {fiziksel ?? f.ondalik(s.p90, 2)}
+        {!EN_BUYUK.has(s.key) && <span className="ml-1 text-xs text-muted">/{t("player.matchProfile.per90")}</span>}
         {s.pct != null && <span className="ml-2 text-xs text-muted">{t("player.matchProfile.accuracy", { pct: Math.round(s.pct) })}</span>}
       </span>
       {ton && (

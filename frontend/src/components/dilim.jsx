@@ -27,13 +27,14 @@ export function Satir({ etiket, hucreler, enIyi = new Set() }) {
 }
 
 // pct yoksa çubuk çizilmez: değer varsa yalnız değer, o da yoksa "—"
-export function DilimCubugu({ pct, per90, value, birim, enIyi }) {
+// hazirMetin: çağıranın biçimlediği değer (ör. "10,4 km"); verilirse sayı biçimlemesi atlanır
+export function DilimCubugu({ pct, per90, value, birim, enIyi, hazirMetin }) {
   const f = useFormat();
   const gosterilen = birim === "%" ? value : per90 ?? value;
 
   if (gosterilen == null) return "—";
 
-  const metin = birim === "%" ? f.yuzde(value) : f.ondalik(gosterilen, 2);
+  const metin = hazirMetin ?? (birim === "%" ? f.yuzde(value) : f.ondalik(gosterilen, 2));
 
   if (pct == null) return <span className={clsx(enIyi && "text-accent")}>{metin}</span>;
 

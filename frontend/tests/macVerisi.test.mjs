@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import en from "../src/i18n/en.js";
 import tr from "../src/i18n/tr.js";
-import { MAC_GRUPLARI, TERS, bolgeMetni, enIyiler, macSatirlari } from "../src/lib/macVerisi.js";
+import { MAC_GRUPLARI, TERS, bolgeMetni, enIyiler, fizikselMetin, macSatirlari } from "../src/lib/macVerisi.js";
 
 const bul = (sozluk, yol) => yol.split(".").reduce((n, k) => n?.[k], sozluk);
 const ceviri = (d) => (k, v = {}) =>
@@ -13,7 +13,7 @@ const p = (grup, anahtarlar) => ({ coverage: { stats: true }, position_group: gr
   stats: Object.fromEntries(anahtarlar.map((k) => [k, { p90: 1, pct: null, percentile: 50 }])) });
 
 assert.deepEqual([...TERS].sort(), ["dispossessed", "dribbled_past", "fouls", "goals_conceded"]);
-assert.deepEqual(MAC_GRUPLARI.map((g) => g.grup), ["passing", "attack", "defense", "duels", "goalkeeping"]);
+assert.deepEqual(MAC_GRUPLARI.map((g) => g.grup), ["passing", "attack", "defense", "duels", "goalkeeping", "physical"]);
 
 assert.deepEqual(macSatirlari([p("ATT", ["xg", "tackles"]), p("MID", ["passes"])]).map((g) => g.grup),
                  ["passing", "attack", "defense"]);
@@ -31,3 +31,18 @@ const zones = { lanes: { left: 28, center: 32, right: 40 } };
 assert.equal(bolgeMetni(zones, ceviri(tr)), "Sol %28 · Orta %32 · Sağ %40");
 assert.equal(bolgeMetni(zones, ceviri(en)), "Left 28% · Centre 32% · Right 40%");
 assert.equal(bolgeMetni(null, ceviri(tr)), null);
+
+// Koşu verisi: en yüksek hızın p90'ı yok, value var; grup yine görünür ve en sonda
+const hizli = { coverage: { stats: true }, position_group: "MID",
+  stats: { passes: { p90: 40, percentile: 50 }, top_speed: { p90: null, value: 34.2, percentile: 80 } } };
+assert.deepEqual(macSatirlari([hizli]), [{ grup: "passing", anahtarlar: ["passes"] }, { grup: "physical", anahtarlar: ["top_speed"] }]);
+assert.deepEqual(macSatirlari([p("GK", ["saves", "distance"])]).map((g) => g.grup), ["goalkeeping", "physical"]);
+
+const f = { ondalik: (v, b) => v.toFixed(b).replace(".", ",") };
+assert.equal(fizikselMetin("distance", { p90: 10432 }, f, ceviri(tr)), "10,4 km");
+assert.equal(fizikselMetin("running_distance", { p90: 2100 }, f, ceviri(tr)), "2,1 km");
+assert.equal(fizikselMetin("sprint_distance", { p90: 151.6 }, f, ceviri(tr)), "152 m");
+assert.equal(fizikselMetin("sprints", { p90: 12.34 }, f, ceviri(tr)), "12,3");
+assert.equal(fizikselMetin("top_speed", { p90: null, value: 34.2 }, f, ceviri(tr)), "34,2 km/sa");
+assert.equal(fizikselMetin("top_speed", { value: 34.2 }, f, ceviri(en)), "34,2 km/h");
+assert.equal(fizikselMetin("passes", { p90: 40 }, f, ceviri(tr)), null);

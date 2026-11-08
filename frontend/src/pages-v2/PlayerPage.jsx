@@ -14,6 +14,7 @@ import { WatchButton } from "../components/watch";
 import { useDomain, useFormat } from "../i18n";
 import { BUTCELER, FIZIKSEL, POZISYON_ISTATISTIKLERI, yuzde } from "../lib/stats";
 import { bolgeOzeti, bolgesi, pencereBaslangici, pencerede } from "../lib/vucut";
+import KosuMaclari from "./KosuMaclari";
 import OyunBolumu from "./OyunBolumu";
 
 function Bilgi({ etiket, children }) {
@@ -554,6 +555,8 @@ export default function PlayerPage() {
           </Panel>
 
           <OyunBolumu playerId={id} />
+
+          <KosuMaclari playerId={id} />
 
           <Panel title={t("player.recentMatches")}>
             {maclar.isPending && <Loading rows={2} />}

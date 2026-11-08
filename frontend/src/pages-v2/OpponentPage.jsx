@@ -11,6 +11,7 @@ import { LineupPitch, ShotMap } from "../components/pitch";
 import { DataLevel, Empty, ErrorBox, Loading, Panel } from "../components/ui";
 import { useDomain, useFormat } from "../i18n";
 import { useMyTeam } from "../lib/useMyTeam";
+import RakipFiziksel from "./RakipFiziksel";
 import { Bolgeler, KilitPasorler, OrtalamaDizilis, ZayifHalkalar } from "./RakipOyunBolumu";
 import { BizimDizilis, TaktikBolumu } from "./TaktikBolumu";
 
@@ -391,6 +392,7 @@ function Analiz({ id, son, benim, saha }) {
           </div>
           <div className="min-w-0 space-y-10">
             <Panel title={t("opponent.unavailable")}><Eksikler liste={unavailable} /></Panel>
+            <Panel title={t("physical.title")}><RakipFiziksel rakipId={club.id} benimId={benim && !kendisi ? benim.id : null} /></Panel>
             {!oyunYok && (
               <>
                 <Panel title={t("opponent.play.playmakersTitle")}><KilitPasorler q={oyun} /></Panel>

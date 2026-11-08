@@ -6,7 +6,7 @@ import { api } from "../api/client";
 import { Bolum, DilimCubugu, Satir } from "../components/dilim";
 import { HeatMap } from "../components/pitch";
 import { useFormat } from "../i18n";
-import { TERS, bolgeMetni, enIyiler, macSatirlari } from "../lib/macVerisi";
+import { FIZIKSEL_ANAHTARLAR, TERS, bolgeMetni, enIyiler, fizikselMetin, gosterilenDeger, macSatirlari } from "../lib/macVerisi";
 
 const FORM_MAC = 5;
 
@@ -93,13 +93,18 @@ const kapsamli = (veri) => (veri?.coverage?.stats ? veri : null);
 
 function StatHucre({ veri, k, enIyi }) {
   const { t } = useTranslation();
+  const f = useFormat();
   const s = veri.stats?.[k];
+  const deger = gosterilenDeger(k, s);
 
-  if (!s || s.p90 == null) return "—";
+  if (deger == null) {
+    return FIZIKSEL_ANAHTARLAR.has(k) ? <span className="text-xs text-muted">{t("physical.noDataShort")}</span> : "—";
+  }
 
   return (
     <div>
-      <DilimCubugu pct={s.percentile} per90={s.p90} value={s.p90} birim="" enIyi={enIyi} />
+      <DilimCubugu pct={s.percentile} per90={deger} value={deger} birim="" enIyi={enIyi}
+                   hazirMetin={fizikselMetin(k, s, f, t) ?? undefined} />
       {s.pct != null && <span className="text-xs text-muted">{t("player.matchProfile.accuracy", { pct: Math.round(s.pct) })}</span>}
     </div>
   );
@@ -137,7 +142,7 @@ export default function MacVerisiBolumu({ oyuncular }) {
         <Fragment key={grup}>
           <GrupBasligi baslik={t(`compare.match.group.${grup}`)} sutun={n} />
           {anahtarlar.map((k) => {
-            const enIyi = enIyiler(veriler.map((v) => v?.stats?.[k]?.p90 ?? null), !TERS.has(k));
+            const enIyi = enIyiler(veriler.map((v) => gosterilenDeger(k, v?.stats?.[k]) ?? null), !TERS.has(k));
 
             return (
               <Satir key={k} etiket={t(`player.matchProfile.stat.${k}`)}

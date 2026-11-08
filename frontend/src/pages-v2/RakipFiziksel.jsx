@@ -26,7 +26,7 @@ function Ozet({ v, baslik }) {
         <Deger etiket={t("physical.kmPerMatch")} deger={`${f.ondalik(v.km_per_match, 1)} km`}
                alt={t("physical.rank", { rank: v.rank, n: v.league_teams })} />
         <Deger etiket={t("physical.sprintsPerMatch")} deger={f.ondalik(v.sprints_per_match, 0)} />
-        <Deger etiket={t("physical.sprintKmPerMatch")} deger={`${f.ondalik(v.sprint_km_per_match, 1)} km`} />
+        {v.sprint_km_per_match != null && <Deger etiket={t("physical.sprintKmPerMatch")} deger={`${f.ondalik(v.sprint_km_per_match, 1)} km`} />}
       </dl>
     </div>
   );
@@ -51,7 +51,7 @@ export default function RakipFiziksel({ rakipId, benimId }) {
     <div className="space-y-4">
       <Ozet v={team} baslik={mine ? `${t("physical.them")} · ${team.competition_name ?? ""} ${team.season_label}` : null} />
       {mine && <Ozet v={mine} baslik={`${t("physical.ours")} · ${mine.competition_name ?? ""} ${mine.season_label}`} />}
-      <table className="w-full text-sm">
+      {team.last5.length > 0 && <table className="w-full text-sm">
         <thead className="text-left text-xs text-muted">
           <tr>
             <th className="py-1 pr-3 font-normal">{t("physical.date")}</th>
@@ -70,7 +70,8 @@ export default function RakipFiziksel({ rakipId, benimId }) {
             </tr>
           ))}
         </tbody>
-      </table>
+      </table>}
+      {team.basis === "season_totals" && <p className="text-xs text-muted">{t("physical.seasonTotalsNote")}</p>}
       <p className="text-xs text-muted">{t("physical.basis", { count: team.matches, league: team.competition_name ?? "", season: team.season_label })}</p>
     </div>
   );

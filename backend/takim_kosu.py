@@ -10,6 +10,7 @@ from players_v2_routes import competition_name, sezon_etiketi
 
 
 KOSU_LIGLERI = {"ENG1"}  # koşu verisi olan ligler (FotMob maç sayfası; 2026-11 itibarıyla yalnız Premier Lig)
+SEZON_KOSU_LIGLERI = {"GER1", "GER2"}  # yalnız sezon toplamı olan ligler (bundesliga.com; maç maç değer yok)
 EN_AZ_MAC = 5          # bu sezon daha az verili maç varsa geçen sezona düşülür
 SON_MAC = 5
 
@@ -121,11 +122,61 @@ def lig_sezonu(cur, lig):
     return None if secim is None else secim[1]
 
 
+def _sezon_toplami_sezonu(cur, lig):
+    cur.execute("SELECT max(season) FROM core.player_season_stats WHERE source = 'bundesliga' AND league_ref = %s;", (lig,))
+    return cur.fetchone()[0]
+
+
+def sezon_toplami_siralamasi(cur, lig, sezon=None):
+    """Sezon toplamı olan ligde kulüpler: oyuncularının (şu anki kulüp) koşu toplamı / kulübün oynadığı lig maçı."""
+
+    sezon = sezon or _sezon_toplami_sezonu(cur, lig)
+    if sezon is None:
+        return []
+    cur.execute(
+        """
+        SELECT c.id, coalesce((SELECT f.team_name FROM core.team_matches f WHERE f.source = 'fotmob' AND f.club_id = c.id
+                               ORDER BY f.date DESC LIMIT 1), c.name),
+               sum((s.stats->'physical_metrics_distance_covered'->>'value')::float),
+               sum((s.stats->'physical_metrics_number_of_sprints'->>'value')::float),
+               (SELECT count(DISTINCT m.match_id) FROM core.team_matches m WHERE m.source = 'fotmob' AND m.club_id = c.id
+                  AND m.competition_ref = %(lig)s AND m.season = %(yil)s AND m.goals_for IS NOT NULL)
+        FROM core.player_season_stats s
+        JOIN core.players p ON p.id = s.player_id
+        JOIN core.clubs c ON c.id = p.current_club_id AND c.competition_key = %(lig)s
+        WHERE s.source = 'bundesliga' AND s.league_ref = %(lig)s AND s.season = %(sezon)s
+        GROUP BY c.id;
+        """,
+        {"lig": lig, "sezon": sezon, "yil": int(sezon[:4])},
+    )
+    liste = [{"club_id": k, "name": ad, "matches": int(n), "_ham": (metre or 0) / n,
+              "km_per_match": round((metre or 0) / n / 1000, 1), "sprints_per_match": round((sprint or 0) / n, 1)}
+             for k, ad, metre, sprint, n in cur.fetchall() if n]
+    return [{k: v for k, v in t.items() if k != "_ham"} for t in sorted(liste, key=lambda t: -t["_ham"])]
+
+
+def _sezon_toplami_kosu(cur, club_id, lig):
+    sezon = _sezon_toplami_sezonu(cur, lig)
+    liste = sezon_toplami_siralamasi(cur, lig, sezon) if sezon else []
+    bulunan = next(((i, t) for i, t in enumerate(liste, 1) if t["club_id"] == club_id), None)
+    if bulunan is None:
+        return None
+    sira, kendi = bulunan
+    yil = int(sezon[:4])
+    return {"season": yil, "season_label": sezon_etiketi(yil, lig), "competition_ref": lig,
+            "competition_name": competition_name(lig), "matches": kendi["matches"], "km_per_match": kendi["km_per_match"],
+            "sprints_per_match": kendi["sprints_per_match"], "sprint_km_per_match": None, "rank": sira,
+            "league_teams": len(liste), "last5": [], "basis": "season_totals"}
+
+
 def takim_kosu(cur, club_id):
     """Kulübün maç başı koşusu, lig sırası ve son 5 maçı (biz / rakip km). Koşu verisi yoksa None."""
 
     cur.execute("SELECT fotmob_id, competition_key FROM core.clubs WHERE id = %s;", (club_id,))
     satir = cur.fetchone()
+
+    if satir is not None and satir[1] in SEZON_KOSU_LIGLERI:      # Bundesliga: maç maç değer yok, sezon toplamı
+        return _sezon_toplami_kosu(cur, club_id, satir[1])
 
     if satir is None or satir[0] is None:
         return None

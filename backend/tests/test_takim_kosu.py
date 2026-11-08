@@ -148,3 +148,74 @@ def test_lig_bos_satirda_cokmez(cur):
     cur.execute("INSERT INTO core.match_player_stats (source, match_id, team_ref, player_ref, minutes, distance) "
                 "VALUES ('fotmob', 987645000, 'fm:987640020', 'fm:x1', 90, 10000);")       # lig ve tarih boş
     assert takim_kosu(cur, k) is None
+
+
+# ---------------- Bundesliga sezon toplamından takım koşusu (2026-11-09) ----------------
+
+def _bl_kulup(cur, ad, lig="PYT1"):
+    cur.execute("INSERT INTO core.clubs (name, competition_key) VALUES (%s, %s) RETURNING id;", (ad, lig))
+    return cur.fetchone()[0]
+
+
+def _bl_oyuncu(cur, kulup, metre, sprint):
+    import json
+    cur.execute("INSERT INTO core.players (name, current_club_id) VALUES ('Pytest BL Takim', %s) RETURNING id;", (kulup,))
+    oid = cur.fetchone()[0]
+    stats = {"physical_metrics_distance_covered": {"value": metre}, "physical_metrics_number_of_sprints": {"value": sprint}}
+    cur.execute("INSERT INTO core.player_season_stats (player_id, source, league_ref, season, minutes, stats) "
+                "VALUES (%s, 'bundesliga', 'PYT1', '2026/2027', 900, %s);", (oid, json.dumps(stats)))
+    return oid
+
+
+def _bl_maclar(cur, kulup, n, baslangic):
+    for i in range(n):
+        cur.execute("INSERT INTO core.team_matches (source, match_id, team_ref, opponent_ref, club_id, date, season, "
+                    "competition_ref, is_home, goals_for, goals_against) "
+                    "VALUES ('fotmob', %s, %s, 'fm:rakip', %s, '2026-09-01', 2026, 'PYT1', true, 1, 0);",
+                    (baslangic + i, f"fm:pyt{kulup}", kulup))
+
+
+@pytest.fixture
+def bl_lig(cur, monkeypatch):
+    import takim_kosu
+    monkeypatch.setattr(takim_kosu, "SEZON_KOSU_LIGLERI", {"PYT1"})
+    cur.execute("INSERT INTO core.competitions (key, name, country, tier, region) VALUES ('PYT1', 'Pytest Lig', 'Pytest', 1, 'pytest');")
+    kulupler = [_bl_kulup(cur, f"Pytest BL {i}") for i in range(3)]
+    for i, k in enumerate(kulupler):                       # kulüp başına 2 oyuncu, 4 maç
+        _bl_oyuncu(cur, k, 220000.0 + 10000 * i, 200)
+        _bl_oyuncu(cur, k, 220000.0 + 10000 * i, 200)
+        _bl_maclar(cur, k, 4, 987650000 + 10 * i)
+    return kulupler
+
+
+@pytest.mark.db
+def test_sezon_toplamindan_takim_kosusu(cur, bl_lig):
+    from takim_kosu import takim_kosu
+    a, b, c = bl_lig
+    s = takim_kosu(cur, c)
+    assert s["km_per_match"] == 120.0 and s["sprints_per_match"] == 100.0       # (2×240 km)/4, (2×200)/4
+    assert s["rank"] == 1 and s["league_teams"] == 3 and s["last5"] == [] and s["basis"] == "season_totals"
+    assert takim_kosu(cur, a)["rank"] == 3
+
+
+@pytest.mark.db
+def test_sezon_toplami_siralamasi(cur, bl_lig):
+    from takim_kosu import sezon_toplami_siralamasi
+    a, b, c = bl_lig
+    assert [t["club_id"] for t in sezon_toplami_siralamasi(cur, "PYT1")] == [c, b, a]
+
+
+@pytest.mark.db
+def test_kulup_degistiren_oyuncu_yeni_kulube_sayilir(cur, bl_lig):
+    from takim_kosu import takim_kosu
+    a, b, c = bl_lig
+    cur.execute("UPDATE core.players SET current_club_id = %s WHERE id = (SELECT player_id FROM core.player_season_stats "
+                "WHERE source = 'bundesliga' AND player_id IN (SELECT id FROM core.players WHERE current_club_id = %s) LIMIT 1);", (a, c))
+    assert takim_kosu(cur, a)["km_per_match"] == round((2 * 220 + 240) / 4, 1)
+
+
+@pytest.mark.db
+def test_satiri_olmayan_kulup_none(cur, bl_lig):
+    from takim_kosu import takim_kosu
+    bos = _bl_kulup(cur, "Pytest BL Bos")
+    assert takim_kosu(cur, bos) is None

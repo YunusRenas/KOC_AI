@@ -276,6 +276,28 @@ def get_opponent(club_id: int, last: int = Query(default=10, ge=3, le=60, descri
     return _temiz({"ok": True, "club": t["club"], "unavailable": t["unavailable"], "analysis": t["analysis"]})
 
 
+@router.get("/opponent/{club_id}/physical")
+def get_opponent_physical(club_id: int, mine: int | None = Query(default=None, description="Kendi kulübümüz (karşılaştırma için)")):
+    """Maç başı takım koşusu, lig sırası, son 5 maç (yalnız koşu verisi olan liglerde; şimdilik Premier Lig)."""
+
+    from takim_kosu import takim_kosu
+
+    conn = get_connection()
+
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT 1 FROM core.clubs WHERE id = %s;", (club_id,))
+            if cur.fetchone() is None:
+                raise HTTPException(status_code=404, detail="Kulüp bulunamadı")
+
+            takim = takim_kosu(cur, club_id)
+            benim = takim_kosu(cur, mine) if mine is not None and mine != club_id else None
+    finally:
+        conn.close()
+
+    return _temiz({"ok": True, "team": takim, "mine": benim})
+
+
 @router.get("/opponent/{club_id}/play")
 def get_opponent_play(club_id: int, last: int = Query(default=10, ge=3, le=60, description="Son kaç maç")):
     conn = get_connection()

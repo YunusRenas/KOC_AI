@@ -200,6 +200,24 @@ def istatistik_degerlendir(key, k):
     return []
 
 
+def kosu_kapsami(cur):
+    """[(lig, koşu verili maç, toplam maç)] — yalnız en az bir maçında koşu verisi olan ligler (FotMob; şimdilik ENG1)."""
+
+    cur.execute(
+        """
+        SELECT competition_ref, count(DISTINCT match_id) FILTER (WHERE distance IS NOT NULL), count(DISTINCT match_id)
+        FROM core.match_player_stats WHERE source = 'fotmob' AND competition_ref IS NOT NULL
+        GROUP BY competition_ref HAVING count(*) FILTER (WHERE distance IS NOT NULL) > 0
+        ORDER BY competition_ref;
+        """
+    )
+    return [tuple(r) for r in cur.fetchall()]
+
+
+def kosu_kapsami_degerlendir(kapsam):
+    return [("info", f"koşu verisi: {lig} {verili}/{toplam} maç") for lig, verili, toplam in kapsam]
+
+
 def profil_12m_kapsami(cur):
     """core.player_profile_12m: satır sayısı, pencere sonu, en son maç, geçersiz yüzdelik, lig başı 450+ dk."""
 

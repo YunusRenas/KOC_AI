@@ -153,3 +153,28 @@ def test_profil_12m_son_mac_profil_hesabindaki_pencereden_gelir(monkeypatch):
 
     monkeypatch.setattr(dogrula, "pencere", lambda cur: None)
     assert profil_12m_kapsami(SahteImlec())["son_mac"] is None
+
+
+def test_kosu_kapsami_bilgi_satiri():
+    from ingest.dogrula import kosu_kapsami_degerlendir
+    assert kosu_kapsami_degerlendir([("ENG1", 421, 460)]) == [("info", "koşu verisi: ENG1 421/460 maç")]
+    assert kosu_kapsami_degerlendir([]) == []
+
+
+@pytest.mark.db
+def test_kosu_kapsami_yalniz_verili_ligler():
+    from db import get_connection
+    from ingest.dogrula import kosu_kapsami
+
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            for mac, lig, mesafe in ((987658001, "PYT1", 10000.0), (987658002, "PYT1", None), (987658003, "PYT2", None)):
+                cur.execute("INSERT INTO core.match_player_stats (source, match_id, player_ref, competition_ref, distance) "
+                            "VALUES ('fotmob', %s, 'fm:1', %s, %s);", (mac, lig, mesafe))
+            sonuc = {lig: (v, t) for lig, v, t in kosu_kapsami(cur)}
+    finally:
+        conn.rollback()
+        conn.close()
+
+    assert sonuc["PYT1"] == (1, 2) and "PYT2" not in sonuc

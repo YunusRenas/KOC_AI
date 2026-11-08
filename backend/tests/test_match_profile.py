@@ -225,8 +225,9 @@ def test_tarihsiz_nokta_satiri_hata_vermez(cur):
 @pytest.mark.db
 def test_mesafe_90dk_yalniz_dolu_maclardan(cur):
     o = _oyuncu(cur, "KM1")
-    _stat(cur, o, 9500, distance=10000.0, sprints=12.0, running_distance=2000.0, sprint_distance=150.0, top_speed=30.0)
-    _stat(cur, o, 9501)                                       # verisiz maç (null)
+    for m in range(3):                                        # 270 dk koşu verisi (en az KOSU_EN_AZ_DAKIKA)
+        _stat(cur, o, 9500 + m, distance=10000.0, sprints=12.0, running_distance=2000.0, sprint_distance=150.0, top_speed=30.0)
+    _stat(cur, o, 9509)                                       # verisiz maç (null)
     ozetle(cur, [LIG])
     (p,) = _profiller(cur)
     assert p["stats"]["distance"]["p90"] == 10000 and p["stats"]["sprints"]["p90"] == 12

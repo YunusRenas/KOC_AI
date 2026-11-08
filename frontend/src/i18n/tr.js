@@ -127,7 +127,7 @@ export default {
     rank: "ligde {{rank}}. / {{n}}",
     ours: "Bizim takım",
     them: "Rakip",
-    basis: "{{count}} maç · {{season}} · yalnız koşu verisi olan maçlar",
+    basis: "{{count}} maç · {{league}} {{season}} · yalnız koşu verisi olan maçlar",
     date: "Tarih",
     opponent: "Rakip",
     minutes: "Dk",

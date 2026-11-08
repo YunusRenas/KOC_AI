@@ -1205,6 +1205,16 @@ def _kosu(r, dil, ad, link):
     tr, son, fiz = dil == "tr", r.get("physical") or [], r.get("physical_profile") or {}
     if not son and not fiz:
         return {"text": (f"{ad} için koşu verisi yok. " if tr else f"No running data for {ad}. ") + KOSU_YOK[dil], "link": link}
+    if not r.get("physical_current", True):
+        metin = (f"{ad} şu an koşu verisi olan bir ligde oynamıyor. " if tr
+                 else f"{ad} doesn't currently play in a league with running data. ") + KOSU_YOK[dil]
+        if son:
+            m = son[0]
+            metin += (f" Premier Lig'deki son maçı ({tarih(m['date'], dil)}, {m.get('opponent') or '—'}): "
+                      f"{fiziksel_metin('distance', m['distance'], dil)}." if tr else
+                      f" Last Premier League match ({tarih(m['date'], dil)}, {m.get('opponent') or '—'}): "
+                      f"{fiziksel_metin('distance', m['distance'], dil)}.")
+        return {"text": metin, "link": link}
     parca = []
     if son:
         m = son[0]
@@ -1212,9 +1222,9 @@ def _kosu(r, dil, ad, link):
         hiz = "" if hiz_metni is None else (f", en yüksek hız {hiz_metni}" if tr else f", top speed {hiz_metni}")
         km = fiziksel_metin("distance", m["distance"], dil)
         sprint = int(m.get("sprints") or 0)
-        parca.append(f"{ad} son maçta ({tarih(m['date'], dil)}, {m.get('opponent') or '—'}, {int(m['minutes'] or 0)} dk) "
+        parca.append(f"{ad} koşu verisi olan son maçında ({tarih(m['date'], dil)}, {m.get('opponent') or '—'}, {int(m['minutes'] or 0)} dk) "
                      f"{km} koştu, {sprint} sprint{hiz}." if tr else
-                     f"In their last match ({tarih(m['date'], dil)}, {m.get('opponent') or '—'}, {int(m['minutes'] or 0)} min) "
+                     f"In their last match with running data ({tarih(m['date'], dil)}, {m.get('opponent') or '—'}, {int(m['minutes'] or 0)} min) "
                      f"{ad} covered {km} with {_say(sprint, 'sprint')}{hiz}.")
     d, h = fiz.get("distance") or {}, fiz.get("top_speed") or {}
     if d.get("p90") is not None:
@@ -1407,7 +1417,7 @@ def _takim_olcum(r, dil):
             parcalar.append("Sıralamayı hesaplayamadım: bu dönem için lig tablosu verisi yok." if tr
                             else "I couldn't work out the position: no league table data for this period.")
 
-    diger = [x for x in m if x != "rank"]
+    diger = [x for x in m if x not in ("rank", "running")]     # koşu dönem/saha süzmesiz: aşağıda ayrı cümle
     if s["venue"] == "both" and "home" in r:
         for ad_tr, ad_en, alan in (("Evde", "Home", "home"), ("Deplasmanda", "Away", "away")):
             parcalar.append(f"{ad_tr if tr else ad_en} ({_say(r[alan]['matches'], 'maç', 'maç') if tr else _say(r[alan]['matches'], 'match', 'matches')}): "
@@ -1417,6 +1427,14 @@ def _takim_olcum(r, dil):
             parcalar.append(f"Maç başına xG farkı {ondalik(abs(ev - dep), dil)}." if tr else f"The xG gap per match is {ondalik(abs(ev - dep), dil)}.")
     else:
         parcalar += _olcum_cumleleri(o, diger, dil)
+    if "running" in m:
+        (kosu,) = _olcum_cumleleri(o, ["running"], dil)
+        if s["venue"] or s.get("season") is not None:
+            kosu += (" (Koşuya dönem/saha süzmesi uygulanmadı: koşu verisi olan son sezonun tamamı.)" if tr
+                     else " (No period/venue filter applied to running: whole latest season with running data.)")
+        if not diger and "rank" not in m:           # yalnız koşu soruldu: "son 10 maçta" başlığı yanıltmasın
+            parcalar = [f"{k['name']}:"]
+        parcalar.append(kosu)
     cevap = {"text": " ".join(parcalar), "link": f"/rakip?rakip={k['id']}"}
     if "results" in m and r.get("matches"):
         ev, dep = ("Ev", "Dep") if tr else ("Home", "Away")

@@ -4,9 +4,10 @@ Takımın maç koşusu = o maçta oyuncularının mesafe toplamı. Yalnız koşu
 verisiz maç (ya da oynamayan yedek) ortalamayı düşürmez. Veri şimdilik yalnız Premier Lig'de.
 """
 
-from players_v2_routes import sezon_etiketi
+from players_v2_routes import competition_name, sezon_etiketi
 
 
+KOSU_LIGLERI = {"ENG1"}  # koşu verisi olan ligler (FotMob maç sayfası; 2026-11 itibarıyla yalnız Premier Lig)
 EN_AZ_MAC = 5          # bu sezon daha az verili maç varsa geçen sezona düşülür
 SON_MAC = 5
 
@@ -104,16 +105,30 @@ def _sezon_sec(satirlar):
     return lig, sezon
 
 
+def lig_sezonu(cur, lig):
+    """Lig sıralamasında kullanılacak sezon: en yeni verili sezon; o sezonda hiçbir takım EN_AZ_MAC verili maça
+    ulaşmadıysa (sezon başı) bir önceki sezon. Veri yoksa None."""
+
+    cur.execute(
+        "SELECT season, max(n) FROM (SELECT season, team_ref, count(DISTINCT match_id) AS n FROM core.match_player_stats "
+        "WHERE source = 'fotmob' AND competition_ref = %s AND distance IS NOT NULL AND team_ref IS NOT NULL GROUP BY 1, 2) t "
+        "GROUP BY season ORDER BY season DESC;",
+        (lig,),
+    )
+    secim = _sezon_sec([(lig, sezon, n) for sezon, n in cur.fetchall()])
+    return None if secim is None else secim[1]
+
+
 def takim_kosu(cur, club_id):
     """Kulübün maç başı koşusu, lig sırası ve son 5 maçı (biz / rakip km). Koşu verisi yoksa None."""
 
-    cur.execute("SELECT fotmob_id FROM core.clubs WHERE id = %s;", (club_id,))
+    cur.execute("SELECT fotmob_id, competition_key FROM core.clubs WHERE id = %s;", (club_id,))
     satir = cur.fetchone()
 
     if satir is None or satir[0] is None:
         return None
 
-    takim = f"fm:{satir[0]}"
+    takim, guncel_lig = f"fm:{satir[0]}", satir[1]
     cur.execute(
         "SELECT competition_ref, season, count(DISTINCT match_id) FROM core.match_player_stats "
         "WHERE source = 'fotmob' AND team_ref = %s AND distance IS NOT NULL "
@@ -126,6 +141,8 @@ def takim_kosu(cur, club_id):
         return None
 
     lig, sezon = secim
+    if guncel_lig and guncel_lig != lig:        # küme düştü / lig değiştirdi: eski ligin sırası bugünkü lig sanılmasın
+        return None
     maclar = _lig_maclari(cur, lig, sezon)
     siralama = _siralama(cur, maclar, lig, sezon)
     sira, kendi = next((i, t) for i, t in enumerate(siralama, 1) if t["team_ref"] == takim)
@@ -148,6 +165,7 @@ def takim_kosu(cur, club_id):
 
     return {
         "season": sezon, "season_label": sezon_etiketi(sezon, lig), "competition_ref": lig,
+        "competition_name": competition_name(lig),
         "matches": kendi["matches"], "km_per_match": kendi["km_per_match"],
         "sprints_per_match": kendi["sprints_per_match"], "sprint_km_per_match": kendi["sprint_km_per_match"],
         "rank": sira, "league_teams": len(siralama), "last5": son5,

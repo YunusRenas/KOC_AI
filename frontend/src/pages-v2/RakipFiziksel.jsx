@@ -71,7 +71,7 @@ export default function RakipFiziksel({ rakipId, benimId }) {
           ))}
         </tbody>
       </table>
-      <p className="text-xs text-muted">{t("physical.basis", { count: team.matches, season: team.season_label })}</p>
+      <p className="text-xs text-muted">{t("physical.basis", { count: team.matches, league: team.competition_name ?? "", season: team.season_label })}</p>
     </div>
   );
 }

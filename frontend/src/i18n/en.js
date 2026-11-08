@@ -130,7 +130,7 @@ export default {
     rank: "{{rank}} of {{n}} in league",
     ours: "Our team",
     them: "Opponent",
-    basis: "{{count}} matches · {{season}} · only matches with running data",
+    basis: "{{count}} matches · {{league}} {{season}} · only matches with running data",
     date: "Date",
     opponent: "Opponent",
     minutes: "Min",

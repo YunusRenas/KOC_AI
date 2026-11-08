@@ -231,8 +231,9 @@ def test_kesirli_istatistik_iki_ligde_toplanir(cur):
 @pytest.mark.db
 def test_en_yuksek_hiz_iki_ligin_en_buyugu(cur):
     o = _oyuncu(cur, "HZ12")
-    _stat(cur, o, 71000, lig=L1, distance=9000.0, top_speed=31.0)
-    _stat(cur, o, 71001, lig=L2, tarih="2026-08-05", distance=9500.0, top_speed=33.5)
+    for m in range(2):                                        # iki ligde 360 dk koşu verisi
+        _stat(cur, o, 71000 + m, lig=L1, distance=9000.0, top_speed=31.0)
+        _stat(cur, o, 71010 + m, lig=L2, tarih="2026-08-05", distance=9500.0, top_speed=33.5)
     ozetle(cur, [o])
     s = _satirlar(cur, [o])[o]["stats"]
     assert s["top_speed"]["value"] == pytest.approx(33.5)

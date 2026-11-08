@@ -170,11 +170,11 @@ def test_kosu_sirali_liste_notu():
 
 def test_pl_disi_ligde_kosu_listesi_reddedilir():
     """Süper Lig filtresiyle 'en hızlı': PL'den gelen oyuncuların eski PL hızı Süper Lig hızı gibi listelenmesin."""
-    from assistant.asistan import kosu_listesi_ligde_yok
-    assert kosu_listesi_ligde_yok({"competitions": ["TUR1"], "sort_stat": "physical_metrics_topspeed"})
-    assert not kosu_listesi_ligde_yok({"competitions": ["ENG1", "TUR1"], "sort_stat": "physical_metrics_topspeed"})
-    assert not kosu_listesi_ligde_yok({"sort_stat": "physical_metrics_distance_covered"})          # lig yok: PL + not
-    assert not kosu_listesi_ligde_yok({"competitions": ["TUR1"], "sort_stat": "goals"})
+    from assistant.asistan import kosu_listesi
+    assert kosu_listesi({"competitions": ["TUR1"], "sort_stat": "physical_metrics_topspeed"}) is None
+    assert kosu_listesi({"competitions": ["ENG1", "TUR1"], "sort_stat": "physical_metrics_topspeed"})["competitions"] == ["ENG1"]
+    assert kosu_listesi({"sort_stat": "physical_metrics_distance_covered"})["competitions"] == ["ENG1"]
+    assert kosu_listesi({"competitions": ["TUR1"], "sort_stat": "goals"}) == {"competitions": ["TUR1"], "sort_stat": "goals"}
 
 
 def test_en_hizli_sayisi_limit():

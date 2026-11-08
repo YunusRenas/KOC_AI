@@ -351,6 +351,12 @@ def oyuncu_mac_profili(g, v):
         with conn.cursor() as cur:
             son = son_maclar(cur, pid)
             fiziksel = fiziksel_maclar(cur, pid, 5) if g.topic == "kosu" else None
+            guncel_lig = None
+            if g.topic == "kosu":
+                cur.execute("SELECT c.competition_key FROM core.players p LEFT JOIN core.clubs c ON c.id = p.current_club_id "
+                            "WHERE p.id = %s;", (pid,))
+                satir = cur.fetchone()
+                guncel_lig = satir[0] if satir else None
     finally:
         conn.close()
 
@@ -358,7 +364,10 @@ def oyuncu_mac_profili(g, v):
     if g.topic == "kosu":            # son maçlar (km, sprint, hız) + son 12 ayın 90 dk koşusu ve en yüksek hızı
         ist = (get_player_profile_12m(pid).get("stats") or {})
         fiz = {k: ist[k] for k in ("distance", "sprints", "top_speed") if k in ist}
-        ek = {"physical": fiziksel, "physical_profile": fiz or None}
+        from takim_kosu import KOSU_LIGLERI
+
+        # Şu an koşu verisi olan ligde değilse (ör. Premier Lig'den ayrıldı) eski maçlar "son maç" diye sunulmaz
+        ek = {"physical": fiziksel, "physical_profile": fiz or None, "physical_current": guncel_lig in KOSU_LIGLERI}
 
     pencere, ozet = None, None
     for ad in ("season", "last5"):
@@ -640,15 +649,13 @@ def takim_kosu_siralamasi(g):
     """Ligde maç başı en çok koşan takımlar (ilk 10). Koşu verisi şimdilik yalnız Premier Lig maçlarında var."""
 
     from players_v2_routes import competition_name, sezon_etiketi
-    from takim_kosu import lig_siralamasi
+    from takim_kosu import lig_siralamasi, lig_sezonu
 
     lig = g.league or KOSU_LIGI
     conn = get_connection()
     try:
         with conn.cursor() as cur:
-            cur.execute("SELECT max(season) FROM core.match_player_stats WHERE source = 'fotmob' AND competition_ref = %s "
-                        "AND distance IS NOT NULL;", (lig,))
-            sezon = cur.fetchone()[0]
+            sezon = lig_sezonu(cur, lig)          # sezon başında (her takım <5 verili maç) geçen sezon
             takimlar = lig_siralamasi(cur, lig, sezon) if sezon is not None else []
     finally:
         conn.close()

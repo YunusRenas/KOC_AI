@@ -326,6 +326,10 @@ def main():
                       f"{(f'{oran:.0%}' if oran is not None else '—'):>9}")
                 sonuclar += istatistik_degerlendir(key, k)
 
+            for satir in kosu_kapsami_degerlendir(kosu_kapsami(cur)):
+                print(f"  {satir[1]}")
+                sonuclar.append(satir)
+
             print("\n== 6. Son 12 ay profili ==")
             k12 = profil_12m_kapsami(cur)
             print(f"satır {k12['satir']}, pencere sonu {k12['window_end']}, son maç {k12['son_mac']}, "

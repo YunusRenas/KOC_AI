@@ -32,6 +32,11 @@ PROFIL_ISTATISTIKLERI = [
 ]
 # Toplanmayan, dönemin en büyüğü alınan istatistikler (90 dk değeri yok; stats[ad] = {"value": en büyük, ...})
 EN_BUYUK = ["top_speed"]
+# Koşu istatistikleri: yalnız koşu verisi olan dakikalarla anlamlı (lig değiştiren oyuncu, uzatma dakikası girişi)
+FIZIKSEL_P90 = ["distance", "running_distance", "sprint_distance", "sprints"]
+FIZIKSEL = set(FIZIKSEL_P90) | set(EN_BUYUK)
+KOSU_MAC_EN_AZ = 15        # bundan kısa girişler koşu hesabına girmez (1 dakikada 1,6 km = 90 dk'da 144 km)
+KOSU_EN_AZ_DAKIKA = 270    # koşu verisi bundan azsa 90 dk değeri verilmez
 SEZON_SAYISI = 2
 SON_MAC_SAYISI = 5
 
@@ -113,6 +118,9 @@ def istatistik_toplamlari(stats, anahtar=("player_id", "season", "competition_re
     """anahtar (varsayılan oyuncu, sezon, lig) başına maç/dakika ve her istatistiğin toplamı + yalnız dolu maçların dakikası."""
 
     df = stats[stats.minutes.fillna(0) > 0].copy()
+    kisa = df.minutes < KOSU_MAC_EN_AZ
+    for c in FIZIKSEL:
+        df[c] = df[c].where(~kisa)
     yeni = {}
     cols = {"mac": ("match_id", "size"), "dakika": ("minutes", "sum")}
 
@@ -134,7 +142,9 @@ def istatistik_toplamlari(stats, anahtar=("player_id", "season", "competition_re
 
     for ad in EN_BUYUK:
         yeni[f"{ad}__var"] = df[ad].notna().astype(int)
+        yeni[f"{ad}__dak"] = df.minutes.where(df[ad].notna(), 0.0)
         cols[f"{ad}__var"] = (f"{ad}__var", "sum")
+        cols[f"{ad}__dak"] = (f"{ad}__dak", "sum")
         cols[ad] = (ad, "max")
 
     df = df.assign(**yeni)
@@ -164,11 +174,18 @@ def oyuncu_istatistikleri(toplam):
         if ad in KESIRLI and toplam[sutunlar[1]] > 0:
             pct = int(round(toplam[f"{ad}__okd"] / toplam[sutunlar[1]] * 100))
 
-        sonuc[ad] = {"p90": p90(toplam[sutunlar[0]], toplam[f"{ad}__dak"]), "pct": pct, "percentile": None}
+        deger = p90(toplam[sutunlar[0]], toplam[f"{ad}__dak"])
+        if ad in FIZIKSEL:
+            veri_dk = float(toplam[f"{ad}__dak"])
+            sonuc[ad] = {"p90": deger if veri_dk >= KOSU_EN_AZ_DAKIKA else None, "pct": None, "percentile": None,
+                         "minutes": round(veri_dk)}
+            continue
+        sonuc[ad] = {"p90": deger, "pct": pct, "percentile": None}
 
     for ad in EN_BUYUK:
         var = toplam is not None and toplam[f"{ad}__var"] > 0
-        sonuc[ad] = {"p90": None, "value": round(float(toplam[ad]), 1) if var else None, "pct": None, "percentile": None}
+        sonuc[ad] = {"p90": None, "value": round(float(toplam[ad]), 1) if var else None, "pct": None, "percentile": None,
+                     "minutes": round(float(toplam[f"{ad}__dak"])) if var else 0}
 
     return sonuc
 
@@ -193,9 +210,11 @@ def yuzdelikleri_ekle(profiller, anahtar=None):
         for p in tum:
             p["peer_count"] = len(gruplar.get(grup_anahtari, []))
 
-    for uyeler in gruplar.values():
+    for grup_anahtari, tum in uyelik.items():
         for ad in PROFIL_ISTATISTIKLERI + EN_BUYUK:
             alan = "value" if ad in EN_BUYUK else "p90"
+            # Koşuda grup koşu verisi olan dakikayla seçilir (toplam dakika başka ligden de gelebilir)
+            uyeler = [p for p in tum if (p["stats"][ad].get("minutes") or 0) >= ESIK_DAKIKA] if ad in FIZIKSEL                 else gruplar.get(grup_anahtari, [])
             degerler = [(p, p["stats"][ad][alan]) for p in uyeler if p["stats"][ad][alan] is not None]
 
             if len(degerler) < EN_AZ_GRUP:

@@ -120,6 +120,8 @@ def haftalik(league_keys=None, kaynaklar=("tm", "fm")):
                 _guvenli(f"{key} fotmob maçlar", fotmob_maclar.run_league, key, fm_istemci)
 
         _guvenli("maç verisi yükleme", match_loader.calistir)
+        # Bundesliga / 2. Bundesliga sezon koşu toplamları (bundesliga.com, ~1 saat)
+        _guvenli("bundesliga koşu", bundesliga_kosu)
         _guvenli("maç profili", match_profile.calistir)
         _guvenli("12 ay profili", profile_12m.calistir)
 
@@ -127,6 +129,13 @@ def haftalik(league_keys=None, kaynaklar=("tm", "fm")):
     _guvenli("olay üretici", _olay_uret)
 
     logger.info("Haftalık zincir tamamlandı (%s)", ", ".join(kaynaklar))
+
+
+def bundesliga_kosu():
+    from ingest.bundesliga import collector, loader
+
+    collector.main([])
+    loader.calistir()
 
 
 def _olay_uret():

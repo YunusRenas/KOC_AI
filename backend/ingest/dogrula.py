@@ -218,6 +218,33 @@ def kosu_kapsami_degerlendir(kapsam):
     return [("info", f"koşu verisi: {lig} {verili}/{toplam} maç") for lig, verili, toplam in kapsam]
 
 
+BUNDESLIGA_ESIK = 0.85
+
+
+def bundesliga_kapsami(cur):
+    """{lig: {"aktif": aktif oyuncu, "eslesen": bundesliga koşu satırı olan aktif oyuncu}} (GER1, GER2)."""
+
+    cur.execute(
+        """
+        SELECT c.competition_key, count(*), count(s.player_id)
+        FROM core.players p JOIN core.clubs c ON c.id = p.current_club_id
+        LEFT JOIN (SELECT DISTINCT player_id, league_ref FROM core.player_season_stats WHERE source = 'bundesliga') s
+          ON s.player_id = p.id AND s.league_ref = c.competition_key
+        WHERE p.is_active AND c.competition_key IN ('GER1', 'GER2') GROUP BY 1 ORDER BY 1;
+        """
+    )
+    return {lig: {"aktif": a, "eslesen": e} for lig, a, e in cur.fetchall()}
+
+
+def bundesliga_degerlendir(kapsam):
+    sonuc = []
+    for lig, k in kapsam.items():
+        oran = k["eslesen"] / k["aktif"] if k["aktif"] else 0
+        durum = "info" if oran >= BUNDESLIGA_ESIK else "warn"
+        sonuc.append((durum, f"bundesliga koşu: {lig} {k['eslesen']}/{k['aktif']} aktif oyuncu (%{oran * 100:.0f})"))
+    return sonuc
+
+
 def profil_12m_kapsami(cur):
     """core.player_profile_12m: satır sayısı, pencere sonu, en son maç, geçersiz yüzdelik, lig başı 450+ dk."""
 
@@ -327,6 +354,9 @@ def main():
                 sonuclar += istatistik_degerlendir(key, k)
 
             for satir in kosu_kapsami_degerlendir(kosu_kapsami(cur)):
+                print(f"  {satir[1]}")
+                sonuclar.append(satir)
+            for satir in bundesliga_degerlendir(bundesliga_kapsami(cur)):
                 print(f"  {satir[1]}")
                 sonuclar.append(satir)
 

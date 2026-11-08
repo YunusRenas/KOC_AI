@@ -8,7 +8,7 @@ Dönen yapı (arayüz paneli bunu çizer):
 import re
 from datetime import date, timedelta
 
-from assistant.konu import takim_olcutleri, takimda_oyuncu_soruluyor
+from assistant.konu import HIZ, KOSU, SPRINT, takim_olcutleri, takimda_oyuncu_soruluyor
 from ingest.leagues import BY_KEY
 
 
@@ -144,7 +144,9 @@ STAT = {
            "clearances": "uzaklaştırma", "blocked_shots": "engellenen şut", "duel_won_percent": "ikili mücadele başarısı",
            "aerials_won_percent": "hava topu başarısı", "dribbled_past": "çalımla geçilme", "saves": "kurtarış",
            "save_percentage": "kurtarış yüzdesi", "goals_prevented": "önlenen gol", "rating": "reyting",
-           "poss_won_att_3rd_team_title": "hücum bölgesinde top kazanma", "crosses_succeeeded": "isabetli orta", "fouls": "faul"},
+           "poss_won_att_3rd_team_title": "hücum bölgesinde top kazanma", "crosses_succeeeded": "isabetli orta", "fouls": "faul",
+           "physical_metrics_distance_covered": "koşu mesafesi", "physical_metrics_number_of_sprints": "sprint sayısı",
+           "physical_metrics_topspeed": "en yüksek hız"},
     "en": {"goals": "goals", "assists": "assists", "expected_goals": "expected goals (xG)", "non_penalty_xg": "non-penalty xG",
            "expected_assists": "expected assists (xA)", "shots": "shots", "chances_created": "chances created",
            "dribbles_succeeded": "successful dribbles", "touches_opp_box": "touches in the box",
@@ -154,12 +156,34 @@ STAT = {
            "clearances": "clearances", "blocked_shots": "blocked shots", "duel_won_percent": "duels won",
            "aerials_won_percent": "aerials won", "dribbled_past": "dribbled past", "saves": "saves",
            "save_percentage": "save percentage", "goals_prevented": "goals prevented", "rating": "rating",
-           "poss_won_att_3rd_team_title": "possession won in final third", "crosses_succeeeded": "accurate crosses", "fouls": "fouls"},
+           "poss_won_att_3rd_team_title": "possession won in final third", "crosses_succeeeded": "accurate crosses", "fouls": "fouls",
+           "physical_metrics_distance_covered": "distance covered", "physical_metrics_number_of_sprints": "sprints",
+           "physical_metrics_topspeed": "top speed"},
 }
+
+KOSU_YOK = {"tr": "Koşu verisi yalnız Premier Lig maçlarında var.",
+            "en": "Running data is only available for Premier League matches."}
+_MESAFE = {"physical_metrics_distance_covered", "distance", "running_distance", "sprint_distance"}
+_HIZ_ANAHTARI = {"physical_metrics_topspeed", "top_speed"}
+_SPRINT_ANAHTARI = {"physical_metrics_number_of_sprints", "sprints"}
+
+
+def fiziksel_metin(k, deger, dil):
+    """Koşu istatistiğinin metni (metre → km, hız km/sa); koşu istatistiği değilse None."""
+    if deger is None or k not in _MESAFE | _HIZ_ANAHTARI | _SPRINT_ANAHTARI:
+        return None
+    if k in _HIZ_ANAHTARI:
+        return f"{ondalik(deger, dil, 1)} {'km/sa' if dil == 'tr' else 'km/h'}"
+    if k in _SPRINT_ANAHTARI:
+        return ondalik(deger, dil, 1)
+    return f"{ondalik(deger / 1000, dil, 1)} km"
+
 
 # Soruda geçen kelime → gösterilecek istatistikler ("hatlar arası pas", "pas analizi", "dikine")
 # Özel kalıplar genelden önce: "hatlar arası pas"ın "pas"ı ayrıca 6 satırlık pas analizini getirmesin (istenenler)
 ISTENEN_STAT = [
+    (HIZ, ["physical_metrics_topspeed"]), (SPRINT, ["physical_metrics_number_of_sprints"]),
+    (KOSU, ["physical_metrics_distance_covered"]),
     (r"hatlar ar\w*( pas\w*)?|hat kiran( pas\w*)?|line break\w*( pass\w*)?|delici( pas\w*)?", ["line_breaking_passes"]),
     (r"pas isabet\w*|pass acc\w*", ["successful_passes_accuracy"]),
     (r"kilit pas\w*|(?:gol )?sansi? yarat\w*|chance\w*", ["chances_created"]),
@@ -342,7 +366,8 @@ def _istatistik(r, e, dil, soru):
         dilim = x.get("pct90") if x.get("pct90") is not None else x.get("pct")
         yuzdeli = "accuracy" in k or "percent" in k or k == "save_percentage"
         deger_metni = (f"%{ondalik(x.get('value'), dil, 0)}" if dil == "tr" else f"{ondalik(x.get('value'), dil, 0)}%") if yuzdeli \
-            else ondalik(deger, dil) + (" / 90 dk" if dil == "tr" else " per 90")
+            else fiziksel_metin(k, x.get("value"), dil) if k in _HIZ_ANAHTARI \
+            else (fiziksel_metin(k, deger, dil) or ondalik(deger, dil)) + (" / 90 dk" if dil == "tr" else " per 90")
         if not yuzdeli and x.get("per90") is not None and x.get("value") is not None and re.search(r"\bkac\b|how many|\btoplam\b|\btotal\b", soru or ""):
             deger_metni += f", toplam {_kisa_sayi(x['value'], dil)}" if dil == "tr" else f", {_kisa_sayi(x['value'], dil)} in total"
         dilim_metni = f" ({round(dilim)}. dilim)" if dil == "tr" and dilim is not None else \
@@ -451,6 +476,9 @@ def _goller(r, e, dil):
 
 
 def _stat_degeri(x, k, dil):
+    if k in _MESAFE | _HIZ_ANAHTARI | _SPRINT_ANAHTARI:
+        deger = x.get("value") if k in _HIZ_ANAHTARI else (x.get("per90") if x.get("per90") is not None else x.get("value"))
+        return fiziksel_metin(k, deger, dil), k not in _HIZ_ANAHTARI
     yuzdeli = "accuracy" in k or "percent" in k or k == "save_percentage"
     if yuzdeli:
         return f"%{ondalik(x.get('value'), dil, 0)}" if dil == "tr" else f"{ondalik(x.get('value'), dil, 0)}%", False
@@ -547,6 +575,9 @@ def _yuzdeli(k):
 def _stat_etiketi(deger, p, dil):
     """Listede oyuncunun sıralama değeri: "asist: 8", "hava topu başarısı: %70", "şut: 3,20 / 90 dk"."""
     k = p["sort_stat"]
+    if (fm := fiziksel_metin(k, deger, dil)) is not None:
+        ek_90 = p.get("sort_per90") and k not in _HIZ_ANAHTARI
+        return f"{STAT[dil].get(k, k)}: {fm}" + ((" / 90 dk" if dil == "tr" else " per 90") if ek_90 else "")
     if _yuzdeli(k):
         metin = f"%{_kisa_sayi(deger, dil)}" if dil == "tr" else f"{_kisa_sayi(deger, dil)}%"
     elif p.get("sort_per90"):
@@ -590,13 +621,17 @@ def _bul(r, e, dil, params=None, soru=""):
         ad = STAT[dil].get(p["sort_stat"], p["sort_stat"])
         baslik = (f"{n} uygun oyuncu buldum; {ad} sırasına göre sıraladım, ilk {len(r['players'])}:" if dil == "tr"
                   else f"Found {n} matching players, sorted by {ad}; top {len(r['players'])}:")
+        kosu_notu = (" " + KOSU_YOK[dil]) if p["sort_stat"] in _MESAFE | _HIZ_ANAHTARI | _SPRINT_ANAHTARI else ""
         if not r["players"]:
-            return {"text": on + (f"Bu ölçütlerde {ad} verisi olan oyuncu bulamadım." if dil == "tr" else f"No players with {ad} data match these criteria.")}
+            return {"text": on + (f"Bu ölçütlerde {ad} verisi olan oyuncu bulamadım." if dil == "tr"
+                                  else f"No players with {ad} data match these criteria.") + kosu_notu}
     cevap = _oyuncu_listesi(r, dil, baslik)
     if p.get("sort_stat"):
         for satir, oyuncu in zip(cevap.get("items") or [], r["players"]):
             if oyuncu.get("stat_value") is not None:
                 satir["detail"] += ", " + _stat_etiketi(oyuncu["stat_value"], p, dil)
+        if kosu_notu:                                    # not başlıktan önce: "ilk 3:" listeyi açar
+            cevap["text"] = kosu_notu.strip() + " " + cevap["text"]
     cevap["text"] = on + cevap["text"]
     return cevap
 
@@ -936,13 +971,15 @@ VERI_YOK = {"tr": {"fixtures_not_collected": "Fikstür verisi henüz toplanmadı
                    "club_not_on_fotmob": "Bu kulübün fikstürü kaynağımızda yok.",
                    "similarity_profile_missing": "Bu oyuncunun benzerlik profili yok (yetersiz veri).",
                    "no_keeper_matches": "Bu oyuncu için kaleci maç verisi yok; kaleci olmayabilir ya da ligi maç ayrıntısı yayınlamıyor olabilir.",
-                   "play_failed": "Oyun yapısı şu an hesaplanamadı."},
+                   "play_failed": "Oyun yapısı şu an hesaplanamadı.",
+                   "no_running_data": KOSU_YOK["tr"]},
             "en": {"fixtures_not_collected": "Fixtures haven't been collected yet, so I don't know the next match.",
                    "no_upcoming_match": "No upcoming match for this team in the fixtures.",
                    "club_not_on_fotmob": "This club's fixtures aren't in our source.",
                    "similarity_profile_missing": "This player has no similarity profile (not enough data).",
                    "no_keeper_matches": "No goalkeeper match data for this player; they may not be a keeper, or their league doesn't publish match details.",
-                   "play_failed": "Playing style could not be computed right now."}}
+                   "play_failed": "Playing style could not be computed right now.",
+                   "no_running_data": KOSU_YOK["en"]}}
 
 
 
@@ -1162,6 +1199,45 @@ def _mac_satiri(m, dil):
     return " · ".join(parca)
 
 
+def _kosu(r, dil, ad, link):
+    """Oyuncunun son maçtaki koşusu, son maçlar ve son 12 ayın 90 dk koşusu / en yüksek hızı."""
+
+    tr, son, fiz = dil == "tr", r.get("physical") or [], r.get("physical_profile") or {}
+    if not son and not fiz:
+        return {"text": (f"{ad} için koşu verisi yok. " if tr else f"No running data for {ad}. ") + KOSU_YOK[dil], "link": link}
+    parca = []
+    if son:
+        m = son[0]
+        hiz_metni = fiziksel_metin("top_speed", m.get("top_speed"), dil)
+        hiz = "" if hiz_metni is None else (f", en yüksek hız {hiz_metni}" if tr else f", top speed {hiz_metni}")
+        km = fiziksel_metin("distance", m["distance"], dil)
+        sprint = int(m.get("sprints") or 0)
+        parca.append(f"{ad} son maçta ({tarih(m['date'], dil)}, {m.get('opponent') or '—'}, {int(m['minutes'] or 0)} dk) "
+                     f"{km} koştu, {sprint} sprint{hiz}." if tr else
+                     f"In their last match ({tarih(m['date'], dil)}, {m.get('opponent') or '—'}, {int(m['minutes'] or 0)} min) "
+                     f"{ad} covered {km} with {_say(sprint, 'sprint')}{hiz}.")
+    d, h = fiz.get("distance") or {}, fiz.get("top_speed") or {}
+    if d.get("p90") is not None:
+        dilim = ""
+        if d.get("percentile") is not None:
+            dilim = (f" (liginde aynı mevkide yüzdelik {d['percentile']})" if tr
+                     else f" (percentile {d['percentile']} in their league and position)")
+        hiz = ""
+        if h.get("value") is not None:
+            hiz = (f"; en yüksek hızı {fiziksel_metin('top_speed', h['value'], dil)}" if tr
+                   else f"; top speed {fiziksel_metin('top_speed', h['value'], dil)}")
+        km = fiziksel_metin("distance", d["p90"], dil)
+        parca.append(f"Son 12 ayda 90 dakikada {km} koşuyor{dilim}{hiz}." if tr
+                     else f"Over the last 12 months: {km} per 90{dilim}{hiz}.")
+    satirlar = []
+    for m in son:
+        hiz_metni = fiziksel_metin("top_speed", m.get("top_speed"), dil)
+        satirlar.append({"label": tarih(m["date"], dil),
+                         "detail": f"{m.get('opponent') or '—'}: {fiziksel_metin('distance', m['distance'], dil)}, "
+                                   f"{int(m.get('sprints') or 0)} sprint" + ("" if hiz_metni is None else f", {hiz_metni}")})
+    return {"text": " ".join(parca), "items": satirlar, "link": link}
+
+
 def _mac_profili(r, dil, konu, soru):
     p, prof = r["player"], r.get("profile") or {}
     ad, tr = p["name"], dil == "tr"
@@ -1184,6 +1260,9 @@ def _mac_profili(r, dil, konu, soru):
             yer = {"left": "the left", "center": "the centre", "right": "the right"}[serit]
             metin = f"{ad} plays mostly on {yer} {donem[1]} ({pay}%); {onde}% of their touches are in the final third."
         return {"text": metin, "link": link}
+
+    if konu == "kosu":
+        return _kosu(r, dil, ad, link)
 
     if konu == "form":
         son = r.get("recent") or []
@@ -1285,6 +1364,16 @@ def _olcum_cumleleri(o, metrics, dil):
         c.append(("Topa sahip olma verisi yok." if tr else "No possession data.") if o["possession_avg"] is None else
                  (f"Ortalama %{ondalik(o['possession_avg'], dil, 1)} topa sahip oldu." if tr
                   else f"Average possession {ondalik(o['possession_avg'], dil, 1)}%."))
+    if "running" in metrics:
+        k = o.get("running")
+        if not k:
+            c.append(KOSU_YOK[dil])
+        else:
+            km, sprint = ondalik(k["km_per_match"], dil, 1), ondalik(k["sprints_per_match"], dil, 0)
+            c.append(f"Maç başına {km} km koşuyor, ligde {k['league_teams']} takım arasında {k['rank']}. sırada; "
+                     f"maç başına {sprint} sprint ({k['season_label']}, koşu verisi olan {k['matches']} maç)." if tr else
+                     f"{km} km per match, {_sirali(k['rank'])} of {k['league_teams']} in the league; {sprint} sprints per match "
+                     f"({k['season_label']}, {_say(k['matches'], 'match', 'matches')} with running data).")
     if "xg" in metrics:
         if o["xg_for_avg"] is None:
             c.append("xG verisi yok." if tr else "No xG data.")
@@ -1338,10 +1427,27 @@ def _takim_olcum(r, dil):
 
 LIDER_ADI = {"tr": {"goals": "gol", "assists": "asist", "total_shots": "şut", "fouls": "faul", "minutes": "dakika", "chances_created": "gol şansı yaratma",
                     "tackles": "top çalma", "xg": "xG", "xa": "xA", "recoveries": "top kazanma", "touches_opp_box": "ceza sahasında dokunuş",
-                    "cards": "kart", "injuries": "sakatlık", "rating": "ortalama reyting"},
+                    "cards": "kart", "injuries": "sakatlık", "rating": "ortalama reyting",
+                    "distance": "toplam koşu", "sprints": "sprint", "top_speed": "en yüksek hız"},
              "en": {"goals": "goals", "assists": "assists", "total_shots": "shots", "fouls": "fouls", "minutes": "minutes", "chances_created": "chances created",
                     "tackles": "tackles", "xg": "xG", "xa": "xA", "recoveries": "recoveries", "touches_opp_box": "box touches",
-                    "cards": "cards", "injuries": "injuries", "rating": "average rating"}}
+                    "cards": "cards", "injuries": "injuries", "rating": "average rating",
+                    "distance": "total distance", "sprints": "sprints", "top_speed": "top speed"}}
+
+
+def _takim_kosu_siralamasi(r, dil):
+    tr, liste = dil == "tr", r["teams"]
+    bas = liste[0]
+    km = ondalik(bas["km_per_match"], dil, 1)
+    metin = (f"{r['league_name']} {r['season_label']}: maç başına en çok koşan takım {bas['name']} ({km} km)." if tr
+             else f"{r['league_name']} {r['season_label']}: {bas['name']} cover the most ground ({km} km per match).")
+    if r.get("note") == "only_premier_league":
+        metin += " " + KOSU_YOK[dil]
+    satirlar = [{"label": f"{i}. {t['name']}",
+                 "detail": f"{ondalik(t['km_per_match'], dil, 1)} km / maç ({t['matches']} maç)" if tr
+                 else f"{ondalik(t['km_per_match'], dil, 1)} km per match ({_say(t['matches'], 'match', 'matches')})"}
+                for i, t in enumerate(liste, 1)]
+    return {"text": metin, "items": satirlar}
 
 
 def _takim_liderleri(r, dil):
@@ -1351,15 +1457,17 @@ def _takim_liderleri(r, dil):
         (" (son 3 yıl, şu anki kadro)" if tr else " (last 3 years, current squad)") if r["metric"] == "injuries" else ""
     if not liste:
         return {"text": (f"{ad} için {olcut} verisi yok." if tr else f"No {olcut} data for {ad}.")}
+    if r["metric"] in ("distance", "top_speed"):            # metre → km, hız km/sa
+        liste = [{**x, "value_text": fiziksel_metin(r["metric"], x["value"], dil)} for x in liste]
     bas = liste[0]
-    metin = (f"{ad}{donem}: {olcut} sıralamasında {bas['name']} önde ({_kisa_sayi(bas['value'], dil)})." if tr
-             else f"{ad}{donem}: {bas['name']} leads for {olcut} ({_kisa_sayi(bas['value'], dil)}).")
+    metin = (f"{ad}{donem}: {olcut} sıralamasında {bas['name']} önde ({(bas.get('value_text') or _kisa_sayi(bas['value'], dil))})." if tr
+             else f"{ad}{donem}: {bas['name']} leads for {olcut} ({(bas.get('value_text') or _kisa_sayi(bas['value'], dil))}).")
     if r["metric"] == "injuries":
         satirlar = [{"label": x["name"], "detail": f"{_kisa_sayi(x['value'], dil)} sakatlık, {x['minutes']} gün" if tr
                      else f"{_kisa_sayi(x['value'], dil)} injuries, {x['minutes']} days"} for x in liste]
     else:
-        satirlar = [{"label": x["name"], "detail": f"{_kisa_sayi(x['value'], dil)} ({x['matches']} maç, {x['minutes']} dk)" if tr
-                     else f"{_kisa_sayi(x['value'], dil)} ({_say(x['matches'], 'match', 'matches')}, {x['minutes']} min)"} for x in liste]
+        satirlar = [{"label": x["name"], "detail": f"{(x.get('value_text') or _kisa_sayi(x['value'], dil))} ({x['matches']} maç, {x['minutes']} dk)" if tr
+                     else f"{(x.get('value_text') or _kisa_sayi(x['value'], dil))} ({_say(x['matches'], 'match', 'matches')}, {x['minutes']} min)"} for x in liste]
     return {"text": metin, "items": satirlar}
 
 
@@ -1595,6 +1703,8 @@ def cevapla(c, dil="tr", soru=""):
         cevap = _takim_olcum(r, dil)
     elif arac == "team_leaders":
         cevap = _takim_liderleri(r, dil)
+    elif arac == "team_running":
+        cevap = _takim_kosu_siralamasi(r, dil)
     elif arac == "team_h2h":
         cevap = _takimlar_arasi(r, dil)
     elif arac == "team_compare":

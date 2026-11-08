@@ -116,7 +116,10 @@ def _sorgu_df(sorgu, params):
 M12_KARSILIK = {"chances_created": "chances_created", "shots": "total_shots", "expected_goals": "xg", "expected_assists": "xa",
                 "touches_opp_box": "touches_opp_box", "recoveries": "recoveries", "interceptions": "interceptions",
                 "matchstats.headers.tackles": "tackles", "fouls": "fouls", "saves": "saves", "long_balls_accurate": "long_balls",
-                "dribbles_succeeded": "dribbles", "aerials_won_percent": "aerial_duels", "successful_passes_accuracy": "passes"}
+                "dribbles_succeeded": "dribbles", "aerials_won_percent": "aerial_duels", "successful_passes_accuracy": "passes",
+                "physical_metrics_distance_covered": "distance", "physical_metrics_number_of_sprints": "sprints",
+                "physical_metrics_topspeed": "top_speed"}
+EN_BUYUK_M12 = {"top_speed"}      # 12 ay özetinde 90 dk değeri yok: dönemin en büyüğü "value"da
 
 
 def stat_degeri(stats, anahtar, per90=False, m12=None, m12_dakika=None):
@@ -133,6 +136,8 @@ def stat_degeri(stats, anahtar, per90=False, m12=None, m12_dakika=None):
         return None
     if yuzdeli:
         return y.get("pct")
+    if M12_KARSILIK.get(anahtar) in EN_BUYUK_M12:
+        return None if y.get("value") is None else float(y["value"])
     if y.get("p90") is None:
         return None
     return float(y["p90"]) if per90 else round(float(y["p90"]) * float(m12_dakika or 0) / 90, 1)

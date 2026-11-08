@@ -17,7 +17,7 @@ from rapidfuzz import fuzz, process
 from assistant.araclar import calistir
 from assistant.cozumle import normalize
 from assistant.cevap import ISTENEN_STAT, istenenler, sezona_dus
-from assistant.konu import (donem_secimi, iki_takim_sorusu, kadro_ici_soru, lider_olcutu, liste_limiti, liste_olcutu, oyuncu_konusu, oyuncu_olcum_konusu, saha_secimi, takim_konusu, takim_olcutleri,
+from assistant.konu import (donem_secimi, iki_takim_sorusu, kadro_ici_soru, kosu_sorusu, kosu_takim_sirasi, lider_olcutu, liste_limiti, liste_olcutu, oyuncu_konusu, oyuncu_olcum_konusu, saha_secimi, takim_konusu, takim_olcutleri,
                            takimda_oyuncu_soruluyor, xg_soruluyor)
 from assistant.veri_uret import bilinen_kelimeler
 from assistant.varliklar import _EKLER, KULUP_ETIKETI, OYUNCU_ETIKETI, SOZLUK, cikar, ek_soy, sozlukte
@@ -203,6 +203,10 @@ def karar(niyet, v, norm, baglam):
     if niyet == "predict_match" and len(v.clubs) < 2 and baglam.get("my_club_id") and re.search(r"\bsonraki\b|\bsiradaki\b|\bnext\b", norm):
         return "next_match", {"club": baglam["my_club_id"]}
 
+    # "En çok koşan takım": takım adı yok, lig sıralaması (koşu verisi yalnız Premier Lig'de)
+    if niyet in {"team_analysis", "out_of_scope", "find_players"} and not v.clubs and not v.players and kosu_takim_sirasi(norm):
+        return "team_running", {"league": (v.filters.get("competitions") or [None])[0]}
+
     # "Fenerbahçe'nin en çok gol atan oyuncusu"
     if niyet in OLCUME_DONEN_NIYETLER | {"find_players"} and not v.players and takimda_oyuncu_soruluyor(norm) and (m := lider_olcutu(norm)):
         kulup = (v.clubs[0]["id"] if v.clubs else baglam.get("my_club_id") if KENDI_TAKIM.search(norm)
@@ -230,6 +234,8 @@ def karar(niyet, v, norm, baglam):
             p |= {"max_value": v.filters.get("max_value"), "cheaper": bool(_UCUZ.search(norm))}
         if niyet == "player_goals" and v.last_n:
             p["days"] = max(30, v.last_n * 7)
+        if niyet in ("player_stats", "player_profile") and kosu_sorusu(norm):     # km, sprint, en yüksek hız
+            return "player_match_profile", {**p, "topic": "kosu"}
         if niyet == "player_stats" and (konu := oyuncu_konusu(norm)):
             if konu == "gol_yememe":
                 return "player_clean_sheets", p

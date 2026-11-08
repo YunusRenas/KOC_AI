@@ -7,6 +7,23 @@ içinde hangi aracın ve cevabın kullanılacağını seçer. Listedeki sırayla
 import re
 
 
+# Koşu verisi (yalnız Premier Lig maçlarında): "Kosova" ve "hızlı kanat bul" eşleşmez
+KOSU = r"\bkos(?!ova)\w*|\bkm\b|kilometre|distance covered|\bran\b|\brunning\b"
+SPRINT = r"\bsprint\w*"
+HIZ = r"en hizli|\bsurat\w*|\bhiz(?:i|ini|lari)?\b|top speed|fastest"
+KOSU_TAKIM = r"\btakim\w*|\bteams?\b|\bkulup\w*|\bclubs?\b"
+
+
+def kosu_sorusu(norm):
+    """Soru koşu mesafesi, sprint ya da en yüksek hız mı soruyor."""
+    return any(re.search(d, norm or "") for d in (KOSU, SPRINT, HIZ))
+
+
+def kosu_takim_sirasi(norm):
+    """"En çok koşan takım", "koşu sıralaması takımlar": takım adı olmadan lig sıralaması."""
+    return kosu_sorusu(norm) and re.search(KOSU_TAKIM, norm or "") is not None
+
+
 TAKIM_KONULARI = [
     # "taraftar" kanat değil; "wingers" (kanat oyuncuları) kanat konusu değil
     (r"\bkanat\w*|\btaraf(?!tar)\w*|\bwing\b|\bflank\w*|\bside\b", "kanat"),
@@ -40,6 +57,7 @@ TAKIM_OLCUTLERI = [
     (r"\bfaul\w*|\bfouls?\b", "fouls"),
     (r"\bkart(?!al)\w*|\bcards?\b", "cards"),
     (r"(?:sonradan|geriden) gel\w*|yenik durumdan|comeback\w*|come from behind|from behind", "comebacks"),
+    (KOSU + "|" + SPRINT, "running"),
     (r"topa (?:\w+ ){0,2}sahip\w*|top hakimiyet\w*|\bpossession\b", "possession"),
     (r"\bsonuc\w*|\bresults?\b", "results"),
     (r"\bsavunma\w*|\bdefen[cs]e\b|\bdefending\b", "defense"),
@@ -51,7 +69,7 @@ BU_SEZON = r"\bbu (?:sezon|sene|yil)\w*|this season"
 EV = r"\bev(?:de|inde|imizde|lerinde)?\b|kendi saha\w*|\bat home\b|\bhome\b"
 DEPLASMAN = r"\bdeplasman\w*|\baway\b"
 # Takım geçiyor ama soru bir oyuncuyu arıyor: "en çok şut atan oyuncusu", "hangi oyuncu", "who has the most shots"
-TAKIMDA_OYUNCU = (r"\ben (?:cok|fazla|az|yuksek) .*(?:oyuncu|futbolcu)\w*|\b(?:oyuncu|futbolcu)\w* kim\b|\bhangi (?:oyuncu|futbolcu)\w*"
+TAKIMDA_OYUNCU = (r"\ben (?:cok|fazla|az|yuksek|hizli) .*(?:oyuncu|futbolcu)\w*|\b(?:oyuncu|futbolcu)\w* kim\b|\bhangi (?:oyuncu|futbolcu)\w*"
                   r"|\ben (?:cok|fazla) .*\bkim\b|\bwhich player|\bwho (?:has|scored|shot|made|committed)\b|\btop scorer\w*|\btop assist\w*|\ben golcu\w*|\bkartli\b")
 LIDER_OLCUTLERI = [
     (r"sansi? yarat\w*|kilit pas\w*|chances? creat\w*", "chances_created"),
@@ -61,6 +79,7 @@ LIDER_OLCUTLERI = [
     (r"\bsakat\w*|\binjur\w*", "injuries"), (r"\bdakika\w*|\bsure\b|\bminutes?\b", "minutes"),
     (r"\breyting\w*|\brating\w*|\brated\b", "rating"), (r"\btop (?:cal|kap)\w*|\btackle\w*", "tackles"),
     (r"\btop kazan\w*|\brecover\w*", "recoveries"), (r"ceza saha\w*|\bin the box\b", "touches_opp_box"),
+    (HIZ, "top_speed"), (SPRINT, "sprints"), (KOSU, "distance"),
 ]
 # İki takım geçiyor: geçmiş maçlar mı, karşılaştırma mı? Tahmin soruları bunlara girmez
 IKI_TAKIM_TAHMIN = r"\bkim kazanir\w*|\bkazanma\b|\bihtimal\w*|\bolasilik\w*|\btahmin\w*|\bwho will\b|\bpredict\w*|\bfavori\w*"
@@ -77,8 +96,11 @@ LISTE_OLCUTLERI = [
     (r"ceza saha\w*(?: \w+){0,2} (?:bulus|dokun)\w*|touch\w* in the (?:opposition )?box", "touches_opp_box"),
     (r"\bsut\w*|\bshots?\b", "shots"), (r"\bkurtaris\w*|\bsaves?\b", "saves"), (r"\breyting\w*|\brating\w*|\brated\b", "rating"),
     (r"\bfaul\w*|\bfouls?\b", "fouls"), (r"\basist\w*|\bassists?\b", "assists"), (r"\bgol\w*|\bgoals?\b|\bscorer\w*", "goals"),
+    (HIZ, "physical_metrics_topspeed"), (SPRINT, "physical_metrics_number_of_sprints"), (KOSU, "physical_metrics_distance_covered"),
 ]
-LISTE_USTUN = r"\ben (?:cok|fazla|yuksek|iyi|basarili)\b|\bmost\b|\bhighest\b|\byuksek\b|\brank\w*|\bby total\b"
+# Koşu mesafesi ve sprint sayısı süreye bağlı: listede 90 dk başına sıralanır (yedek oyuncu haksız yere geride kalmasın)
+LISTE_HEP_90 = {"physical_metrics_distance_covered", "physical_metrics_number_of_sprints"}
+LISTE_USTUN = r"\ben (?:cok|fazla|yuksek|iyi|basarili|hizli)\b|\bfastest\b|\bmost\b|\bhighest\b|\byuksek\b|\brank\w*|\bby total\b"
 LISTE_ESIK = r"\b(\d{2,3})(?: \w{1,3})? (?:ve )?(?:uzer\w*|ustu\w*|above|over)\b"
 LISTE_90 = r"\b90\b|\bmac bas\w*|\bper (?:game|match)\b"
 # "from home" (away from home) ev sayılmaz
@@ -161,7 +183,7 @@ def liste_olcutu(norm):
     if anahtar is None or not (esik or re.search(LISTE_USTUN, norm)):
         return None
     sonuc = {"sort_stat": anahtar}
-    if re.search(LISTE_90, norm):
+    if re.search(LISTE_90, norm) or anahtar in LISTE_HEP_90:
         sonuc["sort_per90"] = True
     if esik:
         sonuc["min_stat"] = float(esik.group(1))

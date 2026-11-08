@@ -331,7 +331,7 @@ def benzer_oyuncular(g, v):
 
 
 class ProfilGirdi(OyuncuGirdi):
-    topic: str | None = Field(None, description="form | yuzdelik | saha (cevap yalnız o konuyu anlatır)")
+    topic: str | None = Field(None, description="form | yuzdelik | saha | kosu (cevap yalnız o konuyu anlatır)")
 
 
 @arac("player_match_profile", ProfilGirdi)
@@ -341,7 +341,7 @@ def oyuncu_mac_profili(g, v):
 
     from db import get_connection
     from opponent_play import izgara_ozeti
-    from players_v2_routes import get_player_match_profile, son_maclar
+    from players_v2_routes import fiziksel_maclar, get_player_match_profile, get_player_profile_12m, son_maclar
 
     pid = oyuncu_coz(g.player, g.club, v)
     p = _profil(pid)
@@ -350,8 +350,15 @@ def oyuncu_mac_profili(g, v):
     try:
         with conn.cursor() as cur:
             son = son_maclar(cur, pid)
+            fiziksel = fiziksel_maclar(cur, pid, 5) if g.topic == "kosu" else None
     finally:
         conn.close()
+
+    ek = {}
+    if g.topic == "kosu":            # son maçlar (km, sprint, hız) + son 12 ayın 90 dk koşusu ve en yüksek hızı
+        ist = (get_player_profile_12m(pid).get("stats") or {})
+        fiz = {k: ist[k] for k in ("distance", "sprints", "top_speed") if k in ist}
+        ek = {"physical": fiziksel, "physical_profile": fiz or None}
 
     pencere, ozet = None, None
     for ad in ("season", "last5"):
@@ -360,7 +367,7 @@ def oyuncu_mac_profili(g, v):
             pencere = ad
             break
     return {"ok": True, "player": _kimlik(p), "profile": profil, "recent": son, "heat_summary": ozet,
-            "heat_window": pencere}
+            "heat_window": pencere, **ek}
 
 
 # ---------------- takım ----------------
@@ -534,7 +541,8 @@ def oyuncu_transferleri(g, v):
 
 
 class TakimOlcumGirdi(KulupGirdi):
-    metrics: list[Literal["record", "rank", "shots", "fouls", "cards", "comebacks", "possession", "xg", "results", "defense", "attack"]] = Field(default_factory=list)
+    metrics: list[Literal["record", "rank", "shots", "fouls", "cards", "comebacks", "possession", "xg", "results", "defense", "attack",
+                          "running"]] = Field(default_factory=list)
     last: int | None = Field(None, ge=1, le=60, description="Son N maç; verilmezse ve sezon da yoksa 10")
     season: Literal["current", "previous"] | None = None
     venue: Literal["home", "away", "both"] | None = None
@@ -605,9 +613,51 @@ def takim_olcumu(g, v):
                        "season_label": sezon_etiketi(sezon, lig) if sezon is not None else None, "venue": g.venue}}
     if g.venue == "both":
         sonuc["home"], sonuc["away"] = ozet([m for m in maclar if m["is_home"]]), ozet([m for m in maclar if not m["is_home"]])
+    if "running" in g.metrics:      # koşu: dönem/saha süzmesi yok, takımın en yeni verili sezonu (yalnız Premier Lig)
+        from takim_kosu import takim_kosu
+
+        conn = get_connection()
+        try:
+            with conn.cursor() as cur:
+                sonuc["totals"]["running"] = takim_kosu(cur, kid)
+        finally:
+            conn.close()
     if "results" in g.metrics:
         sonuc["matches"] = [{"date": m["date"].isoformat(), "opponent": m["opponent_name"], "is_home": bool(m["is_home"]),
                              "gf": int(m["goals_for"]), "ga": int(m["goals_against"])} for m in maclar[:15]]
+    return sonuc
+
+
+class KosuGirdi(BaseModel):
+    league: str | None = Field(None, description="Lig anahtarı (ör. ENG1); verilmezse koşu verisi olan lig (Premier Lig)")
+
+
+KOSU_LIGI = "ENG1"
+
+
+@arac("team_running", KosuGirdi)
+def takim_kosu_siralamasi(g):
+    """Ligde maç başı en çok koşan takımlar (ilk 10). Koşu verisi şimdilik yalnız Premier Lig maçlarında var."""
+
+    from players_v2_routes import competition_name, sezon_etiketi
+    from takim_kosu import lig_siralamasi
+
+    lig = g.league or KOSU_LIGI
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT max(season) FROM core.match_player_stats WHERE source = 'fotmob' AND competition_ref = %s "
+                        "AND distance IS NOT NULL;", (lig,))
+            sezon = cur.fetchone()[0]
+            takimlar = lig_siralamasi(cur, lig, sezon) if sezon is not None else []
+    finally:
+        conn.close()
+    if not takimlar:
+        return {"ok": False, "reason": "no_data", "detail": "no_running_data"}
+    sonuc = {"ok": True, "league": lig, "league_name": competition_name(lig), "season_label": sezon_etiketi(sezon, lig),
+             "teams": [{k: t[k] for k in ("club_id", "name", "matches", "km_per_match", "sprints_per_match")} for t in takimlar[:10]]}
+    if g.league is None:
+        sonuc["note"] = "only_premier_league"
     return sonuc
 
 
@@ -671,7 +721,14 @@ def takimlari_karsilastir(g, v):
     return {"ok": True, "season_label": oa["scope"]["season_label"], "a": oa, "b": ob}
 
 
-LIDER_SUTUNLARI = {"goals", "assists", "total_shots", "fouls", "minutes", "chances_created", "tackles", "xg", "xa", "recoveries", "touches_opp_box"}
+LIDER_SUTUNLARI = {"goals", "assists", "total_shots", "fouls", "minutes", "chances_created", "tackles", "xg", "xa", "recoveries", "touches_opp_box",
+                   "distance", "sprints", "top_speed"}
+LIDER_EN_BUYUK = {"top_speed"}      # toplanmaz: sezonun en yüksek hızı
+
+
+def lider_ifadesi(metric):
+    """Liderlik sorgusundaki SQL ifadesi (sütun adı LIDER_SUTUNLARI'ndan, kullanıcı girdisi değil)."""
+    return f"max({metric})" if metric in LIDER_EN_BUYUK else f"sum({metric})"
 ORTALAMA_EN_AZ_DAKIKA = 180
 
 
@@ -726,7 +783,7 @@ def takim_liderleri(g, v):
                             "WHERE club_id = %s AND season = %s AND minutes > 0 GROUP BY name;", (kid, sezon))
                 satirlar = cur.fetchall()
             elif g.metric in LIDER_SUTUNLARI:       # sütun adı sabit kümeden, kullanıcı girdisi değil
-                cur.execute(f"SELECT name, count(*), sum(minutes), sum({g.metric}) FROM core.match_player_stats "
+                cur.execute(f"SELECT name, count(*), sum(minutes), {lider_ifadesi(g.metric)} FROM core.match_player_stats "
                             "WHERE club_id = %s AND season = %s AND minutes > 0 GROUP BY name;", (kid, sezon))
                 satirlar = cur.fetchall()
             else:

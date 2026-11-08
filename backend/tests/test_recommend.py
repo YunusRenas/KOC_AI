@@ -116,3 +116,32 @@ def test_dakika_tamamla_mac_verisine_duser():
                           "m12_minutes": [2000.0, 2500.0, 1300.0, None, 1500.0]})
     # Üç kaynağın büyüğü: özellik deposu TFF 1. Lig oyuncularına boş değil 0 yazıyor (son satır)
     assert dakika_tamamla(havuz).tolist() == [3000.0, 2500.0, 1300.0, 0.0, 1500.0]
+
+
+# ---------------- Bundesliga koşu toplamı (2026-11-09) ----------------
+
+def test_fiziksel_birlestir():
+    from recommend_routes import fiziksel_birlestir
+    bl = {"physical_metrics_topspeed": {"value": 33.1}, "physical_metrics_distance_covered": {"value": 9.0e4, "per90": 1.0e4}}
+    sonuc = fiziksel_birlestir({"goals": {"value": 3}}, bl)
+    assert sonuc["goals"] == {"value": 3} and sonuc["physical_metrics_topspeed"] == {"value": 33.1}
+    fm = {"physical_metrics_distance_covered": {"value": 5.0e4, "per90": 1.1e4}}
+    assert fiziksel_birlestir(fm, bl)["physical_metrics_distance_covered"]["per90"] == 1.1e4      # FotMob ezilmez
+    assert fiziksel_birlestir(None, bl)["physical_metrics_topspeed"] == {"value": 33.1}
+    assert fiziksel_birlestir({"goals": {"value": 1}}, None) == {"goals": {"value": 1}}
+
+
+@pytest.mark.db
+def test_bundesliga_koşuya_gore_liste(client):
+    from db import get_connection
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM core.player_season_stats WHERE source = 'bundesliga' AND league_ref = 'GER1';")
+            if cur.fetchone()[0] == 0:
+                pytest.skip("Bundesliga koşu verisi henüz yüklenmedi")
+    finally:
+        conn.close()
+    r = client.post("/api/v2/recommend", json={"competitions": ["GER1"], "sort_stat": "physical_metrics_topspeed", "limit": 10}).json()
+    degerler = [o["stat_value"] for o in r["players"]]
+    assert degerler and degerler == sorted(degerler, reverse=True)

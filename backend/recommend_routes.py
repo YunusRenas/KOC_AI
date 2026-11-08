@@ -83,7 +83,7 @@ def _havuz(istek):
                r.p_injury_365,
                CASE WHEN {POTANSIYEL_GUNCEL} THEN pt.percentile END AS potential_pct,
                CASE WHEN {POTANSIYEL_GUNCEL} THEN round(p.market_value_eur * pt.growth_factor) END AS value_2y_eur,
-               ro.role, s.stats, s.minutes AS fm_minutes, pr12.minutes AS m12_minutes, pr12.stats AS m12_stats
+               ro.role, s.stats, bl.stats AS bl_stats, s.minutes AS fm_minutes, pr12.minutes AS m12_minutes, pr12.stats AS m12_stats
         FROM core.players p
         LEFT JOIN core.clubs cl ON cl.id = p.current_club_id
         LEFT JOIN core.competitions c ON c.key = cl.competition_key
@@ -96,10 +96,22 @@ def _havuz(istek):
         LEFT JOIN LATERAL (SELECT stats, minutes FROM core.player_season_stats
                            WHERE player_id = p.id AND source = 'fotmob'
                            ORDER BY season DESC, updated_at DESC LIMIT 1) s ON true
+        LEFT JOIN LATERAL (SELECT stats FROM core.player_season_stats
+                           WHERE player_id = p.id AND source = 'bundesliga'
+                           ORDER BY season DESC, updated_at DESC LIMIT 1) bl ON true
         LEFT JOIN core.player_profile_12m pr12 ON pr12.player_id = p.id
         WHERE {" AND ".join(kosul)}
     """
     return sorgu, p
+
+
+def fiziksel_birlestir(fotmob, bundesliga):
+    """FotMob sezon istatistiğinde koşu yoksa Bundesliga koşu toplamının physical_metrics_* anahtarları eklenir."""
+
+    sonuc = dict(fotmob or {})
+    if bundesliga and "physical_metrics_distance_covered" not in sonuc:
+        sonuc.update({k: v for k, v in bundesliga.items() if k.startswith("physical_metrics_")})
+    return sonuc
 
 
 def _sorgu_df(sorgu, params):
@@ -201,6 +213,9 @@ def recommend(istek: OneriIstegi):
 
     sorgu, params = _havuz(istek)
     havuz = _sorgu_df(sorgu, params)
+    if not havuz.empty and "bl_stats" in havuz:
+        havuz["stats"] = [fiziksel_birlestir(a, b if isinstance(b, dict) else None)
+                          for a, b in zip(havuz["stats"], havuz["bl_stats"])]
 
     if havuz.empty:
         return {"ok": True, "total": 0, "players": []}

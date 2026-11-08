@@ -21,6 +21,12 @@ const ALT_POZISYON = {
 };
 const VARSAYILAN_AGIRLIK = { performance: 45, value: 25, potential: 15, risk: 15 };
 const DAKIKALAR = [0, 450, 900, 1500];
+// Koşuya göre sıralama (adres çubuğunda sort=…): sezon koşu verisi olan ligler (Premier Lig, Bundesliga, 2. Bundesliga)
+const SIRALAMALAR = {
+  distance: { sort_stat: "physical_metrics_distance_covered", sort_per90: true },
+  sprints: { sort_stat: "physical_metrics_number_of_sprints", sort_per90: true },
+  topSpeed: { sort_stat: "physical_metrics_topspeed" },
+};
 
 // Adres çubuğundaki filtreler ↔ istek gövdesi
 function istekOlustur(p) {
@@ -41,6 +47,7 @@ function istekOlustur(p) {
     min_minutes: p.get("min_minutes") ? Number(p.get("min_minutes")) : 450,
     exclude_injured: p.get("injured") !== "1",
     similar_to: sayi("similar_to"),
+    ...(SIRALAMALAR[p.get("sort")] ?? {}),
     weights: agirlik,
     limit: 30,
   };
@@ -105,7 +112,15 @@ function Neden({ n }) {
   );
 }
 
-function Sonuc({ o, sira }) {
+function SiraDegeri({ o, sirala }) {
+  const { t } = useTranslation();
+  const f = useFormat();
+  if (!sirala || o.stat_value == null) return null;
+  const v = sirala === "distance" ? f.ondalik(o.stat_value / 1000, 1) : f.ondalik(o.stat_value, 1);
+  return <p className="mt-0.5 text-sm text-accent">{t(`discover.sortValue.${sirala}`, { v })}</p>;
+}
+
+function Sonuc({ o, sira, sirala }) {
   const { t } = useTranslation();
   const f = useFormat();
   const d = useDomain();
@@ -127,6 +142,7 @@ function Sonuc({ o, sira }) {
           <span>{o.competition}</span>
         </p>
         {rol && <p className="mt-0.5 text-xs text-muted">{rol}</p>}
+        <SiraDegeri o={o} sirala={sirala} />
         <ul className="mt-2 space-y-0.5">{o.reasons.map((n) => <Neden key={n.key} n={n} />)}</ul>
       </div>
       <div className="col-start-2 text-sm sm:col-start-auto sm:text-right">
@@ -153,6 +169,8 @@ export default function DiscoverPage() {
   const d = useDomain();
   const [params, setParams] = useSearchParams();
   const [gonderilen, setGonderilen] = useState(() => (params.toString() ? istekOlustur(params) : null));
+  // Gönderilmiş istekteki sıralama (formda seçilip henüz aranmamış sıralama sonuçları etiketlemesin)
+  const gonderilenSira = Object.keys(SIRALAMALAR).find((k) => SIRALAMALAR[k].sort_stat === gonderilen?.sort_stat) ?? null;
   const sonucAlani = useRef(null);
 
   function ayarla(anahtar, deger) {
@@ -261,6 +279,13 @@ export default function DiscoverPage() {
                 {DAKIKALAR.map((m) => <option key={m} value={m}>{f.sayi(m)}</option>)}
               </select>
             </label>
+            <label className="flex flex-col gap-1">
+              <Etiket>{t("discover.sortLabel")}</Etiket>
+              <select value={params.get("sort") ?? ""} onChange={(e) => ayarla("sort", e.target.value || null)} className={secim}>
+                <option value="">{t("discover.sort.default")}</option>
+                {Object.keys(SIRALAMALAR).map((k) => <option key={k} value={k}>{t(`discover.sort.${k}`)}</option>)}
+              </select>
+            </label>
           </div>
 
           <label className="flex items-center gap-2 text-sm">
@@ -313,7 +338,8 @@ export default function DiscoverPage() {
                 <p className="mb-1 text-sm text-muted">
                   {t("discover.results", { count: sonuc.data.total, n: f.sayi(sonuc.data.total), shown: sonuc.data.players.length })}
                 </p>
-                <ol>{sonuc.data.players.map((o, i) => <Sonuc key={o.player_id} o={o} sira={i + 1} />)}</ol>
+                {SIRALAMALAR[gonderilenSira] && <p className="mb-1 text-xs text-muted">{t("discover.runningNote")}</p>}
+                <ol>{sonuc.data.players.map((o, i) => <Sonuc key={o.player_id} o={o} sira={i + 1} sirala={SIRALAMALAR[gonderilenSira] ? gonderilenSira : null} />)}</ol>
               </>
             ))}
         </section>

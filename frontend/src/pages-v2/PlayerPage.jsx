@@ -109,6 +109,7 @@ function BuSezon({ p }) {
   const fizikselDeger = {
     physical_metrics_distance_covered: (x) => `${f.ondalik((x.per90 ?? x.value) / 1000, 1)} km`,
     physical_metrics_number_of_sprints: (x) => f.ondalik(x.per90 ?? x.value, 1),
+    physical_metrics_intensive_runs: (x) => f.ondalik(x.per90 ?? x.value, 1),
     physical_metrics_topspeed: (x) => `${f.ondalik(x.value, 1)} ${t("player.kmh")}`,
   };
 
@@ -137,13 +138,16 @@ function BuSezon({ p }) {
       )}
 
       {fiziksel.length > 0 && (
-        <dl className="mt-5 grid grid-cols-3 gap-4 border-t border-line pt-4">
-          {fiziksel.map((k) => (
-            <Bilgi key={k} etiket={k === "physical_metrics_topspeed" ? d.statName(k) : `${d.statName(k)} ${t("player.per90Suffix")}`}>
-              {fizikselDeger[k](stats[k])}
-            </Bilgi>
-          ))}
-        </dl>
+        <div className="mt-5 border-t border-line pt-4">
+          <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            {fiziksel.map((k) => (
+              <Bilgi key={k} etiket={k === "physical_metrics_topspeed" ? d.statName(k) : `${d.statName(k)} ${t("player.per90Suffix")}`}>
+                {fizikselDeger[k](stats[k])}
+              </Bilgi>
+            ))}
+          </dl>
+          {s.physical_source === "bundesliga" && <p className="mt-2 text-xs text-muted">{t("physical.bundesligaNote")}</p>}
+        </div>
       )}
     </div>
   );

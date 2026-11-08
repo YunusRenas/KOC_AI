@@ -174,6 +174,12 @@ def get_player(player_id: int):
         (player_id,),
     )
     oyuncu["current_season"] = guncel[0] if guncel else None
+    # FotMob sezonunda koşu yoksa aynı sezonun Bundesliga koşu toplamı (bundesliga.com) eklenir
+    sezon = oyuncu["current_season"]
+    if sezon and "physical_metrics_distance_covered" not in (sezon["stats"] or {}):
+        if bl := bundesliga_kosu(player_id, sezon["season"]):
+            sezon["stats"] = {**(sezon["stats"] or {}), **bl}
+            sezon["physical_source"] = "bundesliga"
 
     # Bitiş tarihi olmayan veya bugünden sonra biten sakatlık = şu an sakat
     aktif = _sorgula(
@@ -301,6 +307,33 @@ EN_BUYUK_ISTATISTIK = {"top_speed"}       # 90 dk değeri yok; dönemin en büy�
 
 def _gosterilir(v):
     return bool(v) and (v.get("p90") is not None or v.get("value") is not None)
+
+
+def bundesliga_kosu(player_id, sezon=None):
+    """Oyuncunun Bundesliga koşu toplamı (physical_metrics_* anahtarları); sezon verilmezse en yenisi. Yoksa None."""
+
+    satir = _sorgula(
+        "SELECT stats FROM core.player_season_stats WHERE player_id = %s AND source = 'bundesliga' "
+        "AND (%s::text IS NULL OR season = %s) ORDER BY season DESC, updated_at DESC LIMIT 1;",
+        (player_id, sezon, sezon),
+    )
+    if not satir:
+        return None
+    return {k: v for k, v in (satir[0]["stats"] or {}).items() if k.startswith("physical_metrics_")} or None
+
+
+def bundesliga_12m(bl):
+    """Bundesliga sezon toplamı → 12 ay profilinin koşu anahtarları (kaynak etiketiyle)."""
+
+    if not bl:
+        return {}
+    sonuc = {}
+    for anahtar, ad in (("physical_metrics_distance_covered", "distance"), ("physical_metrics_number_of_sprints", "sprints")):
+        if (x := bl.get(anahtar)) and x.get("per90") is not None:
+            sonuc[ad] = {"p90": x["per90"], "percentile": x.get("pct90"), "source": "bundesliga"}
+    if (x := bl.get("physical_metrics_topspeed")) and x.get("value") is not None:
+        sonuc["top_speed"] = {"p90": None, "value": x["value"], "percentile": x.get("pct90"), "source": "bundesliga"}
+    return sonuc
 
 
 def _sezonda_kosu_var(player_id):
@@ -479,6 +512,8 @@ def get_player_profile_12m(player_id: int):
         }
 
     istatistikler = {k: v for k, v in (s["stats"] or {}).items() if _gosterilir(v)}
+    if not set(istatistikler) & {"distance", "sprints", "top_speed"}:        # maçta koşu yok: Bundesliga sezon toplamı
+        istatistikler.update(bundesliga_12m(bundesliga_kosu(player_id)))
     heat = _isi_haritasi(s["heat"], None, s["heat_matches"])
     heat = {k: v for k, v in heat.items() if k != "avg"} if heat else None
 

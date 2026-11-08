@@ -46,3 +46,10 @@ assert.equal(fizikselMetin("sprints", { p90: 12.34 }, f, ceviri(tr)), "12,3");
 assert.equal(fizikselMetin("top_speed", { p90: null, value: 34.2 }, f, ceviri(tr)), "34,2 km/sa");
 assert.equal(fizikselMetin("top_speed", { value: 34.2 }, f, ceviri(en)), "34,2 km/h");
 assert.equal(fizikselMetin("passes", { p90: 40 }, f, ceviri(tr)), null);
+
+// Bundesliga sezon toplamı (12 ay profilinde source alanıyla): grup görünür, Premier Lig dışı oyuncuda da
+const bl = { coverage: { stats: true }, position_group: "MID",
+  stats: { distance: { p90: 9922.2, percentile: 70, source: "bundesliga" }, top_speed: { p90: null, value: 32.09, source: "bundesliga" } } };
+assert.deepEqual(macSatirlari([bl]), [{ grup: "physical", anahtarlar: ["distance", "top_speed"] }]);
+assert.equal(bul(tr, "physical.noDataShort"), "koşu verisi yok");
+assert.ok(bul(en, "physical.seasonTotal") && bul(tr, "physical.bundesligaNote"));

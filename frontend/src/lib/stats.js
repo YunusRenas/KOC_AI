@@ -18,7 +18,7 @@ export const POZISYON_ISTATISTIKLERI = {
 export const BUTCELER = [500_000, 1_000_000, 2_000_000, 5_000_000, 10_000_000, 25_000_000, 50_000_000];
 
 export const FIZIKSEL = ["physical_metrics_distance_covered", "physical_metrics_number_of_sprints",
-                         "physical_metrics_topspeed"];
+                         "physical_metrics_intensive_runs", "physical_metrics_topspeed"];
 
 export function yuzde(anahtar) {
   return anahtar.includes("accuracy") || anahtar.includes("percent") || anahtar === "save_percentage";

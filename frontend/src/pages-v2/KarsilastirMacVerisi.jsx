@@ -106,6 +106,7 @@ function StatHucre({ veri, k, enIyi }) {
       <DilimCubugu pct={s.percentile} per90={deger} value={deger} birim="" enIyi={enIyi}
                    hazirMetin={fizikselMetin(k, s, f, t) ?? undefined} />
       {s.pct != null && <span className="text-xs text-muted">{t("player.matchProfile.accuracy", { pct: Math.round(s.pct) })}</span>}
+      {s.source === "bundesliga" && <span className="text-xs text-muted">{t("physical.seasonTotal")}</span>}
     </div>
   );
 }

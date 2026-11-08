@@ -86,3 +86,24 @@ def test_dogrula_kapsam_esigi():
     from ingest.dogrula import bundesliga_degerlendir
     assert bundesliga_degerlendir({"GER1": {"aktif": 40, "eslesen": 30}})[0][0] == "warn"
     assert bundesliga_degerlendir({"GER1": {"aktif": 40, "eslesen": 38}})[0][0] == "info"
+
+
+def test_parquet_nan_degerleri_atlanir():
+    """Parquet'ten okunan boş değerler NaN gelir: JSON'a NaN yazılmaz, anahtar hiç eklenmez."""
+    nan = float("nan")
+    s = stats_satiri({**SAYFA, "intensive_runs": nan, "top_speed": nan, "matches": 9.0}, 810)
+    assert "physical_metrics_intensive_runs" not in s and "physical_metrics_topspeed" not in s
+    assert s["matches_played"] == 9
+    json.dumps(s, allow_nan=False)                      # NaN kalmamalı
+
+
+@pytest.mark.db
+def test_kapsam_paydasi_bu_sezon_oynayanlar(cur):
+    """Hiç oynamamış oyuncu (sayfası yok / 0 maç) eşleşme oranını düşürmesin."""
+    from ingest.dogrula import bundesliga_kapsami
+    once = bundesliga_kapsami(cur).get("GER1", {"aktif": 0, "eslesen": 0})
+    cur.execute("SELECT id FROM core.clubs WHERE competition_key = 'GER1' LIMIT 1;")
+    kulup = cur.fetchone()[0]
+    cur.execute("INSERT INTO core.players (name, is_active, current_club_id) VALUES ('Pytest Oynamayan', true, %s);", (kulup,))
+    sonra = bundesliga_kapsami(cur)["GER1"]
+    assert sonra == once

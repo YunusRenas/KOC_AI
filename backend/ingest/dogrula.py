@@ -222,15 +222,25 @@ BUNDESLIGA_ESIK = 0.85
 
 
 def bundesliga_kapsami(cur):
-    """{lig: {"aktif": aktif oyuncu, "eslesen": bundesliga koşu satırı olan aktif oyuncu}} (GER1, GER2)."""
+    """{lig: {"aktif": bu sezon ligde oynamış aktif oyuncu, "eslesen": bunlardan koşu satırı olan}} (GER1, GER2).
+
+    Hiç oynamamış oyuncunun (genç, yedek kaleci, uzun sakat) sayfasında 0 maç olur, yazılmaz: paydaya girmez."""
 
     cur.execute(
         """
+        WITH son AS (
+            SELECT competition_ref, max(season) AS season FROM core.match_player_stats
+            WHERE competition_ref IN ('GER1', 'GER2') GROUP BY 1
+        ), oynayan AS (
+            SELECT DISTINCT m.player_id, m.competition_ref FROM core.match_player_stats m
+            JOIN son USING (competition_ref) WHERE m.season = son.season AND m.minutes > 0 AND m.player_id IS NOT NULL
+        )
         SELECT c.competition_key, count(*), count(s.player_id)
         FROM core.players p JOIN core.clubs c ON c.id = p.current_club_id
+        JOIN oynayan o ON o.player_id = p.id AND o.competition_ref = c.competition_key
         LEFT JOIN (SELECT DISTINCT player_id, league_ref FROM core.player_season_stats WHERE source = 'bundesliga') s
           ON s.player_id = p.id AND s.league_ref = c.competition_key
-        WHERE p.is_active AND c.competition_key IN ('GER1', 'GER2') GROUP BY 1 ORDER BY 1;
+        WHERE p.is_active GROUP BY 1 ORDER BY 1;
         """
     )
     return {lig: {"aktif": a, "eslesen": e} for lig, a, e in cur.fetchall()}

@@ -33,21 +33,30 @@ ALANLAR = {
 HIZ = "physical_metrics_topspeed"
 
 
+def _sayi(x):
+    """None ve NaN (parquet'te boş değer) → None; diğerleri float."""
+    try:
+        x = float(x)
+    except (TypeError, ValueError):
+        return None
+    return None if x != x else x
+
+
 def stats_satiri(satir, dakika):
     """Sayfa değerleri + FotMob dakikası → {anahtar: {value, per90, pct90}} (yüzdelik sonra)."""
 
+    dakika = _sayi(dakika)
     yeterli = dakika is not None and dakika >= EN_AZ_DAKIKA
     stats = {}
     for alan, (anahtar, carpan) in ALANLAR.items():
-        x = satir.get(alan)
+        x = _sayi(satir.get(alan))
         if x is None:
             continue
         deger = round(float(x) * carpan, 1)
         stats[anahtar] = {"value": deger, "per90": round(deger * 90 / dakika, 2) if yeterli else None, "pct90": None}
-    if satir.get("top_speed") is not None:
-        hiz = float(satir["top_speed"])
+    if (hiz := _sayi(satir.get("top_speed"))) is not None:
         stats[HIZ] = {"value": hiz, "per90": hiz, "pct90": None}
-    stats["matches_played"] = int(satir.get("matches") or 0)
+    stats["matches_played"] = int(_sayi(satir.get("matches")) or 0)
     stats["dfl_id"] = satir.get("dfl_id")
     return stats
 

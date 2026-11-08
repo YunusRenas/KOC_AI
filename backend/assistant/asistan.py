@@ -37,6 +37,16 @@ RAKIP_ANILDI = re.compile(r"\brakip\w*|\brakib\w*|\bopponent\w*|\bsiradaki\b|\bk
 TAKIPSIZ_LIG_NIYETLERI = {"find_players", "team_analysis", "out_of_scope"}
 # Bu parametreler listeyi anlamlı daraltır; yalnız mevki binlerce oyuncu döker
 MEVKI_FILTRELERI = {"position", "sub_positions", "limit"}
+# Koşu verisi olan ligler ve koşu sıralama ölçütleri (oyuncu listesinde)
+KOSU_LIGLERI = {"ENG1"}
+KOSU_OLCUTLERI = {"physical_metrics_distance_covered", "physical_metrics_number_of_sprints", "physical_metrics_topspeed"}
+
+
+def kosu_listesi_ligde_yok(parametre):
+    """Koşuya göre liste, koşu verisi olmayan liglerle süzülmüş: liste verilmez. 12 aylık profile düşüş, ligi
+    yeni değiştiren oyuncunun eski Premier Lig koşusunu bu ligin koşusu gibi gösterirdi."""
+    ligler = parametre.get("competitions")
+    return parametre.get("sort_stat") in KOSU_OLCUTLERI and bool(ligler) and not set(ligler) & KOSU_LIGLERI
 
 _UCUZ = re.compile(r"\b(ucuz\w*|cheap\w*|daha az|uygun fiyat\w*|butce\w*|budget)\b")
 _BIZ = re.compile(r"\b(biz|bizim|takimim\w*|takimimiz\w*|we|us|our)\b")
@@ -389,6 +399,11 @@ def sor(metin, baglam=None):
     if arac == "find_players" and not set(parametre) - MEVKI_FILTRELERI \
             and (varliklar["uncovered_words"] or istenenler(v.masked.lower(), ISTENEN_STAT)):
         cevap.status = "list_refused"
+        return cevap
+    if arac == "find_players" and kosu_listesi_ligde_yok(parametre):
+        cevap.tool, cevap.params = arac, parametre
+        cevap.result = {"ok": False, "reason": "no_data", "detail": "no_running_data"}
+        cevap.status = "no_data"
         return cevap
     if arac == "tactics":
         parametre = {**parametre, "lang": baglam.get("lang", "tr")}      # öneri metinleri motorda doldurulur

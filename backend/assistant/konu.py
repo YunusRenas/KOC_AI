@@ -192,7 +192,7 @@ def liste_olcutu(norm):
 
 def liste_limiti(norm):
     """"ilk 3 forvet", "top 5 stoper" → 3, 5. "top 5 ligleri" lig anlamındadır."""
-    m = re.search(r"\b(?:top|ilk|en iyi) (\d{1,2})\b(?! (?:lig|league))", norm or "")
+    m = re.search(r"\b(?:top|ilk|en iyi|en hizli) (\d{1,2})\b(?! (?:lig|league))", norm or "")
     return min(int(m.group(1)), 30) if m and int(m.group(1)) > 0 else None
 
 

@@ -166,3 +166,17 @@ def test_kosu_sirali_liste_notu():
     dolu = cevapla(c("find_players", {"ok": True, "total": 1, "players": [oyuncu]},
                      params={"sort_stat": "physical_metrics_distance_covered", "sort_per90": True}), "tr")
     assert KOSU_YOK["tr"] in dolu["text"] and "11,8 km / 90 dk" in dolu["items"][0]["detail"]
+
+
+def test_pl_disi_ligde_kosu_listesi_reddedilir():
+    """Süper Lig filtresiyle 'en hızlı': PL'den gelen oyuncuların eski PL hızı Süper Lig hızı gibi listelenmesin."""
+    from assistant.asistan import kosu_listesi_ligde_yok
+    assert kosu_listesi_ligde_yok({"competitions": ["TUR1"], "sort_stat": "physical_metrics_topspeed"})
+    assert not kosu_listesi_ligde_yok({"competitions": ["ENG1", "TUR1"], "sort_stat": "physical_metrics_topspeed"})
+    assert not kosu_listesi_ligde_yok({"sort_stat": "physical_metrics_distance_covered"})          # lig yok: PL + not
+    assert not kosu_listesi_ligde_yok({"competitions": ["TUR1"], "sort_stat": "goals"})
+
+
+def test_en_hizli_sayisi_limit():
+    from assistant.konu import liste_limiti
+    assert liste_limiti(normalize("Premier Lig'de en hızlı 5 bek")) == 5

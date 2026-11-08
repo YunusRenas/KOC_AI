@@ -107,3 +107,10 @@ def test_kapsam_paydasi_bu_sezon_oynayanlar(cur):
     cur.execute("INSERT INTO core.players (name, is_active, current_club_id) VALUES ('Pytest Oynamayan', true, %s);", (kulup,))
     sonra = bundesliga_kapsami(cur)["GER1"]
     assert sonra == once
+
+
+def test_bizdeki_mac_sayisi_azsa_90_dk_yok():
+    """FotMob maç verimiz geride kaldıysa (7 maç), 9 maçlık mesafe 7 maçın dakikasına bölünüp şişmesin."""
+    s = stats_satiri(SAYFA, 535, maclar=7)
+    assert s["physical_metrics_distance_covered"]["per90"] is None and s["physical_metrics_distance_covered"]["value"] == 89300
+    assert stats_satiri(SAYFA, 810, maclar=9)["physical_metrics_distance_covered"]["per90"] == pytest.approx(9922.2, abs=0.1)

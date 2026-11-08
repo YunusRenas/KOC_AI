@@ -42,11 +42,13 @@ def _sayi(x):
     return None if x != x else x
 
 
-def stats_satiri(satir, dakika):
+def stats_satiri(satir, dakika, maclar=None):
     """Sayfa değerleri + FotMob dakikası → {anahtar: {value, per90, pct90}} (yüzdelik sonra)."""
 
     dakika = _sayi(dakika)
-    yeterli = dakika is not None and dakika >= EN_AZ_DAKIKA
+    # Bizim maç verimiz kaynağın maç sayısının gerisindeyse (toplama geç kalmış) dakika eksiktir: 90 dk verilmez
+    eksik_mac = maclar is not None and maclar < (_sayi(satir.get("matches")) or 0)
+    yeterli = dakika is not None and dakika >= EN_AZ_DAKIKA and not eksik_mac
     stats = {}
     for alan, (anahtar, carpan) in ALANLAR.items():
         x = _sayi(satir.get(alan))
@@ -100,18 +102,13 @@ def yukle(cur, satirlar):
 
 
 def dakikalar(cur, oyuncular, lig, sezon):
-    """{oyuncu: FotMob dakikası}: sezon istatistiği, yoksa maç istatistiklerinin toplamı."""
+    """{oyuncu: (FotMob dakikası, oynadığı maç)} — maç istatistiklerinden (dakika ve maç sayısı aynı kaynaktan,
+    kaynağın maç sayısıyla karşılaştırılabilsin)."""
 
-    cur.execute("SELECT player_id, minutes FROM core.player_season_stats WHERE source = 'fotmob' AND league_ref = %s "
-                "AND season = %s AND player_id = ANY(%s);", (lig, sezon, oyuncular))
-    sonuc = {p: m for p, m in cur.fetchall() if m}
-    eksik = [p for p in oyuncular if p not in sonuc]
-    if eksik:
-        cur.execute("SELECT player_id, sum(minutes) FROM core.match_player_stats WHERE source = 'fotmob' "
-                    "AND competition_ref = %s AND season = %s AND player_id = ANY(%s) GROUP BY 1;",
-                    (lig, int(sezon[:4]), eksik))
-        sonuc.update({p: float(m) for p, m in cur.fetchall() if m})
-    return sonuc
+    cur.execute("SELECT player_id, sum(minutes), count(*) FILTER (WHERE minutes > 0) FROM core.match_player_stats "
+                "WHERE source = 'fotmob' AND competition_ref = %s AND season = %s AND player_id = ANY(%s) GROUP BY 1;",
+                (lig, int(sezon[:4]), oyuncular))
+    return {p: (float(m), int(n)) for p, m, n in cur.fetchall() if m}
 
 
 def calistir():
@@ -136,10 +133,10 @@ def calistir():
                         sezon_dk[sezon] = dakikalar(cur, oyuncular, lig, sezon)
                     for s in ham:
                         sezon = s["season"] or "2026/2027"
-                        dk = sezon_dk[sezon].get(int(s["player_id"]))
+                        dk, maclar = sezon_dk[sezon].get(int(s["player_id"]), (None, None))
                         satirlar.append({"player_id": int(s["player_id"]), "league_ref": lig, "season": sezon,
                                          "position": mevki.get(int(s["player_id"])), "minutes": dk,
-                                         "stats": stats_satiri(s, dk)})
+                                         "stats": stats_satiri(s, dk, maclar)})
                     yuzdelikleri_ekle(satirlar)
                     n = yukle(cur, satirlar)
                     toplam += n

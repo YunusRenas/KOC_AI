@@ -49,8 +49,8 @@ export default function RakipFiziksel({ rakipId, benimId }) {
 
   return (
     <div className="space-y-4">
-      <Ozet v={team} baslik={mine ? t("physical.them") : null} />
-      {mine && <Ozet v={mine} baslik={t("physical.ours")} />}
+      <Ozet v={team} baslik={mine ? `${t("physical.them")} · ${team.competition_name ?? ""} ${team.season_label}` : null} />
+      {mine && <Ozet v={mine} baslik={`${t("physical.ours")} · ${mine.competition_name ?? ""} ${mine.season_label}`} />}
       <table className="w-full text-sm">
         <thead className="text-left text-xs text-muted">
           <tr>

@@ -306,12 +306,13 @@ def _gosterilir(v):
 def _sezonda_kosu_var(player_id):
     """FotMob sezon istatistiğinde koşu varsa profil onu gösterir; maç profilindeki fiziksel grup tekrar olmasın."""
 
-    return bool(_sorgula(
-        "SELECT 1 FROM core.player_season_stats WHERE player_id = %s "
-        "AND stats ? 'physical_metrics_distance_covered' "
-        "AND season = (SELECT max(season) FROM core.player_season_stats WHERE player_id = %s) LIMIT 1;",
-        (player_id, player_id),
-    ))
+    # Profilin "current_season" ile aynı satır: en yeni FotMob sezonu, eşitlikte en son güncellenen
+    satir = _sorgula(
+        "SELECT stats ? 'physical_metrics_distance_covered' AS var FROM core.player_season_stats "
+        "WHERE player_id = %s AND source = 'fotmob' ORDER BY season DESC, updated_at DESC LIMIT 1;",
+        (player_id,),
+    )
+    return bool(satir and satir[0]["var"])
 
 
 def fiziksel_maclar(cur, player_id, n=5, kaynak="fotmob"):

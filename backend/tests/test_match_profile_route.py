@@ -223,3 +223,21 @@ def test_fiziksel_grup_sezonda_varsa_gizli(client):
     with _gecici_oyuncu("Midfield", [profil], sezon_stats=sezon) as oid:
         veri = _istek(client, oid)
     assert "physical" not in [g["key"] for g in veri["groups"]]
+
+
+@pytest.mark.db
+def test_fiziksel_gizleme_profilin_gosterdigi_sezon_satirina_bakar(client):
+    """Profil en yeni FotMob satırını gösterir; koşu başka (eski) bir satırdaysa maç profilindeki fiziksel grup gizlenmez."""
+    profil = {"sezon": 2026, "lig": "PYT1", "dakika": 900, "stats": {**_istatistik("passes", 48.3, 86, 88), **FIZ}}
+    with _gecici_oyuncu("Midfield", [profil], sezon_stats={"goals": {"value": 1}}) as oid:
+        conn = get_connection()
+        try:
+            with conn.cursor() as cur:
+                cur.execute("INSERT INTO core.player_season_stats (player_id, source, league_ref, season, minutes, stats, updated_at) "
+                            "VALUES (%s, 'fotmob', 'PYT9', '2026/2027', 90, %s, now() - interval '30 days');",
+                            (oid, json.dumps({"physical_metrics_distance_covered": {"value": 9000.0}})))
+            conn.commit()
+        finally:
+            conn.close()
+        veri = _istek(client, oid)
+    assert "physical" in [g["key"] for g in veri["groups"]]

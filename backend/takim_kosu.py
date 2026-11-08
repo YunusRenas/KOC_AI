@@ -4,6 +4,8 @@ Takımın maç koşusu = o maçta oyuncularının mesafe toplamı. Yalnız koşu
 verisiz maç (ya da oynamayan yedek) ortalamayı düşürmez. Veri şimdilik yalnız Premier Lig'de.
 """
 
+from datetime import date
+
 from players_v2_routes import competition_name, sezon_etiketi
 
 
@@ -132,6 +134,7 @@ def takim_kosu(cur, club_id):
     cur.execute(
         "SELECT competition_ref, season, count(DISTINCT match_id) FROM core.match_player_stats "
         "WHERE source = 'fotmob' AND team_ref = %s AND distance IS NOT NULL "
+        "AND competition_ref IS NOT NULL AND season IS NOT NULL "
         "GROUP BY 1, 2 ORDER BY season DESC, 3 DESC;",
         (takim,),
     )
@@ -145,9 +148,12 @@ def takim_kosu(cur, club_id):
         return None
     maclar = _lig_maclari(cur, lig, sezon)
     siralama = _siralama(cur, maclar, lig, sezon)
-    sira, kendi = next((i, t) for i, t in enumerate(siralama, 1) if t["team_ref"] == takim)
+    bulunan = next(((i, t) for i, t in enumerate(siralama, 1) if t["team_ref"] == takim), None)
+    if bulunan is None:
+        return None
+    sira, kendi = bulunan
 
-    benim = sorted((m for m in maclar if m["team_ref"] == takim), key=lambda m: (m["date"], m["match_id"]), reverse=True)[:SON_MAC]
+    benim = sorted((m for m in maclar if m["team_ref"] == takim), key=lambda m: (m["date"] or date.min, m["match_id"]), reverse=True)[:SON_MAC]
     rakip_km = {(m["match_id"], m["team_ref"]): m["distance"] for m in maclar}
     cur.execute(
         "SELECT match_id, opponent_ref, opponent_name FROM core.team_matches "

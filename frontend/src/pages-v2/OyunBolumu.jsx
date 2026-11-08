@@ -126,6 +126,7 @@ function Istatistikler({ veri }) {
           <ul className="divide-y divide-line/50">
             {g.stats.map((s) => <Satir key={s.key} s={s} />)}
           </ul>
+          {g.key === "physical" && <p className="mt-1 text-xs text-muted">{t("physical.sourceNote")}</p>}
         </section>
       ))}
     </div>

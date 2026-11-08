@@ -139,3 +139,12 @@ def test_yuvarlanan_esitlikte_gercek_deger_siralar():
     maclar = [{"team_ref": "fm:1", "distance": 119360.0, "sprints": 0.0, "sprint_distance": 0.0},
               {"team_ref": "fm:2", "distance": 119440.0, "sprints": 0.0, "sprint_distance": 0.0}]
     assert [t["team_ref"] for t in _ortalamalar(maclar)] == ["fm:2", "fm:1"]
+
+
+@pytest.mark.db
+def test_lig_bos_satirda_cokmez(cur):
+    from takim_kosu import takim_kosu
+    k = _kulup(cur, "Pytest Kosu Ligsiz", 987640020)
+    cur.execute("INSERT INTO core.match_player_stats (source, match_id, team_ref, player_ref, minutes, distance) "
+                "VALUES ('fotmob', 987645000, 'fm:987640020', 'fm:x1', 90, 10000);")       # lig ve tarih boş
+    assert takim_kosu(cur, k) is None

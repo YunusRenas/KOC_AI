@@ -1,6 +1,6 @@
 {
   "model": "intent_model",
-  "trained_at": "2026-11-05T16:29:16.123390+00:00",
+  "trained_at": "2026-11-08T21:17:28.844007+00:00",
   "winner": "ensemble_ml_dl",
   "labels": [
     "player_profile",
@@ -23,60 +23,91 @@
   "threshold": 0.0,
   "metrics": {
     "ml_tfidf_logreg": {
-      "test_accuracy": 0.7677,
-      "test_macro_f1": 0.7643,
+      "test_accuracy": 0.7786,
+      "test_macro_f1": 0.7784,
       "threshold": 0.0,
       "coverage_at_threshold": 1.0,
-      "precision_at_threshold": 0.7677,
-      "threshold_for_target_precision": 0.85,
-      "dev_accuracy": 1.0,
-      "dev_top2": 1.0,
-      "dev_errors": [],
-      "cpu_ms_per_query": 4.21
-    },
-    "dl_e5_small": {
-      "test_accuracy": 0.8193,
-      "test_macro_f1": 0.8183,
-      "threshold": 0.0,
-      "coverage_at_threshold": 1.0,
-      "precision_at_threshold": 0.8193,
-      "threshold_for_target_precision": null,
-      "dev_accuracy": 1.0,
-      "dev_top2": 1.0,
-      "dev_errors": [],
-      "cpu_ms_per_query": 39.18
-    },
-    "dl_e5_embed_logreg": {
-      "test_accuracy": 0.813,
-      "test_macro_f1": 0.8125,
-      "threshold": 0.0,
-      "coverage_at_threshold": 1.0,
-      "precision_at_threshold": 0.813,
-      "threshold_for_target_precision": 0.85,
+      "precision_at_threshold": 0.7786,
+      "threshold_for_target_precision": 0.8,
       "dev_accuracy": 0.9667,
       "dev_top2": 1.0,
       "dev_errors": [
+        {
+          "no": 7,
+          "masked": "avrupada en cok kosan takim kim ve avrupada en cok kosan takimlarin siralamasi ortalama olarak ver",
+          "expected": "team_analysis",
+          "predicted": "out_of_scope",
+          "p": 0.613
+        }
+      ],
+      "cpu_ms_per_query": 1.0
+    },
+    "dl_e5_small": {
+      "test_accuracy": 0.8234,
+      "test_macro_f1": 0.8024,
+      "threshold": 0.0,
+      "coverage_at_threshold": 1.0,
+      "precision_at_threshold": 0.8234,
+      "threshold_for_target_precision": null,
+      "dev_accuracy": 0.9667,
+      "dev_top2": 1.0,
+      "dev_errors": [
+        {
+          "no": 7,
+          "masked": "avrupada en cok kosan takim kim ve avrupada en cok kosan takimlarin siralamasi ortalama olarak ver",
+          "expected": "team_analysis",
+          "predicted": "out_of_scope",
+          "p": 0.984
+        }
+      ],
+      "cpu_ms_per_query": 12.05
+    },
+    "dl_e5_embed_logreg": {
+      "test_accuracy": 0.7917,
+      "test_macro_f1": 0.7759,
+      "threshold": 0.0,
+      "coverage_at_threshold": 1.0,
+      "precision_at_threshold": 0.7917,
+      "threshold_for_target_precision": 0.8,
+      "dev_accuracy": 0.9333,
+      "dev_top2": 0.9667,
+      "dev_errors": [
+        {
+          "no": 7,
+          "masked": "avrupada en cok kosan takim kim ve avrupada en cok kosan takimlarin siralamasi ortalama olarak ver",
+          "expected": "team_analysis",
+          "predicted": "compare_players",
+          "p": 0.417
+        },
         {
           "no": 12,
           "masked": "guncel avrupa liglerinde basari sirasinin ilk siralarinda atiyorum ilk 5 sirasinda olan takimlarin dizlisleri oyun felsefeleri ve hangi oyuncularla nasil oynadiklarini bana soyle",
           "expected": "out_of_scope",
           "predicted": "tactical_advice",
-          "p": 0.405
+          "p": 0.442
         }
       ],
-      "cpu_ms_per_query": 39.28
+      "cpu_ms_per_query": 12.6
     },
     "ensemble_ml_dl": {
-      "test_accuracy": 0.8297,
-      "test_macro_f1": 0.8282,
+      "test_accuracy": 0.8302,
+      "test_macro_f1": 0.8094,
       "threshold": 0.0,
       "coverage_at_threshold": 1.0,
-      "precision_at_threshold": 0.8297,
-      "threshold_for_target_precision": 0.9,
-      "dev_accuracy": 1.0,
+      "precision_at_threshold": 0.8302,
+      "threshold_for_target_precision": 0.8,
+      "dev_accuracy": 0.9667,
       "dev_top2": 1.0,
-      "dev_errors": [],
-      "cpu_ms_per_query": 41.48
+      "dev_errors": [
+        {
+          "no": 7,
+          "masked": "avrupada en cok kosan takim kim ve avrupada en cok kosan takimlarin siralamasi ortalama olarak ver",
+          "expected": "team_analysis",
+          "predicted": "out_of_scope",
+          "p": 0.798
+        }
+      ],
+      "cpu_ms_per_query": 11.98
     }
   },
   "n_train": 6400,

@@ -98,3 +98,49 @@ def test_puan_ve_dakika_sifir_kuralinin_disinda():
          "stats": [{"key": "g", "stats": {"t": {"key": "touches", "stat": {"value": 5}}}}]}
     ra, rb = oyuncu_istatistikleri({"playerStats": {"1": a, "2": b}}, 5)
     assert ra["rating"] == 7.1 and rb["rating"] is None and rb["minutes"] is None
+
+
+# ---------------- fiziksel (koşu) alanları ----------------
+
+def _fiz_oyuncu(id_, fiz=None, dakika=90):
+    """fiz: {fotmob kısa adı: stat sözlüğü}; None → fiziksel grup hiç yok (oynamayan yedek gibi)."""
+    gruplar = [{"key": "top_stats", "stats": {"Minutes": {"key": "minutes_played", "stat": {"value": dakika}}}}]
+    if fiz is not None:
+        gruplar.append({"key": "physical_metrics", "stats": {
+            k: {"key": f"physical_metrics_{k}", "stat": v} for k, v in fiz.items()}})
+    return {"id": id_, "teamId": 9, "optaId": str(id_), "name": f"O{id_}", "isGoalkeeper": False, "stats": gruplar}
+
+
+TAM_FIZ = {"distance_covered": {"value": 11032, "type": "distance"},
+           "running": {"value": 2769, "total": 11032, "type": "distanceWithPercentage"},
+           "sprinting": {"value": 35, "total": 11032, "type": "distanceWithPercentage"},
+           "number_of_sprints": {"value": 3, "type": "integer"},
+           "topspeed": {"value": 26.8, "type": "speed"}}
+
+
+def test_fiziksel_degerler_okunur():
+    (r,) = oyuncu_istatistikleri({"playerStats": {"1": _fiz_oyuncu(1, TAM_FIZ)}}, 5)
+    assert (r["distance"], r["running_distance"], r["sprint_distance"], r["sprints"], r["top_speed"]) == \
+        (11032, 2769, 35, 3, 26.8)
+
+
+def test_mesafe_var_sprint_yok_sifir():
+    fiz = {k: v for k, v in TAM_FIZ.items() if k not in ("number_of_sprints", "sprinting")}
+    (r,) = oyuncu_istatistikleri({"playerStats": {"1": _fiz_oyuncu(1, fiz)}}, 5)
+    assert r["sprints"] == 0 and r["sprint_distance"] == 0 and r["distance"] == 11032
+
+
+def test_mesafe_var_hiz_yok_null():
+    fiz = {k: v for k, v in TAM_FIZ.items() if k != "topspeed"}
+    (r,) = oyuncu_istatistikleri({"playerStats": {"1": _fiz_oyuncu(1, fiz)}}, 5)
+    assert r["top_speed"] is None and r["distance"] == 11032
+
+
+def test_oynamayan_yedek_fiziksel_null():
+    a, b = oyuncu_istatistikleri({"playerStats": {"1": _fiz_oyuncu(1, TAM_FIZ), "2": _fiz_oyuncu(2, None, 0)}}, 5)
+    assert all(b[k] is None for k in ("distance", "running_distance", "sprint_distance", "sprints", "top_speed"))
+
+
+def test_fiziksel_sutunlar_listede():
+    from ingest.fotmob.oyuncu_mac import ISTATISTIK_SUTUNLARI
+    assert {"distance", "running_distance", "sprint_distance", "sprints", "top_speed"} <= set(ISTATISTIK_SUTUNLARI)

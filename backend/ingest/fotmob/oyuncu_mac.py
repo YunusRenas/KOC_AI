@@ -50,10 +50,21 @@ FOTMOB_ISTATISTIK = {
 # Başarılı/toplam şeklinde gelenler: <ad>_ok ve <ad>_total sütunlarına açılır
 KESIRLI = frozenset({"passes", "long_balls", "crosses", "dribbles", "ground_duels", "aerial_duels"})
 
+# Koşu verisi (yalnız bazı liglerde; ör. Premier Lig). Yalnız "value" okunur; sıfır kuralı ayrı (bkz. _fiziksel)
+FIZIKSEL_ISTATISTIK = {
+    "physical_metrics_distance_covered": "distance",
+    "physical_metrics_running": "running_distance",
+    "physical_metrics_sprinting": "sprint_distance",
+    "physical_metrics_number_of_sprints": "sprints",
+    "physical_metrics_topspeed": "top_speed",
+}
+FIZIKSEL = frozenset(FIZIKSEL_ISTATISTIK.values())
+_FIZIKSEL_SIFIRLI = frozenset({"running_distance", "sprint_distance", "sprints"})
+
 ISTATISTIK_SUTUNLARI = [
     s for ad in FOTMOB_ISTATISTIK.values()
     for s in ((f"{ad}_ok", f"{ad}_total") if ad in KESIRLI else (ad,))
-]
+] + list(FIZIKSEL_ISTATISTIK.values())
 
 # Sıfır kuralı yalnız kalecilerin kendi arasında işler; saha oyuncusunda null kalır
 _KALECILIK = frozenset({
@@ -81,13 +92,26 @@ def _oyuncu_degerleri(oyuncu):
 
     for grup in oyuncu.get("stats") or []:
         for kalem in (grup.get("stats") or {}).values():
-            ad = FOTMOB_ISTATISTIK.get(kalem.get("key"))
+            anahtar = kalem.get("key")
+            ad = FOTMOB_ISTATISTIK.get(anahtar) or FIZIKSEL_ISTATISTIK.get(anahtar)
             stat = kalem.get("stat") or {}
 
             if ad is not None:
                 degerler[ad] = (_sayi(stat.get("value")), _sayi(stat.get("total")))
 
     return degerler
+
+
+def _fiziksel(degerler):
+    """Mesafe varsa FotMob'un yazmadığı sprint/koşu alanları 0, hız null; mesafe yoksa hepsi null.
+    Genel "maçta görünen anahtar = 0" kuralı burada işlemez: oynamayan yedeğe 0 km yazılmasın."""
+
+    mesafe_var = degerler.get("distance", (None, None))[0] is not None
+
+    return {
+        ad: degerler[ad][0] if ad in degerler else (0 if mesafe_var and ad in _FIZIKSEL_SIFIRLI else None)
+        for ad in FIZIKSEL_ISTATISTIK.values()
+    } if mesafe_var else dict.fromkeys(FIZIKSEL_ISTATISTIK.values())
 
 
 def oyuncu_istatistikleri(content, match_id):
@@ -136,6 +160,7 @@ def oyuncu_istatistikleri(content, match_id):
             else:
                 satir[ad] = deger
 
+        satir.update(_fiziksel(degerler))
         satirlar.append(satir)
 
     return satirlar

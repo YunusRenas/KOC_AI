@@ -132,3 +132,35 @@ def test_yaz_eslesmeyen_oyuncu_null():
     finally:
         conn.rollback()
         conn.close()
+
+
+def test_fotmob_tablolari_fiziksel_tasinir():
+    ham = _ham("TUR1_5904767")
+    ham["player_stats"].loc[0, "distance"] = 10500.0
+    t = fotmob_tablolari(ham)
+    assert t["player_stats"][0]["distance"] == 10500.0
+    assert t["player_stats"][1]["distance"] is None          # aynı maçta değeri olmayan → NaN → None
+
+
+@pytest.mark.db
+def test_yaz_fiziksel_sutunlar():
+    from db import get_connection
+    from ingest.match_loader import eslemeler
+
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            satir = {"source": "pytest_fm", "match_id": 987659998, "team_ref": "fm:987650001", "player_ref": "fm:987650004",
+                     "date": "2026-08-01", "season": 2026, "competition_ref": "ENG1", "name": "F",
+                     "distance": 10500.0, "running_distance": 2100.0, "sprint_distance": 150.0, "sprints": 9.0, "top_speed": 33.1}
+            eski = {**{k: v for k, v in satir.items() if k not in ("distance", "running_distance", "sprint_distance",
+                                                                   "sprints", "top_speed")},
+                    "player_ref": "fm:987650005", "name": "G"}      # eski parquet: fiziksel sütun yok
+            yaz(cur, "pytest_fm", {"matches": [], "players": [], "events": [], "shots": [], "unavailable": [],
+                                   "player_stats": [satir, eski], "touches": []}, eslemeler(cur))
+            cur.execute("SELECT name, distance, running_distance, sprint_distance, sprints, top_speed FROM core.match_player_stats "
+                        "WHERE source = 'pytest_fm' ORDER BY name;")
+            assert cur.fetchall() == [("F", 10500.0, 2100.0, 150.0, 9.0, pytest.approx(33.1)), ("G", None, None, None, None, None)]
+    finally:
+        conn.rollback()
+        conn.close()

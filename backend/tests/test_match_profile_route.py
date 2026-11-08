@@ -15,7 +15,7 @@ def _istatistik(anahtar, p90, pct=None, percentile=None):
 
 
 @contextlib.contextmanager
-def _gecici_oyuncu(position, profiller, kulup_lig="PYT1", ligin_son_sezonu=2026):
+def _gecici_oyuncu(position, profiller, kulup_lig="PYT1", ligin_son_sezonu=2026, sezon_stats=None):
     """Geçici kulüp + oyuncu + özet satırları ekler (commit), çıkışta siler."""
 
     conn = get_connection()
@@ -59,6 +59,10 @@ def _gecici_oyuncu(position, profiller, kulup_lig="PYT1", ligin_son_sezonu=2026)
                     ),
                 )
 
+            if sezon_stats is not None:
+                cur.execute("INSERT INTO core.player_season_stats (player_id, source, league_ref, season, minutes, stats) "
+                            "VALUES (%s, 'fotmob', %s, '2026/2027', 900, %s);", (oyuncu_id, kulup_lig, json.dumps(sezon_stats)))
+
         conn.commit()
         yield oyuncu_id
     finally:
@@ -67,6 +71,7 @@ def _gecici_oyuncu(position, profiller, kulup_lig="PYT1", ligin_son_sezonu=2026)
         with conn.cursor() as cur:
             if oyuncu_id:
                 cur.execute("DELETE FROM core.player_match_profile WHERE player_id = %s;", (oyuncu_id,))
+                cur.execute("DELETE FROM core.player_season_stats WHERE player_id = %s;", (oyuncu_id,))
                 cur.execute("DELETE FROM core.players WHERE id = %s;", (oyuncu_id,))
             if kulup_id:
                 cur.execute("DELETE FROM core.clubs WHERE id = %s;", (kulup_id,))
@@ -194,3 +199,27 @@ def test_olmayan_oyuncu_404(client):
 ])
 def test_sezon_etiketi(lig, sezon, beklenen):
     assert sezon_etiketi(sezon, lig) == beklenen
+
+
+FIZ = {"distance": {"p90": 10432.0, "pct": None, "percentile": 70},
+       "top_speed": {"p90": None, "value": 33.4, "pct": None, "percentile": 55}}
+
+
+@pytest.mark.db
+def test_fiziksel_grup_sezonda_yoksa_gorunur(client):
+    profil = {"sezon": 2026, "lig": "PYT1", "dakika": 900, "stats": {**_istatistik("passes", 48.3, 86, 88), **FIZ}}
+    with _gecici_oyuncu("Midfield", [profil]) as oid:
+        veri = _istek(client, oid)
+    fiz = veri["groups"][-1]
+    assert fiz["key"] == "physical"
+    assert [s["key"] for s in fiz["stats"]] == ["distance", "top_speed"]
+    assert fiz["stats"][1]["value"] == 33.4 and fiz["stats"][1]["p90"] is None
+
+
+@pytest.mark.db
+def test_fiziksel_grup_sezonda_varsa_gizli(client):
+    profil = {"sezon": 2026, "lig": "PYT1", "dakika": 900, "stats": {**_istatistik("passes", 48.3, 86, 88), **FIZ}}
+    sezon = {"physical_metrics_distance_covered": {"value": 50915.0, "per90": 11659.9, "pct90": 70.2}}
+    with _gecici_oyuncu("Midfield", [profil], sezon_stats=sezon) as oid:
+        veri = _istek(client, oid)
+    assert "physical" not in [g["key"] for g in veri["groups"]]

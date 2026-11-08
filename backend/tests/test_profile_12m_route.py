@@ -135,3 +135,11 @@ def test_satir_yoksa_bos_kapsam(client):
 @pytest.mark.db
 def test_olmayan_oyuncu_404(client):
     assert client.get("/api/v2/players/2147483000/profile-12m").status_code == 404
+
+
+@pytest.mark.db
+def test_en_yuksek_hiz_value_ile_gelir(client):
+    stats = {**STATS, "top_speed": {"p90": None, "value": 33.4, "pct": None, "percentile": 55}}
+    with _gecici_oyuncu({"stats": stats}) as oid:
+        veri = _istek(client, oid)
+    assert veri["stats"]["top_speed"]["value"] == 33.4

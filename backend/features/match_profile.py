@@ -28,7 +28,10 @@ PROFIL_ISTATISTIKLERI = [
     "recoveries", "clearances", "blocks", "dribbled_past", "duels_won", "ground_duels", "aerial_duels",
     "was_fouled", "fouls", "saves", "saves_inside_box", "goals_prevented", "goals_conceded", "high_claims",
     "sweeper_actions", "punches",
+    "distance", "running_distance", "sprint_distance", "sprints",
 ]
+# Toplanmayan, dönemin en büyüğü alınan istatistikler (90 dk değeri yok; stats[ad] = {"value": en büyük, ...})
+EN_BUYUK = ["top_speed"]
 SEZON_SAYISI = 2
 SON_MAC_SAYISI = 5
 
@@ -80,7 +83,7 @@ def _sutunlar(ad):
 
 
 def tum_sutunlar():
-    return [c for ad in PROFIL_ISTATISTIKLERI for c in _sutunlar(ad)]
+    return [c for ad in PROFIL_ISTATISTIKLERI for c in _sutunlar(ad)] + EN_BUYUK
 
 
 def _oku(cur, sorgu, parametre):
@@ -129,9 +132,20 @@ def istatistik_toplamlari(stats, anahtar=("player_id", "season", "competition_re
         for c in _sutunlar(ad):
             cols[c] = (c, "sum")
 
+    for ad in EN_BUYUK:
+        yeni[f"{ad}__var"] = df[ad].notna().astype(int)
+        cols[f"{ad}__var"] = (f"{ad}__var", "sum")
+        cols[ad] = (ad, "max")
+
     df = df.assign(**yeni)
 
     return df.groupby(list(anahtar)).agg(**cols)
+
+
+def toplam_birlestir(toplamlar, seviye):
+    """Lig toplamlarını oyuncu başına birleştirir: en büyük alınanlar max, diğerleri toplam."""
+
+    return toplamlar.groupby(level=seviye).agg({c: ("max" if c in EN_BUYUK else "sum") for c in toplamlar.columns})
 
 
 def oyuncu_istatistikleri(toplam):
@@ -151,6 +165,10 @@ def oyuncu_istatistikleri(toplam):
             pct = int(round(toplam[f"{ad}__okd"] / toplam[sutunlar[1]] * 100))
 
         sonuc[ad] = {"p90": p90(toplam[sutunlar[0]], toplam[f"{ad}__dak"]), "pct": pct, "percentile": None}
+
+    for ad in EN_BUYUK:
+        var = toplam is not None and toplam[f"{ad}__var"] > 0
+        sonuc[ad] = {"p90": None, "value": round(float(toplam[ad]), 1) if var else None, "pct": None, "percentile": None}
 
     return sonuc
 
@@ -176,8 +194,9 @@ def yuzdelikleri_ekle(profiller, anahtar=None):
             p["peer_count"] = len(gruplar.get(grup_anahtari, []))
 
     for uyeler in gruplar.values():
-        for ad in PROFIL_ISTATISTIKLERI:
-            degerler = [(p, p["stats"][ad]["p90"]) for p in uyeler if p["stats"][ad]["p90"] is not None]
+        for ad in PROFIL_ISTATISTIKLERI + EN_BUYUK:
+            alan = "value" if ad in EN_BUYUK else "p90"
+            degerler = [(p, p["stats"][ad][alan]) for p in uyeler if p["stats"][ad][alan] is not None]
 
             if len(degerler) < EN_AZ_GRUP:
                 continue

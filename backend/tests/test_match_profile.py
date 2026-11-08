@@ -218,3 +218,55 @@ def test_tarihsiz_nokta_satiri_hata_vermez(cur):
     p = _profiller(cur)[0]
 
     assert p["heat_matches_season"] == 2 and p["heat_matches_last5"] == 2 and sum(p["heat_season"]) == 2
+
+
+# ---------------- koşu (fiziksel) ----------------
+
+@pytest.mark.db
+def test_mesafe_90dk_yalniz_dolu_maclardan(cur):
+    o = _oyuncu(cur, "KM1")
+    _stat(cur, o, 9500, distance=10000.0, sprints=12.0, running_distance=2000.0, sprint_distance=150.0, top_speed=30.0)
+    _stat(cur, o, 9501)                                       # verisiz maç (null)
+    ozetle(cur, [LIG])
+    (p,) = _profiller(cur)
+    assert p["stats"]["distance"]["p90"] == 10000 and p["stats"]["sprints"]["p90"] == 12
+    assert p["stats"]["running_distance"]["p90"] == 2000 and p["stats"]["sprint_distance"]["p90"] == 150
+
+
+@pytest.mark.db
+def test_en_yuksek_hiz_en_buyuk(cur):
+    o = _oyuncu(cur, "HZ1")
+    for m, hiz in enumerate((30.1, 34.2, None)):
+        _stat(cur, o, 9600 + m, distance=9000.0, top_speed=hiz)
+    ozetle(cur, [LIG])
+    (p,) = _profiller(cur)
+    assert p["stats"]["top_speed"]["value"] == pytest.approx(34.2) and p["stats"]["top_speed"]["p90"] is None
+
+
+@pytest.mark.db
+def test_hiz_yuzdeligi_ve_az_dakika(cur):
+    oyuncular = [_oyuncu(cur, f"HY{i}") for i in range(5)]
+    for i, o in enumerate(oyuncular):
+        for m in range(5):
+            _stat(cur, o, 9700 + m, distance=9000.0, top_speed=30.0 + i)       # 450 dk
+    az = _oyuncu(cur, "HYAZ")
+    _stat(cur, az, 9700, dakika=200.0, distance=20000.0, top_speed=40.0)     # 200 dk
+    ozetle(cur, [LIG])
+    satir = {p["player_id"]: p for p in _profiller(cur)}
+    assert satir[oyuncular[4]]["stats"]["top_speed"]["percentile"] == 90
+    assert satir[oyuncular[0]]["stats"]["top_speed"]["percentile"] == 10
+    assert satir[az]["stats"]["top_speed"]["percentile"] is None and satir[az]["stats"]["distance"]["percentile"] is None
+
+
+@pytest.mark.db
+def test_fiziksel_maclar_yalniz_verili(cur):
+    from players_v2_routes import fiziksel_maclar
+    o = _oyuncu(cur, "FM1")
+    cur.execute("INSERT INTO core.team_matches (source, match_id, team_ref, opponent_ref, opponent_name, date, season, "
+                "competition_ref, is_home) VALUES ('pytest', 9800, 'pytest:t1', 'pytest:t2', 'Rakip FC', '2026-08-02', 2026, %s, true);",
+                (LIG,))
+    _stat(cur, o, 9800, tarih="2026-08-02", team_ref="pytest:t1", distance=10400.0, sprints=11.0, top_speed=32.5)
+    _stat(cur, o, 9801, tarih="2026-08-09", team_ref="pytest:t1")                         # verisiz
+    (m,) = fiziksel_maclar(cur, o, 5, kaynak="pytest")
+    assert m["opponent"] == "Rakip FC" and m["distance"] == 10400 and m["sprints"] == 11
+    assert m["top_speed"] == pytest.approx(32.5) and m["minutes"] == 90 and m["date"] == "2026-08-02"

@@ -226,3 +226,14 @@ def test_kesirli_istatistik_iki_ligde_toplanir(cur):
     # lig başına yüzdelerin ortalaması (71 ve 33 → 52) değil: 60 / 100
     assert s["stats"]["passes"]["pct"] == 60
     assert s["stats"]["passes"]["p90"] == round(60 / 270 * 90, 2)
+
+
+@pytest.mark.db
+def test_en_yuksek_hiz_iki_ligin_en_buyugu(cur):
+    o = _oyuncu(cur, "HZ12")
+    _stat(cur, o, 71000, lig=L1, distance=9000.0, top_speed=31.0)
+    _stat(cur, o, 71001, lig=L2, tarih="2026-08-05", distance=9500.0, top_speed=33.5)
+    ozetle(cur, [o])
+    s = _satirlar(cur, [o])[o]["stats"]
+    assert s["top_speed"]["value"] == pytest.approx(33.5)
+    assert s["distance"]["p90"] == 9250

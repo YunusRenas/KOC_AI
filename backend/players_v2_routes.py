@@ -292,9 +292,44 @@ GRUPLAR = {
     "attack": ["touches", "touches_opp_box", "dribbles", "total_shots", "xg", "dispossessed"],
     "defense": ["tackles", "interceptions", "recoveries", "clearances", "blocks", "dribbled_past"],
     "duels": ["duels_won", "ground_duels", "aerial_duels", "was_fouled", "fouls"],
+    "physical": ["distance", "running_distance", "sprint_distance", "sprints", "top_speed"],
 }
-GRUP_SIRASI = {"GK": ["goalkeeping", "passing"]}
-GRUP_SIRASI_DIGER = ["passing", "attack", "defense", "duels"]
+GRUP_SIRASI = {"GK": ["goalkeeping", "passing", "physical"]}
+GRUP_SIRASI_DIGER = ["passing", "attack", "defense", "duels", "physical"]
+EN_BUYUK_ISTATISTIK = {"top_speed"}       # 90 dk değeri yok; dönemin en büyüğü "value"da
+
+
+def _gosterilir(v):
+    return bool(v) and (v.get("p90") is not None or v.get("value") is not None)
+
+
+def _sezonda_kosu_var(player_id):
+    """FotMob sezon istatistiğinde koşu varsa profil onu gösterir; maç profilindeki fiziksel grup tekrar olmasın."""
+
+    return bool(_sorgula(
+        "SELECT 1 FROM core.player_season_stats WHERE player_id = %s "
+        "AND stats ? 'physical_metrics_distance_covered' "
+        "AND season = (SELECT max(season) FROM core.player_season_stats WHERE player_id = %s) LIMIT 1;",
+        (player_id, player_id),
+    ))
+
+
+def fiziksel_maclar(cur, player_id, n=5, kaynak="fotmob"):
+    """Oyuncunun koşu verisi olan son n maçı, yeniden eskiye (rakip adı team_matches'ten)."""
+
+    cur.execute(
+        """
+        SELECT s.date, s.competition_ref, tm.opponent_name, s.minutes, s.distance, s.sprints, s.top_speed
+        FROM core.match_player_stats s
+        LEFT JOIN core.team_matches tm ON tm.source = s.source AND tm.match_id = s.match_id AND tm.team_ref = s.team_ref
+        WHERE s.source = %s AND s.player_id = %s AND s.distance IS NOT NULL
+        ORDER BY s.date DESC NULLS LAST, s.match_id DESC LIMIT %s;
+        """,
+        (kaynak, player_id, n),
+    )
+    return [{"date": None if d is None else str(d), "competition": lig, "competition_name": competition_name(lig),
+             "opponent": rakip, "minutes": dk, "distance": mesafe, "sprints": sprint, "top_speed": hiz}
+            for d, lig, rakip, dk, mesafe, sprint, hiz in cur.fetchall()]
 
 
 def _isi_haritasi(izgara, ort, mac_sayisi):
@@ -331,6 +366,20 @@ def son_maclar(cur, player_id, n=5):
             for d, lig, dk, r, g, a, xg in cur.fetchall()]
 
 
+@router.get("/{player_id}/physical-matches")
+def get_player_physical_matches(player_id: int, n: int = Query(default=5, ge=1, le=20)):
+    """Koşu verisi olan son maçlar (şimdilik yalnız Premier Lig): km, sprint, en yüksek hız."""
+
+    _oyuncu_var_mi(player_id)
+    conn = get_connection()
+
+    try:
+        with conn.cursor() as cur:
+            return {"ok": True, "matches": fiziksel_maclar(cur, player_id, n)}
+    finally:
+        conn.close()
+
+
 @router.get("/{player_id}/match-profile")
 def get_player_match_profile(player_id: int):
     """Maç istatistikleri özeti (90 dk değeri, yüzdelik) ve ısı haritası; oyuncunun kulübünün liginin son sezonu."""
@@ -364,11 +413,15 @@ def get_player_match_profile(player_id: int):
     sira = GRUP_SIRASI.get(s["position_group"], GRUP_SIRASI_DIGER)
     gruplar = []
 
+    if "physical" in sira and _sezonda_kosu_var(player_id):
+        sira = [g for g in sira if g != "physical"]
+
     for grup in sira:
         liste = [
-            {"key": k, "p90": v["p90"], "pct": v.get("pct"), "percentile": v.get("percentile")}
+            {"key": k, "p90": v["p90"], "pct": v.get("pct"), "percentile": v.get("percentile"),
+             **({"value": v.get("value")} if k in EN_BUYUK_ISTATISTIK else {})}
             for k in GRUPLAR[grup]
-            if (v := istatistikler.get(k)) and v.get("p90") is not None
+            if _gosterilir(v := istatistikler.get(k))
         ]
         if liste:
             gruplar.append({"key": grup, "stats": liste})
@@ -424,7 +477,7 @@ def get_player_profile_12m(player_id: int):
             "leagues": [], "stats": None, "heat": None, "zones": None, "recent": recent,
         }
 
-    istatistikler = {k: v for k, v in (s["stats"] or {}).items() if v.get("p90") is not None}
+    istatistikler = {k: v for k, v in (s["stats"] or {}).items() if _gosterilir(v)}
     heat = _isi_haritasi(s["heat"], None, s["heat_matches"])
     heat = {k: v for k, v in heat.items() if k != "avg"} if heat else None
 

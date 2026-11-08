@@ -14,7 +14,8 @@ from psycopg2.extras import Json, execute_values
 
 from db import get_connection
 from features.match_profile import (
-    izgara, istatistik_toplamlari, mevki_grubu, oyuncu_istatistikleri, tum_sutunlar, yuzdelikleri_ekle,
+    izgara, istatistik_toplamlari, mevki_grubu, oyuncu_istatistikleri, toplam_birlestir, tum_sutunlar,
+    yuzdelikleri_ekle,
 )
 from ingest.runs import ingest_run
 from opponent_play import izgara_ozeti
@@ -164,7 +165,7 @@ def ozetle(cur, oyuncular=None, bitis=None):
         return 0
 
     lig_toplamlari = pd.concat(parcalar)
-    oyuncu_toplamlari = lig_toplamlari.groupby(level="player_id").sum()
+    oyuncu_toplamlari = toplam_birlestir(lig_toplamlari, "player_id")
     son_maclar = _son_maclar(cur, baslangic, bitis, oyuncular)
     heat, heat_maclari = _isilar(cur, ligler, baslangic, bitis, oyuncular, set(oyuncu_toplamlari.index))
 

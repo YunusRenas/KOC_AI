@@ -36,3 +36,15 @@ def test_yazim_hatasi_etiket_ve_sayilara_dokunmaz():
     for _ in range(200):
         kelimeler = ornek("{O} 23 yaş altı oyuncular", rng, hata_orani=1.0, dolgu_orani=0).split()
         assert kelimeler[0] == OYUNCU_ETIKETI and "23" in kelimeler
+
+
+def test_bir_niyete_sablon_eklemek_digerlerinin_testini_degistirmez(monkeypatch):
+    """Ölçüm karşılaştırılabilir kalsın: player_stats'a şablon eklenince diğer niyetlerin test şablonları aynı kalmalı."""
+    import assistant.veri_uret as vu
+
+    _, once = sablon_bol()
+    monkeypatch.setitem(vu.NIYETLER, "player_stats", vu.NIYETLER["player_stats"] + [f"{{O}} yeni kalıp {i}" for i in range(14)])
+    _, sonra = sablon_bol()
+    for niyet in NIYETLER:
+        if niyet != "player_stats":
+            assert sonra[niyet] == once[niyet], niyet

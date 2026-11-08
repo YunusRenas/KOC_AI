@@ -7,7 +7,7 @@
     {"no": 4, "metin": "bonservisi olmayan Avrupanın 1.liglerinde oynayan oyuncuları sırala", "niyet": "find_players", "kapsam": "tam"},
     {"no": 5, "metin": "Osimhen oyuncunun son yılında kaç maça çıktığı ve diğer bütün istatislikerlini ver.", "niyet": "player_stats", "kapsam": "tam"},
     {"no": 6, "metin": "Arda Güler oyuncu hakkında bilgi ver.", "niyet": "player_profile", "kapsam": "tam"},
-    {"no": 7, "metin": "avrupada en çok koşan takım kim ve Avrupada en çok koşan takımların sıralaması ortalama olarak ver.", "niyet": "out_of_scope", "kapsam": "yok (takım koşu verisi yok)"},
+    {"no": 7, "metin": "avrupada en çok koşan takım kim ve Avrupada en çok koşan takımların sıralaması ortalama olarak ver.", "niyet": "team_analysis", "kapsam": "kısmi (koşu verisi yalnız Premier Lig; Avrupa geneli yok — 2026-11-08 güncellendi, eskiden out_of_scope)"},
     {"no": 8, "metin": "Galatasaray takımının genel maç taktiği ne.", "niyet": "team_analysis", "kapsam": "kısmi"},
     {"no": 9, "metin": "sence Trabzonspor takımı nasıl bir taktikle karşımıza çıkacak.", "niyet": "team_analysis", "kapsam": "kısmi"},
     {"no": 10, "metin": "elimdeki kadro ile nasıl bir diziliş ile çıkmalıyım.", "niyet": "tactical_advice", "kapsam": "kısmi (taktik motoru)"},

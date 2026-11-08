@@ -303,10 +303,7 @@ KONU_SABLONLARI = {
 # 8.8 kör sınav sonrası: eksik kalan soru aileleri. Sınav cümleleri birebir yazılmadı; yeni sınav görülmemiş sorularla yapılır.
 SINAV_SONRASI = {
     "out_of_scope": [
-        # koşu ve fiziksel takip verisi yok
-        "takımların [koşu mesafesi|sprint sayısı] [sıralaması|ortalaması]", "{O} maç başına kaç [kilometre|km] koşuyor",
-        "{K} [maçta|maç başına] kaç [kilometre|km] koşuyor", "en çok sprint atan oyuncular", "ligde en hızlı koşan oyuncu",
-        "how far does {K} run per match", "who covers the most distance in the league",
+        # (koşu soruları 2026-11-08'den beri kapsamda: KOSU_SABLONLARI)
         # mevki dönüşümü
         "{K} kadrosunda [beke|stopere|ön liberoya|kanada] [dönüşebilecek|çekilebilecek|geçebilecek] oyuncular",
         "{K} oyuncularından hangisi [stoper|bek|ön libero] [olabilir|oynayabilir]",
@@ -358,6 +355,37 @@ SINAV_SONRASI = {
     ],
 }
 for _niyet, _sablonlar in SINAV_SONRASI.items():
+    NIYETLER[_niyet] = NIYETLER[_niyet] + _sablonlar
+
+# Koşu verisi (Premier Lig maçları, 2026-11-08): mesafe, sprint, en yüksek hız artık cevaplanıyor
+KOSU_SABLONLARI = {
+    "player_stats": [
+        "{O} son maçta kaç [km|kilometre] koştu", "{O} maç başına [ne kadar|kaç km] koşuyor",
+        "{O}'nun [koşu mesafesi|sprint sayısı] [ne|kaç]", "{O}'nun en yüksek hızı [ne|kaç]", "{O} ne kadar hızlı",
+        "{O} kaç sprint attı", "{O} [son maçlarda|bu sezon] ne kadar koştu", "{O} 90 dakikada kaç km koşuyor",
+        "{O} yoruldu mu son maçta ne kadar koştu", "{O}'nun sürati",
+        "how far did {O} run [last game|in the last match]", "what is {O}'s top speed", "how many sprints does {O} make",
+        "{O} distance covered per 90",
+    ],
+    "find_players": [
+        "[Premier Lig'de|ligde] en çok koşan [orta sahalar|forvetler|bekler|oyuncular]", "en hızlı [10|5] [bek|kanat|stoper]",
+        "en çok sprint atan [forvetler|kanatlar|oyuncular]", "90 dakikada en çok koşan [orta sahalar|oyuncular]",
+        "en hızlı [kanat|forvet] oyuncuları listele", "[maç başına|90 dk'da] 12 km üzeri koşan orta sahalar",
+        "who covers the most distance in the Premier League", "fastest [full backs|wingers|players]",
+        "players with the most sprints",
+    ],
+    "team_analysis": [
+        "{K} maç başı kaç [km|kilometre] koşuyor", "{K} ne kadar koşuyor", "{K}'nin en çok koşan oyuncusu kim",
+        "{K}'nin en hızlı oyuncusu kim", "{K} maç başına kaç sprint atıyor", "en çok koşan takım hangisi",
+        "takımların [koşu mesafesi|sprint sayısı] [sıralaması|ortalaması]", "[Premier Lig'de|ligde] en çok koşan takımlar",
+        "how far does {K} run per match", "which team runs the most", "who is {K}'s fastest player",
+    ],
+    "compare_players": [
+        "{O} ile {O2}'nin [koşu mesafesini|sprint sayısını|hızını] karşılaştır", "{O} mi {O2} mi daha çok koşuyor",
+        "{O} ve {O2} hangisi daha hızlı", "compare {O} and {O2} distance covered",
+    ],
+}
+for _niyet, _sablonlar in KOSU_SABLONLARI.items():
     NIYETLER[_niyet] = NIYETLER[_niyet] + _sablonlar
 
 for _niyet, _sablonlar in KONU_SABLONLARI.items():
@@ -456,11 +484,14 @@ def ornek(sablon, rng, hata_orani=0.06, dolgu_orani=0.3):
 
 
 def sablon_bol(oran=0.25, tohum=7):
-    """Her niyetin şablonlarını eğitim / test olarak ayırır (cümle kalıbı düzeyinde)."""
+    """Her niyetin şablonlarını eğitim / test olarak ayırır (cümle kalıbı düzeyinde).
 
-    rng = random.Random(tohum)
+    Her niyet kendi tohumuyla karıştırılır: bir niyete şablon eklemek diğer niyetlerin test kümesini değiştirmesin
+    (2026-11-09; ortak üreteçte player_stats'a 14 şablon eklemek bütün sonraki niyetlerin testini değiştiriyordu)."""
+
     egitim, test = {}, {}
     for niyet, sablonlar in NIYETLER.items():
+        rng = random.Random(f"{tohum}:{niyet}")
         karisik = sablonlar[:]
         rng.shuffle(karisik)
         n_test = max(1, round(len(karisik) * oran))

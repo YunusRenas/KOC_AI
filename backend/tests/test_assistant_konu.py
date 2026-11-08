@@ -117,3 +117,31 @@ def test_yedek_konusu(soru):
 
 def test_yedek_kaleci_yedek_konusu_degil():
     assert oyuncu_konusu("yedek kaleci kim") is None
+
+
+# Koşu verisi (Premier Lig, 2026-11-08): eskiden kapsam dışı öğretilmişti; artık doğru niyete ve araca gitmeli
+KOSU_SORULARI = [
+    ("Saka son maçta kaç km koştu", "player_stats", "player_match_profile"),
+    ("Bukayo Saka'nın en yüksek hızı ne", "player_stats", "player_match_profile"),
+    ("Premier Lig'de en çok koşan orta sahalar", "find_players", "find_players"),
+    ("en hızlı 10 bek", "find_players", "find_players"),
+    ("Arsenal maç başı kaç km koşuyor", "team_analysis", "team_metrics"),
+    ("Premier Lig'de en çok koşan takım hangisi", None, "team_running"),
+    ("Arsenal'in en çok koşan oyuncusu kim", "team_analysis", "team_leaders"),
+    ("Saka ile Ödegaard'ın koşu mesafesini karşılaştır", "compare_players", "compare_players"),
+]
+
+
+@pytest.mark.db
+@pytest.mark.parametrize("soru, niyet, arac", KOSU_SORULARI)
+def test_kosu_sorulari_modelle(soru, niyet, arac):
+    from ml.common import MODEL_DIR
+
+    if not (MODEL_DIR / "intent_model.json").exists():
+        pytest.skip("Niyet modeli yok")
+    from assistant.asistan import sor
+
+    c = sor(soru)
+    assert c.tool == arac, (soru, c.intent, c.tool, c.alternatives)
+    if niyet:
+        assert c.intent == niyet, (soru, c.intent, c.alternatives)

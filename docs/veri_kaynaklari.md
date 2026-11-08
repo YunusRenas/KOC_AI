@@ -61,3 +61,14 @@ Avrupa 2. ligleri (GB2, L2, IT2, ES2, FR2, TR2), Bulgaristan (BU1), Bosna, Slove
 2. ~~Yunanistan, K. Makedonya, Arnavutluk, Kosova'nın FotMob seviyesi~~ → ölçüldü (yukarıdaki tablo). Ekvador'un güncel TM kodu: **EC1N**.
 3. ClubElo 2026-10-19 akşamı da 502 verdi → Aşama 4'te kendi Elo'muz kullanılacak.
 4. FotMob ve Transfermarkt oyuncularını eşleştirme (isim + doğum tarihi + kulüp) Aşama 2'de.
+
+## Koşu verisi (fiziksel) kaynakları — 2026-11-08/09
+
+| Kaynak | Durum | Ne var |
+|---|---|---|
+| **FotMob maç sayfası** (`__NEXT_DATA__`, playerStats `physical_metrics_*`) | ✅ Kullanılıyor | Maç başı mesafe, koşu temposu, sprint mesafesi/sayısı, en yüksek hız — **yalnız Premier Lig** (2025/26 341/380, 2026/27 tamamı). Diğer 28 ligde alan adı var, değer yok. |
+| **FotMob oyuncu sezon sayfası** | ✅ Zaten vardı | Sezon toplamı + per90 (ENG1 2026/27; 2025/26 neredeyse yok) |
+| **bundesliga.com oyuncu sayfası** (`/en/bundesliga/player/<ad>`) | 🔎 Uygun, kullanılmıyor | Sunucuda hazır HTML: sezon toplamı mesafe (km), sprint, yoğun koşu, en yüksek hız (ör. Kane 9 maç 89,3 km, 34 sprint, 32,09 km/s). robots.txt genel botlara açık (yalnız /de_old/, *.php, *.jsp ve bazı botlar kapalı). Lig sıralama sayfaları (`/stats/players/distance`) listeyi JS ile yüklüyor → HTML'de yok. Maç başı değer bu sayfada yok. |
+| legaseriea.it | ❓ Bakılmadı | `/en/player/...` → `en.legaseriea.it` yönlendiriyor (301) |
+| laliga.com oyuncu sayfası | ❌ HTML'de yok | Sayfa JS ile doluyor; koşu alanı sunucu HTML'inde bulunamadı |
+| Süper Lig | ❌ | Ücretsiz oyuncu bazında kaynak bulunamadı (CIES yalnız takım raporu, haberler tekil) |

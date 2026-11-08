@@ -1,6 +1,6 @@
 # Premier Lig koşu verisi — tasarım
 
-Tarih: 2026-11-08 · Durum: kullanıcı onaylı tasarım (yaklaşım A) · Dal: `kosu-verisi` (`kor-sinav-8-8` üstünde)
+Tarih: 2026-11-08 · Durum: uygulandı (2026-11-09; telefon görünümü kullanıcı kontrolünde) · Dal: `kosu-verisi` (`kor-sinav-8-8` üstünde)
 
 ## 1. Amaç ve kapsam
 
@@ -140,3 +140,13 @@ Değişiklik yok; mevcut koşu sinyali (sezon istatistiği) aynen kalır.
   TR/EN; telefon görünümü kullanıcıda.
 - **Bitiş:** commit + push (`kosu-verisi`), 8.8 gerçek kullanım ölçüm tabanı yeniden konur (kullanıcı onaylı;
   2026-11-07 22:29 tabanından sonra 0 kayıt vardı).
+
+## 7. Kabul notları (2026-11-09)
+
+- **Veri:** ENG1 2025/26 341/380, 2026/27 99/99 maçta koşu verisi. 90 dk mesafe FotMob sezon `per90` ile ortalama %0,95 farklı (185 oyuncu).
+- **Veri dakikası (son inceleme düzeltmesi):** 15 dk'dan kısa girişler koşu hesabına girmez; koşu verisi 270 dk altındaysa 90 dk değeri yok; yüzdelik grubu koşu verisi olan dakikaya (≥450) göre. Sonuç: 12 ayda 14 km/90 üstü 0 (önce 73), <450 dk veriyle yüzdelik 0 (önce 97).
+- **Lig değiştiren oyuncu / küme düşen takım:** şu anki ligi koşu verisi olan lig değilse "son maç" ve lig sırası verilmez, "yalnız Premier Lig" notu (Premier Lig'deki son maçı ayrıca yazılır).
+- **Liste:** koşuya göre liste havuzu yalnız koşu verisi olan ligdeki oyuncular; lig/bölge bunu dışlıyorsa liste verilmez.
+- **Niyet modeli:** koşu soruları kapsam dışından çıkarıldı; `sablon_bol` artık niyet başına tohumla (bir niyete şablon eklemek diğerlerinin test kümesini değiştirmez). Ensemble macro-F1 0,809, geliştirme 30/30 (no 7 etiketi out_of_scope → team_analysis). Eski 0,828 farklı bölmeyle ölçülmüştü, birebir kıyaslanamaz.
+- **Kabul soruları:** Saka son maç km; PL'de en çok koşan orta sahalar; Arsenal maç başı km (119,4, 2./20); en çok koşan takım (Fulham = Arsenal 119,4); Süper Lig'de en hızlı oyuncu → liste yok, not; Saka–Ødegaard koşu karşılaştırması.
+- **Ertelenen küçükler:** PL dışı kulübün takım lideri cevabında not; maç profili fiziksel grubunda kaynak notu; rakip kartında "bizim takım" sezon etiketi; `_sezonda_kosu_var` satır seçimi; `takim_kosu` boş tarih/lig korumaları; kalıp genişliği ("hücum hızı", "en hızlı gelişen"); asistanda sprint mesafesi km/arayüzde m; 12 ayda küme düşen takım oyuncularının kendi aralarında koşu yüzdeliği.

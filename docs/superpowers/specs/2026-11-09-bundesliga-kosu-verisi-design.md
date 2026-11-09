@@ -1,6 +1,6 @@
 # Bundesliga ve 2. Bundesliga koşu verisi — tasarım
 
-Tarih: 2026-11-09 · Durum: kullanıcı onaylı tasarım (yaklaşım A) · Dal: `kosu-bundesliga` (`kosu-verisi` üstünde)
+Tarih: 2026-11-09 · Durum: uygulandı (2026-11-09; telefon görünümü kullanıcı kontrolünde) — yaklaşım A · Dal: `kosu-bundesliga` (`kosu-verisi` üstünde)
 
 ## 1. Amaç ve kapsam
 
@@ -113,3 +113,21 @@ Ayrıca `matches_played` (kaynaktaki maç sayısı) ve `dfl_id`.
 - **Arayüz:** Kane profili, `/karsilastir` Kane – Saka, keşifte en yüksek hıza göre sıralama, bir Bundesliga rakibi;
   TR/EN; telefon görünümü kullanıcıda.
 - **Kurallar:** asistan koduna dokunulmaz (8.8 ölçümü). Her görev commit + push (`kosu-bundesliga`).
+
+## 7. Kabul notları (2026-11-09)
+
+- Gerçek çekim: GER1 406, GER2 396 oyuncu; doğrulama paydası bu sezon ligde FotMob dakikası olan aktif oyuncular → GER1 %99, GER2 %98.
+  Site değeri = DB (Kane 89,3 km / 34 sprint / 318 yoğun koşu / 32,09 km/sa); Kane 11,2 km/90 (715 dk, 9 maç).
+- 90 dk: dakika ve maç sayısı FotMob maç istatistiklerinden; bizdeki maç sayısı kaynaktan azsa 90 dk yok. Dakika < 270 ise
+  profilde değer "(sezon toplamı)" etiketiyle.
+- Sayfa, bu sezon oynamamış oyuncuya eski sezonun toplamını gömebiliyor (Lochoshvili 33 maç): yalnız veri adresindeki sezon
+  kimliği yürüyen sezon olan ve oyuncunun bu sezonki ligine ait toplam alınır.
+- Bazı sayfalar (Erlein, Copado) bu sezonu yalnız tarayıcıda `wapp.bapi.bundesliga.com` JSON'undan yüklüyor; spec dışı kaynak,
+  kullanılmadı (oynayanların %1–2'si).
+- **Takım koşusu (kullanıcı kararı, §4'teki "şu anki kulüp toplamı"nın yerine):** Σ oyuncunun dakika başı koşusu × o takımda
+  oynadığı dakika ÷ kapsam ÷ maç; kapsam < %80 → değer yok; kartta "veri kapsamı %x". Sonuç 113,9–124,7 km/maç
+  (Bayern 124,7 elle doğrulandı).
+- 8.8 ölçüm dondurması: asistan Bundesliga koşusunu görmez (birleştirme yalnız web uçlarında; asistan davranışı değişmedi).
+  Asistanın Bundesliga koşusu 8.8 bitince ayrı iş.
+- Toplayıcı yarım çekimde (sayfa hatası > %10 ya da aynı sezonda önceki görüntünün %80'inden az) anlık görüntü yazmaz.
+- Gözlem (bu işin dışı): profil "Bu sezon" kutusu FotMob sezon sayfasından, maç verisinin gerisinde kalabiliyor (Kane 445 dk / maç verisi 715 dk).

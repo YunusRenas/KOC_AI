@@ -151,28 +151,42 @@ def test_lig_bos_satirda_cokmez(cur):
 
 
 # ---------------- Bundesliga sezon toplamından takım koşusu (2026-11-09) ----------------
+# Kural (kullanıcı onayı 2026-11-09): oyuncunun dakika başı koşusu (sezon toplamı ÷ FotMob lig dakikası) × o takımda
+# oynadığı dakika; koşusu olmayan oyuncuların dakikası takımın kapsanan ortalamasıyla tamamlanır; kapsam < %80 → yok.
 
-def _bl_kulup(cur, ad, lig="PYT1"):
-    cur.execute("INSERT INTO core.clubs (name, competition_key) VALUES (%s, %s) RETURNING id;", (ad, lig))
+FID = 987660000
+
+
+def _bl_kulup(cur, ad, lig="PYT1", fid=None):
+    cur.execute("INSERT INTO core.clubs (name, competition_key, fotmob_id) VALUES (%s, %s, %s) RETURNING id;", (ad, lig, fid))
     return cur.fetchone()[0]
 
 
-def _bl_oyuncu(cur, kulup, metre, sprint):
+def _bl_oyuncu(cur, kulup, metre, sprint, mac_kaynak=4):
     import json
     cur.execute("INSERT INTO core.players (name, current_club_id) VALUES ('Pytest BL Takim', %s) RETURNING id;", (kulup,))
     oid = cur.fetchone()[0]
-    stats = {"physical_metrics_distance_covered": {"value": metre}, "physical_metrics_number_of_sprints": {"value": sprint}}
+    stats = {"physical_metrics_distance_covered": {"value": metre}, "physical_metrics_number_of_sprints": {"value": sprint},
+             "matches_played": mac_kaynak}
     cur.execute("INSERT INTO core.player_season_stats (player_id, source, league_ref, season, minutes, stats) "
-                "VALUES (%s, 'bundesliga', 'PYT1', '2026/2027', 900, %s);", (oid, json.dumps(stats)))
+                "VALUES (%s, 'bundesliga', 'PYT1', '2026/2027', 360, %s);", (oid, json.dumps(stats)))
     return oid
 
 
-def _bl_maclar(cur, kulup, n, baslangic):
+def _bl_dakika(cur, oyuncu, fid, maclar, dakika=90):
+    """Oyuncunun FotMob maç satırları (takım fm:<fid>, PYT1, 2026)."""
+    for m in maclar:
+        cur.execute("INSERT INTO core.match_player_stats (source, match_id, team_ref, player_ref, player_id, minutes, "
+                    "competition_ref, season) VALUES ('fotmob', %s, %s, %s, %s, %s, 'PYT1', 2026);",
+                    (m, f"fm:{fid}", f"fm:p{oyuncu}", oyuncu, dakika))
+
+
+def _bl_maclar(cur, kulup, fid, n, baslangic):
     for i in range(n):
         cur.execute("INSERT INTO core.team_matches (source, match_id, team_ref, opponent_ref, club_id, date, season, "
                     "competition_ref, is_home, goals_for, goals_against) "
                     "VALUES ('fotmob', %s, %s, 'fm:rakip', %s, '2026-09-01', 2026, 'PYT1', true, 1, 0);",
-                    (baslangic + i, f"fm:pyt{kulup}", kulup))
+                    (baslangic + i, f"fm:{fid}", kulup))
 
 
 @pytest.fixture
@@ -180,11 +194,15 @@ def bl_lig(cur, monkeypatch):
     import takim_kosu
     monkeypatch.setattr(takim_kosu, "SEZON_KOSU_LIGLERI", {"PYT1"})
     cur.execute("INSERT INTO core.competitions (key, name, country, tier, region) VALUES ('PYT1', 'Pytest Lig', 'Pytest', 1, 'pytest');")
-    kulupler = [_bl_kulup(cur, f"Pytest BL {i}") for i in range(3)]
-    for i, k in enumerate(kulupler):                       # kulüp başına 2 oyuncu, 4 maç
-        _bl_oyuncu(cur, k, 220000.0 + 10000 * i, 200)
-        _bl_oyuncu(cur, k, 220000.0 + 10000 * i, 200)
-        _bl_maclar(cur, k, 4, 987650000 + 10 * i)
+    kulupler = []
+    for i in range(3):                                     # kulüp başına 2 oyuncu, 4 maç × 90 dk
+        k = _bl_kulup(cur, f"Pytest BL {i}", fid=FID + i)
+        maclar = [987650000 + 10 * i + j for j in range(4)]
+        for _ in range(2):
+            o = _bl_oyuncu(cur, k, 220000.0 + 10000 * i, 200)
+            _bl_dakika(cur, o, FID + i, maclar)
+        _bl_maclar(cur, k, FID + i, 4, 987650000 + 10 * i)
+        kulupler.append(k)
     return kulupler
 
 
@@ -195,6 +213,7 @@ def test_sezon_toplamindan_takim_kosusu(cur, bl_lig):
     s = takim_kosu(cur, c)
     assert s["km_per_match"] == 120.0 and s["sprints_per_match"] == 100.0       # (2×240 km)/4, (2×200)/4
     assert s["rank"] == 1 and s["league_teams"] == 3 and s["last5"] == [] and s["basis"] == "season_totals"
+    assert s["coverage"] == 1.0
     assert takim_kosu(cur, a)["rank"] == 3
 
 
@@ -206,12 +225,47 @@ def test_sezon_toplami_siralamasi(cur, bl_lig):
 
 
 @pytest.mark.db
-def test_kulup_degistiren_oyuncu_yeni_kulube_sayilir(cur, bl_lig):
+def test_kosu_oynadigi_takima_sayilir(cur, bl_lig):
+    # Veritabanında şu anki kulübü başka görünse de dakikalarını c'de oynadıysa koşusu c'ye yazılır
     from takim_kosu import takim_kosu
     a, b, c = bl_lig
-    cur.execute("UPDATE core.players SET current_club_id = %s WHERE id = (SELECT player_id FROM core.player_season_stats "
-                "WHERE source = 'bundesliga' AND player_id IN (SELECT id FROM core.players WHERE current_club_id = %s) LIMIT 1);", (a, c))
-    assert takim_kosu(cur, a)["km_per_match"] == round((2 * 220 + 240) / 4, 1)
+    cur.execute("UPDATE core.players SET current_club_id = %s WHERE id IN (SELECT player_id FROM core.match_player_stats "
+                "WHERE team_ref = %s);", (a, f"fm:{FID + 2}"))
+    assert takim_kosu(cur, c)["km_per_match"] == 120.0
+    assert takim_kosu(cur, a)["km_per_match"] == 110.0
+
+
+@pytest.mark.db
+def test_kosusu_olmayan_oyuncu_ortalamayla_tamamlanir(cur, bl_lig):
+    # c'de 3. oyuncu 1 × 90 dk oynadı, koşu satırı yok: kapsam 720/810, toplam 480 km × 810/720 = 540 km / 4 maç
+    from takim_kosu import takim_kosu
+    a, b, c = bl_lig
+    cur.execute("INSERT INTO core.players (name, current_club_id) VALUES ('Pytest BL Eksik', %s) RETURNING id;", (c,))
+    _bl_dakika(cur, cur.fetchone()[0], FID + 2, [987650020])
+    s = takim_kosu(cur, c)
+    assert s["km_per_match"] == 135.0 and s["coverage"] == 0.89
+
+
+@pytest.mark.db
+def test_kapsam_dusukse_takim_yok(cur, bl_lig):
+    # a'da koşusuz 1 oyuncu 4 × 360 dk (kapsam 720 / 2160 = %33) → a sıralamada yok
+    from takim_kosu import sezon_toplami_siralamasi, takim_kosu
+    a, b, c = bl_lig
+    cur.execute("INSERT INTO core.players (name, current_club_id) VALUES ('Pytest BL Eksik', %s) RETURNING id;", (a,))
+    _bl_dakika(cur, cur.fetchone()[0], FID, [987650000 + j for j in range(4)], dakika=360)
+    assert takim_kosu(cur, a) is None
+    assert [t["club_id"] for t in sezon_toplami_siralamasi(cur, "PYT1")] == [c, b]
+
+
+@pytest.mark.db
+def test_mac_verisi_eksik_oyuncu_kapsam_disi(cur, bl_lig):
+    # Kaynak 6 maç diyor, bizde 4 maç var: dakika eksik → oranı yok, dakikası kapsanmayan sayılır (kapsam %50 → yok)
+    from takim_kosu import sezon_toplami_siralamasi, takim_kosu
+    a, b, c = bl_lig
+    cur.execute("UPDATE core.player_season_stats SET stats = jsonb_set(stats, '{matches_played}', '6') WHERE player_id = "
+                "(SELECT player_id FROM core.match_player_stats WHERE team_ref = %s LIMIT 1);", (f"fm:{FID + 2}",))
+    assert takim_kosu(cur, c) is None
+    assert [t["club_id"] for t in sezon_toplami_siralamasi(cur, "PYT1")] == [b, a]
 
 
 @pytest.mark.db

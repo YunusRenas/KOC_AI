@@ -71,7 +71,7 @@ export default function RakipFiziksel({ rakipId, benimId }) {
           ))}
         </tbody>
       </table>}
-      {team.basis === "season_totals" && <p className="text-xs text-muted">{t("physical.seasonTotalsNote")}</p>}
+      {team.basis === "season_totals" && <p className="text-xs text-muted">{t("physical.seasonTotalsNote", { coverage: Math.round((team.coverage ?? 1) * 100) })}</p>}
       <p className="text-xs text-muted">{t("physical.basis", { count: team.matches, league: team.competition_name ?? "", season: team.season_label })}</p>
     </div>
   );

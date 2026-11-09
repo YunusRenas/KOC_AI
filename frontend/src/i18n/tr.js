@@ -126,7 +126,7 @@ export default {
     noDataShort: "koşu verisi yok",
     bundesligaNote: "Kaynak: bundesliga.com sezon toplamı; 90 dk değeri FotMob dakikasıyla.",
     seasonTotal: "sezon toplamı (Bundesliga)",
-    seasonTotalsNote: "Bundesliga sezon toplamından (bundesliga.com): oyuncuların koşusu ÷ kulübün maç sayısı; sezon içinde kulüp değiştiren oyuncunun koşusu yeni kulübüne yazılır.",
+    seasonTotalsNote: "Bundesliga sezon toplamından (bundesliga.com): her oyuncunun dakika başı koşusu × bu kulüpte oynadığı dakika ÷ kulübün maç sayısı; koşu verisi olmayan oyuncuların dakikaları kulübün ortalamasıyla tamamlanır (veri kapsamı %{{coverage}}).",
     kmPerMatch: "Maç başı koşu",
     sprintsPerMatch: "Maç başı sprint",
     sprintKmPerMatch: "Maç başı sprint mesafesi",

@@ -54,3 +54,33 @@ def test_istatistik_yok():
     html = f'<script id="ng-state" type="application/json">{json.dumps(durum)}</script>'
     s = parse_player(html)
     assert s["matches"] == 0 and s["distance_km"] is None and s["league"] == "GER1"
+
+
+def _eski_sezonlu_sayfa(ist_sezonu):
+    """Sayfa bazen oyuncunun son oynadığı (eski) sezonun toplamını gömüyor; sezon kimliği yalnız adreste."""
+    taban = f"/all/DFL-COM-000002/seasons/{ist_sezonu}/stats"
+    ist = {"matchesPlayed": {"value": 33}, "distanceCovered": {"value": 314.2}, "sprints": {"value": 520},
+           "maximumSpeed": {"value": 34.35}}
+    durum = {"a": {"b": {"id": "DFL-OBJ-1", "names": {"full": "Eski Sezon", "alias": None}, "birth": {"date": "1998-05-29"},
+                         "club": {"externalClubIds": {"dflDatalibraryClubId": "DFL-CLU-8"}},
+                         "seasons": {"DFL-SEA-0": {"competitions": {"DFL-COM-000002": {}}},
+                                     "DFL-SEA-1": {"competitions": {"DFL-COM-000001": {}}}}}},
+             "s": {"b": {"DFL-COM-000001": {"season": {"seasonId": "DFL-SEA-1", "name": "2026-2027"},
+                                            "seasonState": "running"}}},
+             "h1": {"b": ist, "u": f"https://wapp.bapi.bundesliga.com{taban}/playerPage/DFL-OBJ-1/seasonStats.json?donotcache"},
+             f"_getDataFromFirebase-{taban}/playerPage/DFL-OBJ-1/seasonStats": ist,
+             "h2": {"b": {"dflDatalibraryObjectId": "DFL-OBJ-1", "value": 1641},
+                    "u": f"https://wapp.bapi.bundesliga.com{taban}/playerRankings/intensiveRuns/DFL-OBJ-1.json?donotcache"}}
+    return f'<script id="ng-state" type="application/json">{json.dumps(durum)}</script>'
+
+
+def test_eski_sezon_istatistigi_alinmaz():
+    # Lochoshvili: sayfa 2025/26 2. Bundesliga toplamını (33 maç) veriyordu, bu sezona yazılıyordu
+    s = parse_player(_eski_sezonlu_sayfa("DFL-SEA-0"))
+    assert s["season"] == "2026/2027" and s["league"] == "GER1"
+    assert (s["matches"], s["distance_km"], s["sprints"], s["intensive_runs"], s["top_speed"]) == (0, None, None, None, None)
+
+
+def test_yuruyen_sezon_istatistigi_alinir():
+    s = parse_player(_eski_sezonlu_sayfa("DFL-SEA-1"))
+    assert (s["matches"], s["distance_km"], s["intensive_runs"]) == (33, 314.2, 1641)

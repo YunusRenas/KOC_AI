@@ -129,7 +129,7 @@ export default {
     noDataShort: "no running data",
     bundesligaNote: "Source: bundesliga.com season totals; per 90 uses FotMob minutes.",
     seasonTotal: "season total (Bundesliga)",
-    seasonTotalsNote: "From Bundesliga season totals (bundesliga.com): players' distance ÷ the club's matches; a player who changed clubs mid-season counts for the new club.",
+    seasonTotalsNote: "From Bundesliga season totals (bundesliga.com): each player's distance per minute × minutes played for this club ÷ the club's matches; minutes of players without running data are filled with the club average (data coverage {{coverage}}%).",
     kmPerMatch: "Distance per match",
     sprintsPerMatch: "Sprints per match",
     sprintKmPerMatch: "Sprint distance per match",

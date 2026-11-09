@@ -127,31 +127,65 @@ def _sezon_toplami_sezonu(cur, lig):
     return cur.fetchone()[0]
 
 
+EN_AZ_KAPSAM = 0.80     # takım dakikalarının bu kadarı koşu oranı bilinen oyunculara ait değilse değer verilmez
+
+
 def sezon_toplami_siralamasi(cur, lig, sezon=None):
-    """Sezon toplamı olan ligde kulüpler: oyuncularının (şu anki kulüp) koşu toplamı / kulübün oynadığı lig maçı."""
+    """Sezon toplamı olan ligde kulüpler (kullanıcı kararı 2026-11-09).
+
+    Oyuncunun dakika başı koşusu = sezon toplamı ÷ FotMob lig dakikası (bizdeki maç sayısı kaynaktan azsa oran yok);
+    takım koşusu = Σ oran × o takımda oynadığı dakika, koşusu bilinmeyen oyuncuların dakikası kapsanan ortalamayla
+    tamamlanır (÷ kapsam). Böylece kulüp değiştiren / veritabanında başka kulüpte görünen oyuncu oynadığı takıma,
+    eşleşmeyen oyuncunun dakikası ortalamayla sayılır. Kapsam < EN_AZ_KAPSAM → kulüp listede yok.
+    """
 
     sezon = sezon or _sezon_toplami_sezonu(cur, lig)
     if sezon is None:
         return []
     cur.execute(
         """
-        SELECT c.id, coalesce((SELECT f.team_name FROM core.team_matches f WHERE f.source = 'fotmob' AND f.club_id = c.id
-                               ORDER BY f.date DESC LIMIT 1), c.name),
-               sum((s.stats->'physical_metrics_distance_covered'->>'value')::float),
-               sum((s.stats->'physical_metrics_number_of_sprints'->>'value')::float),
-               (SELECT count(DISTINCT m.match_id) FROM core.team_matches m WHERE m.source = 'fotmob' AND m.club_id = c.id
+        WITH takim AS (
+            SELECT c.id AS club_id, m.player_id, m.player_ref, sum(m.minutes) AS dk
+            FROM core.match_player_stats m
+            JOIN core.clubs c ON c.competition_key = %(lig)s AND c.fotmob_id IS NOT NULL AND m.team_ref = 'fm:' || c.fotmob_id
+            WHERE m.source = 'fotmob' AND m.competition_ref = %(lig)s AND m.season = %(yil)s AND m.minutes > 0
+            GROUP BY 1, 2, 3),
+        oyuncu AS (
+            SELECT player_id, sum(minutes) AS dk, count(*) AS mac FROM core.match_player_stats
+            WHERE source = 'fotmob' AND competition_ref = %(lig)s AND season = %(yil)s AND minutes > 0
+              AND player_id IS NOT NULL
+            GROUP BY 1),
+        oran AS (
+            SELECT s.player_id,
+                   (s.stats->'physical_metrics_distance_covered'->>'value')::float / o.dk AS metre_dk,
+                   coalesce((s.stats->'physical_metrics_number_of_sprints'->>'value')::float, 0) / o.dk AS sprint_dk
+            FROM core.player_season_stats s JOIN oyuncu o ON o.player_id = s.player_id
+            WHERE s.source = 'bundesliga' AND s.league_ref = %(lig)s AND s.season = %(sezon)s
+              AND s.stats->'physical_metrics_distance_covered'->>'value' IS NOT NULL
+              AND o.mac >= coalesce((s.stats->>'matches_played')::int, 0))
+        SELECT t.club_id,
+               coalesce((SELECT f.team_name FROM core.team_matches f WHERE f.source = 'fotmob' AND f.club_id = t.club_id
+                         ORDER BY f.date DESC LIMIT 1), (SELECT c.name FROM core.clubs c WHERE c.id = t.club_id)),
+               sum(t.dk), sum(t.dk) FILTER (WHERE r.player_id IS NOT NULL),
+               sum(t.dk * r.metre_dk), sum(t.dk * r.sprint_dk),
+               (SELECT count(DISTINCT m.match_id) FROM core.team_matches m WHERE m.source = 'fotmob' AND m.club_id = t.club_id
                   AND m.competition_ref = %(lig)s AND m.season = %(yil)s AND m.goals_for IS NOT NULL)
-        FROM core.player_season_stats s
-        JOIN core.players p ON p.id = s.player_id
-        JOIN core.clubs c ON c.id = p.current_club_id AND c.competition_key = %(lig)s
-        WHERE s.source = 'bundesliga' AND s.league_ref = %(lig)s AND s.season = %(sezon)s
-        GROUP BY c.id;
+        FROM takim t LEFT JOIN oran r ON r.player_id = t.player_id
+        GROUP BY t.club_id;
         """,
         {"lig": lig, "sezon": sezon, "yil": int(sezon[:4])},
     )
-    liste = [{"club_id": k, "name": ad, "matches": int(n), "_ham": (metre or 0) / n,
-              "km_per_match": round((metre or 0) / n / 1000, 1), "sprints_per_match": round((sprint or 0) / n, 1)}
-             for k, ad, metre, sprint, n in cur.fetchall() if n]
+    liste = []
+    for k, ad, toplam_dk, kapsanan_dk, metre, sprint, n in cur.fetchall():
+        if not n or not toplam_dk or not kapsanan_dk:
+            continue
+        kapsam = float(kapsanan_dk) / float(toplam_dk)
+        if kapsam < EN_AZ_KAPSAM:
+            continue
+        metre_mac, sprint_mac = float(metre) / kapsam / n, float(sprint or 0) / kapsam / n
+        liste.append({"club_id": k, "name": ad, "matches": int(n), "_ham": metre_mac,
+                      "km_per_match": round(metre_mac / 1000, 1), "sprints_per_match": round(sprint_mac, 1),
+                      "coverage": round(kapsam, 2)})
     return [{k: v for k, v in t.items() if k != "_ham"} for t in sorted(liste, key=lambda t: -t["_ham"])]
 
 
@@ -166,6 +200,7 @@ def _sezon_toplami_kosu(cur, club_id, lig):
     return {"season": yil, "season_label": sezon_etiketi(yil, lig), "competition_ref": lig,
             "competition_name": competition_name(lig), "matches": kendi["matches"], "km_per_match": kendi["km_per_match"],
             "sprints_per_match": kendi["sprints_per_match"], "sprint_km_per_match": None, "rank": sira,
+            "coverage": kendi["coverage"],
             "league_teams": len(liste), "last5": [], "basis": "season_totals"}
 
 

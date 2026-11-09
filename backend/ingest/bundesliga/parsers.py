@@ -15,6 +15,8 @@ class ParseError(Exception):
 YARISMA = {"DFL-COM-000001": "GER1", "DFL-COM-000002": "GER2"}
 
 _DURUM = re.compile(r'<script id="ng-state"[^>]*>(.*?)</script>', re.S)
+_ADRES = re.compile(r"/(?P<yarisma>DFL-COM-\w+)/seasons/(?P<sezon>DFL-SEA-\w+)/stats/"
+                    r"(?P<tur>playerPage/|playerRankings/intensiveRuns/)")
 _SLUG = re.compile(r"<loc>https?://www\.bundesliga\.com/en/player/([^<]+)</loc>")
 
 
@@ -57,32 +59,42 @@ def parse_player(html):
     except ValueError as hata:
         raise ParseError(f"ng-state okunamadı: {hata}") from hata
 
-    oyuncu = istatistik = sezon = None
+    oyuncu = sezon = None
     for d in _gez(durum):
         if oyuncu is None and str(d.get("id", "")).startswith("DFL-OBJ-") and isinstance(d.get("names"), dict):
             oyuncu = d
-        # Çeviri sözlüklerinde aynı anahtarlar metinle geçer; istatistikte değer {"value": x} sözlüğüdür
-        if istatistik is None and isinstance(d.get("distanceCovered"), dict) and isinstance(d.get("matchesPlayed"), dict):
-            istatistik = d
         if sezon is None and d.get("seasonState") == "running" and isinstance(d.get("season"), dict):
             sezon = d["season"]
 
     if oyuncu is None:
         raise ParseError("oyuncu nesnesi yok")
+    sezon_id = (sezon or {}).get("seasonId")
 
-    # Yoğun koşu oyuncu istatistiğinde değil, sayfaya gömülü sıralama yanıtında:
-    # {"b": {"dflDatalibraryObjectId", "value"}, "u": ".../<DFL-COM-…>/seasons/…/playerRankings/intensiveRuns/<oyuncu>.json"}
-    yogun, yogun_ligi = None, None
-    if isinstance(durum, dict):
-        for kayit in durum.values():
-            b = kayit.get("b") if isinstance(kayit, dict) else None
-            u = re.search(r"/(DFL-COM-\w+)/seasons/[^/]+/stats/playerRankings/intensiveRuns/", str(kayit.get("u", ""))) \
-                if isinstance(b, dict) else None
-            if u and b.get("dflDatalibraryObjectId") == oyuncu["id"]:
-                yogun, yogun_ligi = b.get("value"), YARISMA.get(u.group(1))
+    # Sayfa, oyuncu bu sezon oynamadıysa son oynadığı (eski) sezonun toplamını gömebiliyor (Lochoshvili: 2025/26
+    # 2. Bundesliga, 33 maç). Sezon kimliği yalnız verinin adresinde: ".../<DFL-COM-…>/seasons/<DFL-SEA-…>/stats/...".
+    # Yalnız yürüyen sezonunki alınır. İstatistik: {"b": {...}, "u": ".../playerPage/<oyuncu>/seasonStats.json"} ya da
+    # "_getDataFromFirebase-<adres>": {...}. Yoğun koşu oyuncu istatistiğinde değil, sıralama yanıtında:
+    # {"b": {"dflDatalibraryObjectId", "value"}, "u": ".../playerRankings/intensiveRuns/<oyuncu>.json"}
+    istatistik = yogun = yogun_ligi = None
+    for anahtar, kayit in (durum.items() if isinstance(durum, dict) else []):
+        if not isinstance(kayit, dict):
+            continue
+        if str(anahtar).startswith("_getDataFromFirebase-"):
+            adres, veri = anahtar, kayit
+        else:
+            adres, veri = kayit.get("u"), kayit.get("b")
+        a = _ADRES.search(str(adres or ""))
+        if a is None or not isinstance(veri, dict) or sezon_id is None or a.group("sezon") != sezon_id:
+            continue
+        # Çeviri sözlüklerinde aynı anahtarlar metinle geçer; istatistikte değer {"value": x} sözlüğüdür
+        if a.group("tur") == "playerPage/":
+            if istatistik is None and isinstance(veri.get("distanceCovered"), dict) \
+                    and isinstance(veri.get("matchesPlayed"), dict):
+                istatistik = veri
+        elif veri.get("dflDatalibraryObjectId") == oyuncu["id"]:
+            yogun, yogun_ligi = veri.get("value"), YARISMA.get(a.group("yarisma"))
 
     adlar = oyuncu["names"]
-    sezon_id = (sezon or {}).get("seasonId")
     yarismalar = (((oyuncu.get("seasons") or {}).get(sezon_id) or {}).get("competitions") or {}) if sezon_id else {}
     ligler = {YARISMA[k] for k in yarismalar if k in YARISMA}
     if len(ligler) != 1 and yogun_ligi:          # iki lig ya da hiç: sıralama yanıtının yarışması belirler

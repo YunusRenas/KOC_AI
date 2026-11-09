@@ -405,6 +405,7 @@ export default {
     limited: "{{level}}. Assessment is based on goals, assists and minutes.",
     limitedNoLevel: "No detailed stats in this league",
     per90Suffix: "(per 90)",
+    seasonTotalSuffix: "(season total)",
     kmh: "km/h",
     recentMatches: "Recent matches",
     noMatches: "No match records collected yet.",

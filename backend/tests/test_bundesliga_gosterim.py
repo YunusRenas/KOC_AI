@@ -16,13 +16,24 @@ BL = {"physical_metrics_distance_covered": {"value": 89300.0, "per90": 9922.2, "
 FM_KOSU = {"physical_metrics_distance_covered": {"value": 50000.0, "per90": 11000.0, "pct90": 80}}
 
 
+AD = "Pytest BL Gosterim"
+
+
+def _kalintilari_sil(cur):
+    """Öldürülmüş eski bir test çalıştırmasının bıraktığı kayıtlar (commit ediliyorlar; API ayrı bağlantı kullanır)."""
+    for tablo in ("player_profile_12m", "player_season_stats"):
+        cur.execute(f"DELETE FROM core.{tablo} WHERE player_id IN (SELECT id FROM core.players WHERE name = %s);", (AD,))
+    cur.execute("DELETE FROM core.players WHERE name = %s;", (AD,))
+
+
 @contextlib.contextmanager
 def _oyuncu(fotmob_stats, bundesliga_stats, profil_stats=None):
     conn = get_connection()
     oid = None
     try:
         with conn.cursor() as cur:
-            cur.execute("INSERT INTO core.players (name, position) VALUES ('Pytest BL Gosterim', 'Midfield') RETURNING id;")
+            _kalintilari_sil(cur)
+            cur.execute("INSERT INTO core.players (name, position) VALUES (%s, 'Midfield') RETURNING id;", (AD,))
             oid = cur.fetchone()[0]
             cur.execute("INSERT INTO core.player_season_stats (player_id, source, league_ref, season, minutes, stats) "
                         "VALUES (%s, 'fotmob', 'GER1', '2026/2027', 810, %s);", (oid, json.dumps(fotmob_stats)))
@@ -81,3 +92,14 @@ def test_12_ay_mac_kosusu_varsa_eklemez(client):
     with _oyuncu({"goals": {"value": 3}}, BL, profil) as oid:
         st = client.get(f"/api/v2/players/{oid}/profile-12m").json()["stats"]
     assert st["distance"]["p90"] == 10500.0 and "source" not in st["distance"]
+
+
+@pytest.mark.db
+def test_asistan_yolu_bundesliga_kosusu_eklemez():
+    # 8.8 ölçüm dondurması: asistanın çağırdığı fonksiyonlar (doğrudan çağrı) Bundesliga koşusunu eklemez; yalnız web uçları
+    from players_v2_routes import get_player, get_player_profile_12m
+    with _oyuncu({"goals": {"value": 3}}, BL, PAS) as oid:
+        s = get_player(oid)["player"]["current_season"]
+        st = get_player_profile_12m(oid)["stats"]
+    assert "physical_source" not in s and "physical_metrics_distance_covered" not in s["stats"]
+    assert "distance" not in st and "top_speed" not in st

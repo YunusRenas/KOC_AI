@@ -79,3 +79,14 @@ def test_collect_dogrulama_ve_hata():
     assert [s["player_id"] for s in satirlar] == [1]
     assert satirlar[0]["league"] == "GER1" and satirlar[0]["distance_km"] == 12.7
     assert len(kayit.hatalar) == 1 and kayit.basari == 1 and kayit.atlanan
+
+
+def test_yarim_cekim_eski_anlik_goruntunun_yerine_gecmez():
+    # Final inceleme (2026-11-09): site çekim ortasında engellerse 50 satırlık görüntü 400 satırı silerdi
+    from ingest.bundesliga.collector import yazilsin_mi
+    assert yazilsin_mi(400, 395, hata=3, denenen=420)                  # olağan hafta
+    assert not yazilsin_mi(50, 400, hata=370, denenen=420)             # hata oranı yüksek
+    assert not yazilsin_mi(300, 400, hata=0, denenen=300)              # önceki görüntünün %80'inden az
+    assert yazilsin_mi(300, 400, hata=0, denenen=300, ayni_sezon=False)  # yeni sezon: sayı düşebilir
+    assert yazilsin_mi(10, None, hata=0, denenen=10)                   # ilk çekim
+    assert not yazilsin_mi(0, None, hata=0, denenen=0)                 # boş sonuç

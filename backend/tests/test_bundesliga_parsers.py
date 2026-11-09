@@ -56,9 +56,9 @@ def test_istatistik_yok():
     assert s["matches"] == 0 and s["distance_km"] is None and s["league"] == "GER1"
 
 
-def _eski_sezonlu_sayfa(ist_sezonu):
+def _eski_sezonlu_sayfa(ist_sezonu, yarisma="DFL-COM-000002"):
     """Sayfa bazen oyuncunun son oynadığı (eski) sezonun toplamını gömüyor; sezon kimliği yalnız adreste."""
-    taban = f"/all/DFL-COM-000002/seasons/{ist_sezonu}/stats"
+    taban = f"/all/{yarisma}/seasons/{ist_sezonu}/stats"
     ist = {"matchesPlayed": {"value": 33}, "distanceCovered": {"value": 314.2}, "sprints": {"value": 520},
            "maximumSpeed": {"value": 34.35}}
     durum = {"a": {"b": {"id": "DFL-OBJ-1", "names": {"full": "Eski Sezon", "alias": None}, "birth": {"date": "1998-05-29"},
@@ -82,5 +82,16 @@ def test_eski_sezon_istatistigi_alinmaz():
 
 
 def test_yuruyen_sezon_istatistigi_alinir():
-    s = parse_player(_eski_sezonlu_sayfa("DFL-SEA-1"))
+    s = parse_player(_eski_sezonlu_sayfa("DFL-SEA-1", "DFL-COM-000001"))
     assert (s["matches"], s["distance_km"], s["intensive_runs"]) == (33, 314.2, 1641)
+
+
+def test_ayni_sezonda_iki_yarisma_ligin_toplami_alinir():
+    # Kış transferi: aynı sezonda GER1 ve GER2 istatistiği; oyuncunun bu sezonki ligi GER2 → GER2 toplamı
+    durum = json.loads(_eski_sezonlu_sayfa("DFL-SEA-1").split(">", 1)[1].rsplit("<", 1)[0])
+    durum["a"]["b"]["seasons"]["DFL-SEA-1"] = {"competitions": {"DFL-COM-000002": {}}}
+    taban1 = "/all/DFL-COM-000001/seasons/DFL-SEA-1/stats"
+    durum = {"g1": {"b": {"matchesPlayed": {"value": 2}, "distanceCovered": {"value": 20.0}},
+                    "u": f"https://wapp.bapi.bundesliga.com{taban1}/playerPage/DFL-OBJ-1/seasonStats.json"}, **durum}
+    s = parse_player(f'<script id="ng-state" type="application/json">{json.dumps(durum)}</script>')
+    assert s["league"] == "GER2" and (s["matches"], s["distance_km"]) == (33, 314.2)

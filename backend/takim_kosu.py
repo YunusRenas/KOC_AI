@@ -204,13 +204,17 @@ def _sezon_toplami_kosu(cur, club_id, lig):
             "league_teams": len(liste), "last5": [], "basis": "season_totals"}
 
 
-def takim_kosu(cur, club_id):
-    """Kulübün maç başı koşusu, lig sırası ve son 5 maçı (biz / rakip km). Koşu verisi yoksa None."""
+def takim_kosu(cur, club_id, sezon_toplami=False):
+    """Kulübün maç başı koşusu, lig sırası ve son 5 maçı (biz / rakip km). Koşu verisi yoksa None.
+
+    sezon_toplami=True: Bundesliga kulübünde sezon toplamından hesap (rakip ucu). Varsayılan kapalı, çünkü asistan
+    bu fonksiyonu çağırıyor ve 8.8 ölçümü bitene kadar asistanın cevabı değişmemeli.
+    """
 
     cur.execute("SELECT fotmob_id, competition_key FROM core.clubs WHERE id = %s;", (club_id,))
     satir = cur.fetchone()
 
-    if satir is not None and satir[1] in SEZON_KOSU_LIGLERI:      # Bundesliga: maç maç değer yok, sezon toplamı
+    if sezon_toplami and satir is not None and satir[1] in SEZON_KOSU_LIGLERI:      # Bundesliga: maç maç değer yok, sezon toplamı
         return _sezon_toplami_kosu(cur, club_id, satir[1])
 
     if satir is None or satir[0] is None:

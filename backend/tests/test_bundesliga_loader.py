@@ -114,3 +114,10 @@ def test_bizdeki_mac_sayisi_azsa_90_dk_yok():
     s = stats_satiri(SAYFA, 535, maclar=7)
     assert s["physical_metrics_distance_covered"]["per90"] is None and s["physical_metrics_distance_covered"]["value"] == 89300
     assert stats_satiri(SAYFA, 810, maclar=9)["physical_metrics_distance_covered"]["per90"] == pytest.approx(9922.2, abs=0.1)
+
+
+def test_sezonu_olmayan_satir_atlanir():
+    # Final inceleme (2026-11-09): sezon yoksa sabit "2026/2027" yazılıyordu (gelecek sezon yanlış etiket)
+    from ingest.bundesliga.loader import sezonlu
+    ham = [{"player_id": 1, "season": "2026/2027"}, {"player_id": 2, "season": None}, {"player_id": 3}]
+    assert [s["player_id"] for s in sezonlu(ham)] == [1]

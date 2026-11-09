@@ -101,6 +101,12 @@ def yukle(cur, satirlar):
     return len(satirlar)
 
 
+def sezonlu(ham):
+    """Sezonu belli satırlar (sayfada yürüyen sezon yoksa satır yazılmaz; sabit sezon uydurulmaz)."""
+
+    return [s for s in ham if s.get("season")]
+
+
 def dakikalar(cur, oyuncular, lig, sezon):
     """{oyuncu: (FotMob dakikası, oynadığı maç)} — maç istatistiklerinden (dakika ve maç sayısı aynı kaynaktan,
     kaynağın maç sayısıyla karşılaştırılabilsin)."""
@@ -123,16 +129,19 @@ def calistir():
                     if yol is None:
                         run.skipped(f"{lig}: anlık görüntü yok")
                         continue
-                    ham = pd.read_parquet(yol).to_dict("records")
+                    ham_tum = pd.read_parquet(yol).to_dict("records")
+                    ham = sezonlu(ham_tum)
+                    if len(ham) < len(ham_tum):
+                        run.skipped(f"{lig}: {len(ham_tum) - len(ham)} satırda sezon yok")
                     oyuncular = [int(s["player_id"]) for s in ham]
                     cur.execute("SELECT id, position FROM core.players WHERE id = ANY(%s);", (oyuncular,))
                     mevki = dict(cur.fetchall())
                     satirlar = []
                     sezon_dk = {}
-                    for sezon in {s["season"] or "2026/2027" for s in ham}:
+                    for sezon in {s["season"] for s in ham}:
                         sezon_dk[sezon] = dakikalar(cur, oyuncular, lig, sezon)
                     for s in ham:
-                        sezon = s["season"] or "2026/2027"
+                        sezon = s["season"]
                         dk, maclar = sezon_dk[sezon].get(int(s["player_id"]), (None, None))
                         satirlar.append({"player_id": int(s["player_id"]), "league_ref": lig, "season": sezon,
                                          "position": mevki.get(int(s["player_id"])), "minutes": dk,

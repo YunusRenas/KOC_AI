@@ -136,8 +136,18 @@ def search_players(
 
 
 @router.get("/{player_id}")
-def get_player(player_id: int):
-    """Profil: kimlik, kulüp, lig, veri seviyesi, pozisyonlar, güncel sezon, aktif sakatlık."""
+def get_player_route(player_id: int):
+    """Web ucu: profil + Bundesliga sezon koşu toplamı."""
+
+    return get_player(player_id, bundesliga=True)
+
+
+def get_player(player_id: int, bundesliga: bool = False):
+    """Profil: kimlik, kulüp, lig, veri seviyesi, pozisyonlar, güncel sezon, aktif sakatlık.
+
+    bundesliga=True yalnız web ucunda: asistan bu fonksiyonu doğrudan çağırıyor ve 8.8 ölçümü bitene kadar
+    asistanın cevabı değişmemeli (koşu cümleleri yalnız Premier Lig için yazılmış).
+    """
 
     satirlar = _sorgula(
         """
@@ -176,7 +186,7 @@ def get_player(player_id: int):
     oyuncu["current_season"] = guncel[0] if guncel else None
     # FotMob sezonunda koşu yoksa aynı sezonun Bundesliga koşu toplamı (bundesliga.com) eklenir
     sezon = oyuncu["current_season"]
-    if sezon and "physical_metrics_distance_covered" not in (sezon["stats"] or {}):
+    if bundesliga and sezon and "physical_metrics_distance_covered" not in (sezon["stats"] or {}):
         if bl := bundesliga_kosu(player_id, sezon["season"]):
             sezon["stats"] = {**(sezon["stats"] or {}), **bl}
             sezon["physical_source"] = "bundesliga"
@@ -477,8 +487,17 @@ def get_player_match_profile(player_id: int):
 
 
 @router.get("/{player_id}/profile-12m")
-def get_player_profile_12m(player_id: int):
-    """Son 12 ayın profili: 90 dk değerleri, yüzdelikler, lig kırılımı, ısı haritası, bölgeler, son maçlar."""
+def get_player_profile_12m_route(player_id: int):
+    """Web ucu: 12 ay profili + maçta koşu yoksa Bundesliga sezon toplamı."""
+
+    return get_player_profile_12m(player_id, bundesliga=True)
+
+
+def get_player_profile_12m(player_id: int, bundesliga: bool = False):
+    """Son 12 ayın profili: 90 dk değerleri, yüzdelikler, lig kırılımı, ısı haritası, bölgeler, son maçlar.
+
+    bundesliga=True yalnız web ucunda (asistan doğrudan çağırıyor; bkz. get_player).
+    """
 
     _oyuncu_var_mi(player_id)
 
@@ -512,7 +531,7 @@ def get_player_profile_12m(player_id: int):
         }
 
     istatistikler = {k: v for k, v in (s["stats"] or {}).items() if _gosterilir(v)}
-    if not set(istatistikler) & {"distance", "sprints", "top_speed"}:        # maçta koşu yok: Bundesliga sezon toplamı
+    if bundesliga and not set(istatistikler) & {"distance", "sprints", "top_speed"}:   # maçta koşu yok: Bundesliga
         istatistikler.update(bundesliga_12m(bundesliga_kosu(player_id)))
     heat = _isi_haritasi(s["heat"], None, s["heat_matches"])
     heat = {k: v for k, v in heat.items() if k != "avg"} if heat else None

@@ -210,11 +210,11 @@ def bl_lig(cur, monkeypatch):
 def test_sezon_toplamindan_takim_kosusu(cur, bl_lig):
     from takim_kosu import takim_kosu
     a, b, c = bl_lig
-    s = takim_kosu(cur, c)
+    s = takim_kosu(cur, c, sezon_toplami=True)
     assert s["km_per_match"] == 120.0 and s["sprints_per_match"] == 100.0       # (2×240 km)/4, (2×200)/4
     assert s["rank"] == 1 and s["league_teams"] == 3 and s["last5"] == [] and s["basis"] == "season_totals"
     assert s["coverage"] == 1.0
-    assert takim_kosu(cur, a)["rank"] == 3
+    assert takim_kosu(cur, a, sezon_toplami=True)["rank"] == 3
 
 
 @pytest.mark.db
@@ -231,8 +231,8 @@ def test_kosu_oynadigi_takima_sayilir(cur, bl_lig):
     a, b, c = bl_lig
     cur.execute("UPDATE core.players SET current_club_id = %s WHERE id IN (SELECT player_id FROM core.match_player_stats "
                 "WHERE team_ref = %s);", (a, f"fm:{FID + 2}"))
-    assert takim_kosu(cur, c)["km_per_match"] == 120.0
-    assert takim_kosu(cur, a)["km_per_match"] == 110.0
+    assert takim_kosu(cur, c, sezon_toplami=True)["km_per_match"] == 120.0
+    assert takim_kosu(cur, a, sezon_toplami=True)["km_per_match"] == 110.0
 
 
 @pytest.mark.db
@@ -242,7 +242,7 @@ def test_kosusu_olmayan_oyuncu_ortalamayla_tamamlanir(cur, bl_lig):
     a, b, c = bl_lig
     cur.execute("INSERT INTO core.players (name, current_club_id) VALUES ('Pytest BL Eksik', %s) RETURNING id;", (c,))
     _bl_dakika(cur, cur.fetchone()[0], FID + 2, [987650020])
-    s = takim_kosu(cur, c)
+    s = takim_kosu(cur, c, sezon_toplami=True)
     assert s["km_per_match"] == 135.0 and s["coverage"] == 0.89
 
 
@@ -253,7 +253,7 @@ def test_kapsam_dusukse_takim_yok(cur, bl_lig):
     a, b, c = bl_lig
     cur.execute("INSERT INTO core.players (name, current_club_id) VALUES ('Pytest BL Eksik', %s) RETURNING id;", (a,))
     _bl_dakika(cur, cur.fetchone()[0], FID, [987650000 + j for j in range(4)], dakika=360)
-    assert takim_kosu(cur, a) is None
+    assert takim_kosu(cur, a, sezon_toplami=True) is None
     assert [t["club_id"] for t in sezon_toplami_siralamasi(cur, "PYT1")] == [c, b]
 
 
@@ -264,7 +264,7 @@ def test_mac_verisi_eksik_oyuncu_kapsam_disi(cur, bl_lig):
     a, b, c = bl_lig
     cur.execute("UPDATE core.player_season_stats SET stats = jsonb_set(stats, '{matches_played}', '6') WHERE player_id = "
                 "(SELECT player_id FROM core.match_player_stats WHERE team_ref = %s LIMIT 1);", (f"fm:{FID + 2}",))
-    assert takim_kosu(cur, c) is None
+    assert takim_kosu(cur, c, sezon_toplami=True) is None
     assert [t["club_id"] for t in sezon_toplami_siralamasi(cur, "PYT1")] == [b, a]
 
 
@@ -272,4 +272,12 @@ def test_mac_verisi_eksik_oyuncu_kapsam_disi(cur, bl_lig):
 def test_satiri_olmayan_kulup_none(cur, bl_lig):
     from takim_kosu import takim_kosu
     bos = _bl_kulup(cur, "Pytest BL Bos")
-    assert takim_kosu(cur, bos) is None
+    assert takim_kosu(cur, bos, sezon_toplami=True) is None
+
+
+@pytest.mark.db
+def test_varsayilan_sezon_toplami_kullanmaz(cur, bl_lig):
+    # 8.8 ölçüm dondurması: asistan takim_kosu(cur, id) çağırır → Bundesliga'da eskisi gibi None; rakip ucu True geçer
+    from takim_kosu import takim_kosu
+    a, b, c = bl_lig
+    assert takim_kosu(cur, c) is None

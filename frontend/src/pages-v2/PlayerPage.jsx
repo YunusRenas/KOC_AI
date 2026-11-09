@@ -141,7 +141,8 @@ function BuSezon({ p }) {
         <div className="mt-5 border-t border-line pt-4">
           <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             {fiziksel.map((k) => (
-              <Bilgi key={k} etiket={k === "physical_metrics_topspeed" ? d.statName(k) : `${d.statName(k)} ${t("player.per90Suffix")}`}>
+              <Bilgi key={k} etiket={k === "physical_metrics_topspeed" ? d.statName(k)
+                : `${d.statName(k)} ${t(stats[k].per90 != null ? "player.per90Suffix" : "player.seasonTotalSuffix")}`}>
                 {fizikselDeger[k](stats[k])}
               </Bilgi>
             ))}

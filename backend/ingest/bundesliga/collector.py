@@ -15,7 +15,7 @@ from rapidfuzz import fuzz, process
 from ingest.bundesliga.parsers import ParseError, parse_player, parse_sitemap
 from ingest.http_client import FetchError, PoliteHttpClient
 from ingest.matching import normalize_name
-from ingest.parquet_store import write_snapshot
+from ingest.parquet_store import latest_snapshot, write_snapshot
 from ingest.runs import ingest_run
 
 
@@ -126,16 +126,48 @@ def collect(client, run, oyuncular=None):
     return satirlar
 
 
+EN_COK_HATA = 0.10        # denenen sayfaların bundan fazlası hata verdiyse (engel, site değişikliği) görüntü yazılmaz
+EN_AZ_ORAN = 0.80         # aynı sezonda önceki görüntünün bu oranından az satır → yarım çekim sayılır
+
+
+def yazilsin_mi(yeni, onceki, hata, denenen, ayni_sezon=True):
+    """Yeni anlık görüntü eskisinin yerine geçsin mi? Yükleyici ligi baştan yazdığı için yarım çekim veriyi siler."""
+
+    if yeni == 0:
+        return False
+    if denenen and hata / denenen > EN_COK_HATA:
+        return False
+    return not (ayni_sezon and onceki and yeni < EN_AZ_ORAN * onceki)
+
+
+def _onceki(lig):
+    """En yeni anlık görüntünün (satır sayısı, sezonları); yoksa (None, set())."""
+
+    import pandas as pd
+
+    yol = latest_snapshot("bundesliga", "physical", lig)
+    if yol is None:
+        return None, set()
+    eski = pd.read_parquet(yol, columns=["season"])
+    return len(eski), set(eski["season"].dropna())
+
+
 def main(argv=None):
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     client = PoliteHttpClient(min_delay=3.0)
 
     with ingest_run("bundesliga", "physical") as run:
         satirlar = collect(client, run)
+        hata, denenen = run.items_failed, run.items_ok + run.items_failed       # sayfa hataları (lig notları sayılmaz)
         for lig in LIGLER:
             secilen = [s for s in satirlar if s["league"] == lig]
-            if secilen:                       # boş sonuç eski anlık görüntünün yerini almasın
+            onceki, eski_sezonlar = _onceki(lig)
+            ayni_sezon = not eski_sezonlar or bool({s["season"] for s in secilen} & eski_sezonlar)
+            if yazilsin_mi(len(secilen), onceki, hata, denenen, ayni_sezon):
                 write_snapshot(secilen, "bundesliga", "physical", lig)
+            else:                             # boş / yarım sonuç eski anlık görüntünün yerini almasın
+                run.failed(f"{lig}: {len(secilen)} satır (önceki {onceki}), {hata}/{denenen} hata — "
+                           "anlık görüntü yazılmadı, eski veri korunuyor")
             logger.info("%s: %d oyuncu", lig, len(secilen))
 
 

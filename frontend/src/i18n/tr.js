@@ -402,6 +402,7 @@ export default {
     limited: "{{level}}. Değerlendirme gol, asist ve dakikaya dayanıyor.",
     limitedNoLevel: "Bu ligde ayrıntılı istatistik yok",
     per90Suffix: "(90 dk)",
+    seasonTotalSuffix: "(sezon toplamı)",
     kmh: "km/sa",
     recentMatches: "Son maçlar",
     noMatches: "Maç kaydı henüz toplanmadı.",

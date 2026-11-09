@@ -75,7 +75,8 @@ def parse_player(html):
     # Yalnız yürüyen sezonunki alınır. İstatistik: {"b": {...}, "u": ".../playerPage/<oyuncu>/seasonStats.json"} ya da
     # "_getDataFromFirebase-<adres>": {...}. Yoğun koşu oyuncu istatistiğinde değil, sıralama yanıtında:
     # {"b": {"dflDatalibraryObjectId", "value"}, "u": ".../playerRankings/intensiveRuns/<oyuncu>.json"}
-    istatistik = yogun = yogun_ligi = None
+    # Aynı sezonda iki ligde (kış transferi) iki toplam olabilir: yarışmaya göre toplanır, ligin toplamı seçilir.
+    istatistikler, yogunlar = {}, {}            # lig → veri
     for anahtar, kayit in (durum.items() if isinstance(durum, dict) else []):
         if not isinstance(kayit, dict):
             continue
@@ -86,19 +87,27 @@ def parse_player(html):
         a = _ADRES.search(str(adres or ""))
         if a is None or not isinstance(veri, dict) or sezon_id is None or a.group("sezon") != sezon_id:
             continue
+        yarisma = YARISMA.get(a.group("yarisma"))
         # Çeviri sözlüklerinde aynı anahtarlar metinle geçer; istatistikte değer {"value": x} sözlüğüdür
         if a.group("tur") == "playerPage/":
-            if istatistik is None and isinstance(veri.get("distanceCovered"), dict) \
-                    and isinstance(veri.get("matchesPlayed"), dict):
-                istatistik = veri
+            if isinstance(veri.get("distanceCovered"), dict) and isinstance(veri.get("matchesPlayed"), dict):
+                istatistikler.setdefault(yarisma, veri)
         elif veri.get("dflDatalibraryObjectId") == oyuncu["id"]:
-            yogun, yogun_ligi = veri.get("value"), YARISMA.get(a.group("yarisma"))
+            yogunlar[yarisma] = veri.get("value")
 
     adlar = oyuncu["names"]
     yarismalar = (((oyuncu.get("seasons") or {}).get(sezon_id) or {}).get("competitions") or {}) if sezon_id else {}
     ligler = {YARISMA[k] for k in yarismalar if k in YARISMA}
-    if len(ligler) != 1 and yogun_ligi:          # iki lig ya da hiç: sıralama yanıtının yarışması belirler
-        ligler = {yogun_ligi}
+    if len(ligler) != 1:                        # iki lig ya da hiç: verisi olan tek yarışma belirler
+        adaylar = (set(istatistikler) | set(yogunlar)) - {None}
+        if len(adaylar) == 1:
+            ligler = adaylar
+    lig = next(iter(ligler)) if len(ligler) == 1 else None
+    if lig is not None:
+        istatistik, yogun = istatistikler.get(lig), yogunlar.get(lig)
+    else:                                       # lig belli değil: tek toplam varsa o (toplayıcı ligi kendisi seçer)
+        istatistik = next(iter(istatistikler.values())) if len(istatistikler) == 1 else None
+        yogun = next(iter(yogunlar.values())) if len(yogunlar) == 1 else None
     sezon_adi = (sezon or {}).get("name")
     mac = _deger(istatistik, "matchesPlayed")
 
@@ -107,7 +116,7 @@ def parse_player(html):
         "name": adlar.get("alias") or adlar.get("full"),
         "birth_date": _tarih((oyuncu.get("birth") or {}).get("date")),
         "club_dfl_id": ((oyuncu.get("club") or {}).get("externalClubIds") or {}).get("dflDatalibraryClubId"),
-        "league": next(iter(ligler)) if len(ligler) == 1 else None,
+        "league": lig,
         "leagues": ligler,
         "season": sezon_adi.replace("-", "/") if sezon_adi else None,
         "matches": int(mac or 0),

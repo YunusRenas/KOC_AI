@@ -290,8 +290,8 @@ def get_opponent_physical(club_id: int, mine: int | None = Query(default=None, d
             if cur.fetchone() is None:
                 raise HTTPException(status_code=404, detail="Kulüp bulunamadı")
 
-            takim = takim_kosu(cur, club_id)
-            benim = takim_kosu(cur, mine) if mine is not None and mine != club_id else None
+            takim = takim_kosu(cur, club_id, sezon_toplami=True)
+            benim = takim_kosu(cur, mine, sezon_toplami=True) if mine is not None and mine != club_id else None
     finally:
         conn.close()
 

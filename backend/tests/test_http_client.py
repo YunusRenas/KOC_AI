@@ -87,6 +87,21 @@ def test_gecici_hatada_tekrar_dener(tmp_path):
     assert len(oturum.istenenler) == 3
 
 
+def test_cevap_yarida_kesilirse_tekrar_dener(tmp_path):
+    # FotMob bazen cevabı yarıda keser (ChunkedEncodingError); tüm lig düşmesin
+    c, oturum, _ = istemci(
+        tmp_path,
+        [
+            requests.exceptions.ChunkedEncodingError("Response ended prematurely"),
+            SahteCevap(200, "tamam"),
+        ],
+        max_retries=3,
+    )
+
+    assert c.get_text("https://site.com/a") == "tamam"
+    assert len(oturum.istenenler) == 2
+
+
 def test_kalici_hatada_hemen_vazgecer(tmp_path):
     c, oturum, _ = istemci(tmp_path, [SahteCevap(404)])
 

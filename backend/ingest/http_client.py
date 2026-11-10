@@ -124,7 +124,11 @@ class PoliteHttpClient:
 
             try:
                 cevap = self.session.get(url, timeout=self.timeout)
-            except (requests.Timeout, requests.ConnectionError) as hata:
+            except (
+                requests.Timeout,
+                requests.ConnectionError,
+                requests.exceptions.ChunkedEncodingError,  # cevap yarıda kesildi
+            ) as hata:
                 son_hata = FetchError(url, f"bağlantı hatası: {hata}")
             else:
                 if cevap.status_code == 200:

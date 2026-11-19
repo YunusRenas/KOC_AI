@@ -1,8 +1,18 @@
+import os
 from datetime import date
 
 import pandas as pd
 
-from ingest.transfermarkt.secim import acik_sakatliklar, secilecekler
+from ingest.leagues import BY_KEY
+from ingest.parquet_store import write_snapshot
+from ingest.transfermarkt.secim import (
+    acik_sakatliklar,
+    fotmob_sakat_fotmob_idleri,
+    fotmob_to_tm,
+    ilk_kontroller,
+    kontrolleri_oku,
+    secilecekler,
+)
 
 
 def t(gun):
@@ -54,3 +64,67 @@ def test_acik_sakatlik_bos_veya_ileri_bitis():
     assert acik_sakatliklar(df, date(2026, 11, 19)) == {1, 2, 4}
     assert acik_sakatliklar(None, date(2026, 11, 19)) == set()
     assert acik_sakatliklar(pd.DataFrame(), date(2026, 11, 19)) == set()
+
+
+class SahteBaglanti:
+    def __init__(self, satirlar):
+        self.satirlar = satirlar
+        self.sorgu = None
+        self.kapandi = False
+
+    def cursor(self):
+        return self
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def execute(self, sql, params=None):
+        self.sorgu = sql
+
+    def fetchall(self):
+        return self.satirlar
+
+    def close(self):
+        self.kapandi = True
+
+
+def test_fotmob_isareti_pencere_ve_tur_filtreler(tmp_path, monkeypatch):
+    monkeypatch.setattr("ingest.parquet_store.PARQUET_DIR", tmp_path)
+    monkeypatch.setattr("ingest.transfermarkt.secim.LEAGUES", [BY_KEY["ENG1"]])
+    write_snapshot([{"match_id": 1, "date": date(2026, 11, 10)}, {"match_id": 2, "date": date(2026, 10, 1)}],
+                   "fotmob", "match_info", "ENG1", gun=date(2026, 11, 12))
+    write_snapshot([{"match_id": 1, "player_fotmob_id": 10, "type": "injury"},
+                    {"match_id": 1, "player_fotmob_id": 11, "type": "suspension"},
+                    {"match_id": 2, "player_fotmob_id": 12, "type": "injury"}],
+                   "fotmob", "match_unavailable", "ENG1", gun=date(2026, 11, 12))
+    assert fotmob_sakat_fotmob_idleri(date(2026, 11, 19)) == {10}
+
+
+def test_fotmob_isareti_dosya_yoksa_bos(tmp_path, monkeypatch):
+    monkeypatch.setattr("ingest.parquet_store.PARQUET_DIR", tmp_path)
+    assert fotmob_sakat_fotmob_idleri(date(2026, 11, 19)) == set()
+
+
+def test_fotmob_to_tm_sorgular_ve_baglantiyi_kapatir():
+    baglanti = SahteBaglanti(satirlar=[(500,), (501,)])
+    assert fotmob_to_tm({10, 11}, connect=lambda: baglanti) == {500, 501}
+    assert baglanti.kapandi and "fotmob_id = ANY" in baglanti.sorgu
+    assert fotmob_to_tm(set(), connect=lambda: 1 / 0) == set()
+
+
+def test_ilk_kontroller_onbellek_tarihinden(tmp_path):
+    (tmp_path / "1.html").write_text("x")
+    os.utime(tmp_path / "1.html", (1_763_000_000, 1_763_000_000))
+    k = ilk_kontroller([1, 2], lambda i: tmp_path / f"{i}.html")
+    assert k == {1: pd.Timestamp(1_763_000_000, unit="s", tz="UTC")}
+
+
+def test_kontrol_kaydi_okunur(tmp_path, monkeypatch):
+    monkeypatch.setattr("ingest.parquet_store.PARQUET_DIR", tmp_path)
+    assert kontrolleri_oku("ENG1") is None
+    write_snapshot([{"tm_id": 1, "checked_at": "2026-11-10T03:00:00+00:00"}],
+                   "transfermarkt", "injury_checks", "ENG1")
+    assert kontrolleri_oku("ENG1") == {1: pd.Timestamp("2026-11-10T03:00:00Z")}

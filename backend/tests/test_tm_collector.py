@@ -31,9 +31,16 @@ class SahteIstemci:
         self.eslemeler = eslemeler
         self.hatali = hatali
         self.istenenler = []
+        self.sureler = {}
+        self.onbellek = {}          # url → önbellek dosyası (gerçek istemcideki _cache_path yerine)
+        self.bos_yol = None
+
+    def _cache_path(self, url):
+        return self.onbellek.get(url, self.bos_yol or Path("yok/yok.html"))
 
     def get_text(self, url, max_age=None):
         self.istenenler.append(url)
+        self.sureler[url] = max_age
 
         if any(parca in url for parca in self.hatali):
             raise FetchError(url, "HTTP 503", 503)
@@ -184,3 +191,32 @@ def test_listede_ayni_tarihle_duran_sakat_indirilmez(hazirlik, monkeypatch):
     run_injuries(["ENG1"], hazirlik.istemci, bugun=BUGUN)
 
     assert indirilen_oyuncular(hazirlik.istemci) == {"1", "2"}    # 3 hâlâ aynı sakatlıkta → atlandı
+
+
+def test_ilk_taramasi_yarida_kalan_ligde_onbellek_kontrol_sayilmaz(hazirlik, tmp_path):
+    """Önceki sakatlık dosyası yokken önbellekteki sayfalar 'kontrol edildi' sayılırsa o oyuncular dosyaya hiç girmez."""
+    for veri in ("injuries", "injury_checks"):
+        for f in (tmp_path / "transfermarkt" / veri).glob("date=*/ENG1.parquet"):
+            f.unlink()
+    for i in (1, 2, 3):
+        yol = tmp_path / f"cache{i}.html"
+        yol.write_text("x")
+        hazirlik.istemci.onbellek[f"https://www.transfermarkt.com/x/verletzungen/spieler/{i}"] = yol
+
+    run_injuries(["ENG1"], hazirlik.istemci, bugun=BUGUN)
+
+    assert indirilen_oyuncular(hazirlik.istemci) == {"1", "2", "3"}
+
+
+def test_gunluk_guncellemenin_tazeledigi_sayfa_onbellekten_okunur(hazirlik, tmp_path):
+    """HAFIF güncellemesi oyuncu 3'ün sayfasını son kontrolden sonra indirdiyse haftalık tarama onu da alır
+    (ağa gitmeden, 7 günlük önbellekle) — yoksa eski satırlar taze bilgiyi ezer."""
+    url = "https://www.transfermarkt.com/x/verletzungen/spieler/3"
+    yol = tmp_path / "cache3.html"
+    yol.write_text("x")                          # değişiklik zamanı = şimdi > dünkü kontrol
+    hazirlik.istemci.onbellek[url] = yol
+
+    run_injuries(["ENG1"], hazirlik.istemci, bugun=BUGUN)
+
+    assert "3" in indirilen_oyuncular(hazirlik.istemci)
+    assert hazirlik.istemci.sureler[url] == collector.SAKATLIK_MAX_AGE

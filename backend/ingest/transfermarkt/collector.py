@@ -213,19 +213,32 @@ def run_injuries(league_keys, client=None, tam=False, bugun=None):
         onceki = pd.read_parquet(onceki_yolu) if onceki_yolu is not None else None
         kontroller = secim.kontrolleri_oku(key)
 
+        def cache_yolu(i):
+            return client._cache_path(_injury_url(i))
+
         if kontroller is None:
-            kontroller = secim.ilk_kontroller(kadro, lambda i: client._cache_path(_injury_url(i)))
+            # Önbellek tarihleri yalnız önceki tam dosya varken başlangıç sayılır; yoksa (ilk tarama yarıda
+            # kalmışsa) önbellekteki oyuncular dosyaya hiç girmezdi.
+            kontroller = secim.ilk_kontroller(
+                kadro, cache_yolu, ust_sinir=pd.Timestamp(onceki_yolu.stat().st_mtime, unit="s", tz="UTC")
+            ) if onceki is not None else {}
 
         if tam:
             secilen = {i: "tam" for i in kadro}
         else:
-            secilen = secim.secilecekler(kadro, _isaretler(key, client, onceki, bugun), kontroller)
+            isaretler = _isaretler(key, client, onceki, bugun)
+            # Günlük (HAFIF) güncelleme sayfayı son kontrolden sonra yeniden indirdiyse o taze sayfa da alınır
+            isaretler["onbellek"] = secim.onbellekte_yenilenenler(kontroller, cache_yolu)
+            secilen = secim.secilecekler(kadro, isaretler, kontroller)
 
         basarili = set()
+        onbellekten = [i for i, neden in secilen.items() if neden == "onbellek"]
+        agdan = [i for i, neden in secilen.items() if neden != "onbellek"]
 
         with ingest_run("transfermarkt", "injuries", key) as run:
-            satirlar = collect_injuries(list(secilen), client, run,
+            satirlar = collect_injuries(agdan, client, run,
                                         max_age=SAKATLIK_MAX_AGE if tam else GUN, basarili=basarili)
+            satirlar += collect_injuries(onbellekten, client, run, max_age=SAKATLIK_MAX_AGE, basarili=basarili)
             write_snapshot(secim.birlestir(onceki, satirlar, basarili, kadro), "transfermarkt", "injuries", key)
 
             simdi = pd.Timestamp.now(tz="UTC")

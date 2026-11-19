@@ -159,8 +159,12 @@ def kontrolleri_oku(key):
     return {int(i): z for i, z in zip(df["tm_id"], zamanlar)}
 
 
-def ilk_kontroller(tm_idleri, cache_yolu):
-    """Kontrol kaydı henüz yokken: sakatlık sayfasının önbellek dosyası ne zaman yazıldıysa o tarih."""
+def ilk_kontroller(tm_idleri, cache_yolu, ust_sinir=None):
+    """Kontrol kaydı henüz yokken: sakatlık sayfasının önbellek dosyası ne zaman yazıldıysa o tarih.
+
+    `ust_sinir` (önceki lig dosyasının yazılma zamanı) verilirse daha yeni önbellek o tarihe çekilir: dosyadan
+    sonra inen sayfa dosyada yoktur; böylece `onbellekte_yenilenenler` onu ağa gitmeden okutur.
+    """
 
     kontroller = {}
 
@@ -168,7 +172,8 @@ def ilk_kontroller(tm_idleri, cache_yolu):
         yol = cache_yolu(tm_id)
 
         if yol.exists():
-            kontroller[int(tm_id)] = pd.Timestamp(yol.stat().st_mtime, unit="s", tz="UTC")
+            zaman = pd.Timestamp(yol.stat().st_mtime, unit="s", tz="UTC")
+            kontroller[int(tm_id)] = min(zaman, ust_sinir) if ust_sinir is not None else zaman
 
     return kontroller
 
@@ -182,3 +187,17 @@ def birlestir(onceki, yeni_satirlar, yenilenenler, kadro):
     kalan = onceki[onceki["player_tm_id"].isin(set(kadro)) & ~onceki["player_tm_id"].isin(set(yenilenenler))]
 
     return kalan.to_dict("records") + list(yeni_satirlar)
+
+
+def onbellekte_yenilenenler(kontroller, cache_yolu):
+    """Sakatlık sayfası son kontrolden sonra önbelleğe yeniden yazılmış oyuncular (günlük HAFIF güncellemesi)."""
+
+    yenilenen = set()
+
+    for tm_id, kontrol in kontroller.items():
+        yol = cache_yolu(tm_id)
+
+        if yol.exists() and pd.Timestamp(yol.stat().st_mtime, unit="s", tz="UTC") > kontrol:
+            yenilenen.add(tm_id)
+
+    return yenilenen

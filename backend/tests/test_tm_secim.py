@@ -146,3 +146,13 @@ def test_oyuncu_sayfasinda_bitis_bos_listede_tarih_varsa_degisiklik_sayilmaz():
     onceki = pd.DataFrame({"player_tm_id": [1], "date_until": [None]})
     yeni, iyilesen = tm_liste_isaretleri(onceki, {1: date(2026, 12, 21)}, date(2026, 11, 19))
     assert yeni == set() and iyilesen == set()
+
+
+def test_ilk_kontroller_dosyadan_yeni_onbellegi_dosya_tarihine_ceker(tmp_path):
+    # Lig dosyası yazıldıktan sonra önbelleğe inen sayfa dosyada yok → kontrol tarihi dosya tarihi olmalı
+    for i, zaman in ((1, 1_763_000_000), (2, 1_763_500_000)):
+        (tmp_path / f"{i}.html").write_text("x")
+        os.utime(tmp_path / f"{i}.html", (zaman, zaman))
+    sinir = pd.Timestamp(1_763_200_000, unit="s", tz="UTC")
+    k = ilk_kontroller([1, 2], lambda i: tmp_path / f"{i}.html", ust_sinir=sinir)
+    assert k == {1: pd.Timestamp(1_763_000_000, unit="s", tz="UTC"), 2: sinir}

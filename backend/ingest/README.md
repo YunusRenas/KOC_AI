@@ -79,6 +79,18 @@ oyuncu ve sakatlık sayfaları 6-7 gün boyunca tekrar indirilmez. Süreç durdu
 komut tekrar çalıştırılırsa önbellekteki sayfalar siteye gidilmeden okunur. Yarıda
 kalan çalışmalar bir sonraki başlatmada `aborted` olarak kapatılır.
 
+## Akıllı sakatlık taraması
+
+Haftalık zincir sakatlık geçmişini herkes için baştan indirmez (~14.000 sayfa, ~11 saat).
+Her lig için yalnız şu oyuncular indirilir (`ingest/transfermarkt/secim.py`): son 14 günün
+maçlarında FotMob'da sakat görünenler, Transfermarkt lig "sakat oyuncular" listesindekiler,
+bitişi boş/ileride sakatlığı olanlar, hiç kontrol edilmemişler ve kalanlardan en uzun süredir
+bakılmamış kadronun 1/12'si (herkes en geç ~12 haftada bir yenilenir). Lig dosyası önceki
+görüntüyle birleştirilerek tam yazılır; kimin ne zaman kontrol edildiği
+`transfermarkt/injury_checks/` altında durur. Bir işaret alınamazsa uyarı yazılır, tarama
+diğerleriyle sürer. Herkesi baştan indirmek için: `haftalik --kaynak tm --tam-sakatlik` ya da
+`python -m ingest.transfermarkt.collector injuries --tam LIG`.
+
 ## Günlük hafif güncelleme ve brifing (Aşama 8.6)
 
 API açıkken (`briefing/zamanlayici.py`) her sabah 06:30'da (06:00'daki günlük FotMob işiyle

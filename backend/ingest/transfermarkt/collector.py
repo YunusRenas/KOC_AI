@@ -2,7 +2,8 @@
 
 Kullanım:
     python -m ingest.transfermarkt.collector squads BUL1 SRB1    (ligin kulüpleri + detaylı kadrolar)
-    python -m ingest.transfermarkt.collector injuries BUL1       (o ligdeki oyuncuların sakatlık geçmişi)
+    python -m ingest.transfermarkt.collector injuries BUL1       (akıllı: yalnız değişmiş olması muhtemel oyuncular)
+    python -m ingest.transfermarkt.collector injuries --tam BUL1 (ligdeki herkesin sakatlık geçmişi)
     python -m ingest.transfermarkt.collector squads --hepsi
 
 Çıktı: data_lake/parquet/transfermarkt/{squads,injuries}/date=YYYY-MM-DD/<LIG>.parquet
@@ -241,7 +242,8 @@ def main(argv):
         print(__doc__)
         return
 
-    is_tipi, ligler = argv[0], argv[1:]
+    tam = "--tam" in argv
+    is_tipi, ligler = argv[0], [a for a in argv[1:] if a != "--tam"]
 
     if ligler == ["--hepsi"]:
         ligler = [lg.key for lg in LEAGUES if lg.tm_code]
@@ -252,7 +254,10 @@ def main(argv):
         print("Bilinmeyen lig anahtarı: " + ", ".join(bilinmeyen))
         return
 
-    (run_squads if is_tipi == "squads" else run_injuries)(ligler)
+    if is_tipi == "squads":
+        run_squads(ligler)
+    else:
+        run_injuries(ligler, tam=tam)
 
 
 if __name__ == "__main__":

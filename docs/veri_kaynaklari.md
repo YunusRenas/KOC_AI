@@ -40,6 +40,8 @@ Lig istatistik sayfasındaki oyuncu istatistik listesi sayısına göre:
 
 Sayfa: `/{oyuncu}/verletzungen/spieler/{id}`. Her satır: sezon, sakatlık türü, başlangıç, bitiş, gün sayısı, kaçırılan maç.
 
+Lig sakat listesi: `/x/verletztespieler/wettbewerb/{kod}` (lig başına tek sayfa; Premier Lig 2026-11-19: 80 oyuncu). Haftalık tarama bu liste + FotMob maç "eksik oyuncular" + 12 haftalık sıralı yenilemeyle yalnız gereken oyuncuları indirir (2026-11-19, `backend/ingest/README.md` "Akıllı sakatlık taraması").
+
 | Lig | Örnek | Sonuç |
 |---|---|---|
 | Premier Lig | Salah | 26 kayıt |

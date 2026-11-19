@@ -5,6 +5,8 @@ Kullanım:
     python -m ingest.pipeline haftalik --kaynak tm     (sadece Transfermarkt + Kaggle)
     python -m ingest.pipeline haftalik --kaynak fm     (sadece FotMob)
     python -m ingest.pipeline haftalik BUL1 SRB1       (sadece seçilen ligler)
+    python -m ingest.pipeline haftalik --kaynak tm --tam-sakatlik
+                                                       (sakatlık geçmişini herkes için baştan indir; ~11 saat)
     python -m ingest.pipeline gunluk                   (sadece FotMob kadroları: güncel sakatlık durumu)
 
 Transfermarkt ve FotMob ayrı siteler olduğu için iki ayrı süreçte paralel
@@ -13,6 +15,9 @@ Transfermarkt ve FotMob ayrı siteler olduğu için iki ayrı süreçte paralel
 KALDIĞI YERDEN DEVAM: indirilen her sayfa diske yazılır (data_lake/cache).
 Süreç durdurulup aynı komut tekrar çalıştırılırsa, önbellekteki sayfalar
 siteye gidilmeden okunur; sadece eksikler indirilir.
+
+AKILLI SAKATLIK: varsayılan olarak her hafta yalnız değişmiş olması muhtemel
+oyuncuların sakatlık geçmişi + kadronun 1/12'si indirilir (ingest/transfermarkt/secim.py).
 
 İlerleme: data_lake/logs/pipeline_<kaynak>_<tarih>.log
 """
@@ -76,7 +81,7 @@ def close_abandoned_runs(kaynaklar):
         logger.info("Yarıda kalmış %d çalışma 'aborted' olarak kapatıldı", adet)
 
 
-def haftalik(league_keys=None, kaynaklar=("tm", "fm")):
+def haftalik(league_keys=None, kaynaklar=("tm", "fm"), tam_sakatlik=False):
     ligler = league_keys or [lg.key for lg in LEAGUES]
     close_abandoned_runs(kaynaklar)
 
@@ -98,7 +103,8 @@ def haftalik(league_keys=None, kaynaklar=("tm", "fm")):
         for key in ligler:
             if BY_KEY[key].tm_code:
                 logger.info("=== TM sakatlık: %s ===", key)
-                _guvenli(f"{key} tm sakatlık", transfermarkt.run_injuries, [key], tm_istemci)
+                _guvenli(f"{key} tm sakatlık", transfermarkt.run_injuries, [key], tm_istemci,
+                         tam=tam_sakatlik)
                 _guvenli(f"{key} yükleme", _yukle, key)
 
     if "fm" in kaynaklar:
@@ -204,6 +210,8 @@ def main(argv):
         return
 
     kaynaklar = ("tm", "fm")
+    tam_sakatlik = "--tam-sakatlik" in argv
+    argv = [a for a in argv if a != "--tam-sakatlik"]
 
     if "--kaynak" in argv:
         i = argv.index("--kaynak")
@@ -228,7 +236,7 @@ def main(argv):
     _uyanik_tut()
 
     if argv[0] == "haftalik":
-        haftalik(ligler, kaynaklar)
+        haftalik(ligler, kaynaklar, tam_sakatlik=tam_sakatlik)
     else:
         gunluk(ligler)
 

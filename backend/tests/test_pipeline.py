@@ -70,3 +70,37 @@ def test_mac_detaylari_fiksturden_sonra_yukleme_en_sonda(cagrilar):
     assert adlar.index("fikstur") < adlar.index("fotmob_mac") < adlar.index("mac_yukle")
     assert ("fotmob_mac", "KOS1") not in cagrilar          # FotMob Kosova'yı kapsamıyor
     assert adlar[-5:] == ["mac_yukle", "bundesliga_kosu", "mac_profili", "profil_12m", "olay_uret"]   # brifing olayları en sonda
+
+
+@pytest.fixture
+def kwargs_kayit(cagrilar, monkeypatch):
+    kayit = []
+
+    def sakatlik(*args, **kwargs):
+        cagrilar.append(("tm_sakatlik", args[0][0]))
+        kayit.append(("tm_sakatlik", kwargs))
+
+    monkeypatch.setattr(pipeline.transfermarkt, "run_injuries", sakatlik)
+    monkeypatch.setattr(pipeline, "_log_ayarla", lambda etiket: "x")
+    monkeypatch.setattr(pipeline, "_uyanik_tut", lambda: None)
+    return kayit
+
+
+def test_tam_sakatlik_bayragi_toplayiciya_gecer(kwargs_kayit):
+    pipeline.main(["haftalik", "--kaynak", "tm", "--tam-sakatlik", "SRB1"])
+    assert ("tm_sakatlik", {"tam": True}) in kwargs_kayit
+
+
+def test_varsayilan_akilli_mod(kwargs_kayit):
+    pipeline.main(["haftalik", "--kaynak", "tm", "SRB1"])
+    assert ("tm_sakatlik", {"tam": False}) in kwargs_kayit
+
+
+def test_toplayici_komutu_tam_bayragi(monkeypatch):
+    from ingest.transfermarkt import collector
+
+    cagri = []
+    monkeypatch.setattr(collector, "run_injuries", lambda ligler, **kw: cagri.append((ligler, kw)))
+    collector.main(["injuries", "--tam", "SVN1"])
+    collector.main(["injuries", "SVN1"])
+    assert cagri == [(["SVN1"], {"tam": True}), (["SVN1"], {"tam": False})]

@@ -45,9 +45,14 @@ Kadro anlık görüntüsündeki her oyuncu için, aşağıdakilerden **biri** do
 1. **FotMob sakat işareti:** son 14 günde oynanmış bir maçın `fotmob/match_unavailable` listesinde `type == "injury"`
    (maç tarihi `fotmob/match_info.date`). FotMob kimliği `core.players` üzerinden TM kimliğine çevrilir.
    Ek istek yok.
-2. **TM lig sakat listesi:** ligin "sakat oyuncular" sayfasındaki oyuncular (lig başına 1 sayfa, sayfalıysa takip edilir).
-3. **Açık sakatlık:** bir önceki sakatlık anlık görüntüsünde `date_until` boş ya da bugünden sonra olan kaydı var
-   (iyileşince bitiş tarihini yakalamak için).
+2. **TM lig sakat listesi (değişenler):** ligin "sakat oyuncular" sayfası (lig başına 1 sayfa; her oyuncu için
+   tahmini dönüş tarihi). Listede olup bizde açık kaydı olmayan, ya da bizdeki açık kaydında tarih olup listedeki
+   tarihi farklı olan oyuncular. (TM oyuncu sayfası süren sakatlığın bitişini boş yazar; bizde boşsa "aynı sakatlık
+   sürüyor" sayılır.)
+3. **İyileşenler (`acik`):** bizde açık kaydı (bitiş boş ya da ileride) olup artık listede olmayanlar — bitiş
+   tarihini yakalamak için. Liste alınamazsa bütün açık kayıtlar indirilir.
+   *(2026-11-19 uygulama sırasında inceltildi: ilk hâli bütün açık kayıtları her hafta indiriyordu → kuru hesapta
+   714 oyuncu/hafta.)*
 4. **Yeni / hiç kontrol edilmemiş:** kontrol kaydında (aşağıda) hiç yok.
 5. **Sıralı yenileme:** kalanlar arasından son kontrol tarihi en eski olanlar, haftalık kota
    `ceil(lig_kadro_sayısı / 12)` kadar. (En-eskiden-başla: bir hafta atlanırsa sonraki tur kendiliğinden toparlar;

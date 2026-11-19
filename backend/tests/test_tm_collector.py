@@ -1,10 +1,19 @@
 import gzip
+from contextlib import contextmanager
+from datetime import date
 from pathlib import Path
+from types import SimpleNamespace
+
+import pandas as pd
+import pytest
 
 from ingest.http_client import FetchError
 from ingest.leagues import BY_KEY
+from ingest.parquet_store import latest_snapshot, write_snapshot
 from ingest.runs import IngestRun
-from ingest.transfermarkt.collector import collect_injuries, collect_league_injured, collect_squads
+from ingest.transfermarkt import collector
+from ingest.transfermarkt.collector import collect_injuries, collect_league_injured, collect_squads, run_injuries
+from ingest.transfermarkt.secim import kontrolleri_oku
 
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -73,3 +82,85 @@ def test_lig_sakat_listesi_dogru_adresten_okunur():
     ids = collect_league_injured(BY_KEY["ENG1"], istemci)
     assert len(ids) == 80
     assert istemci.istenenler == ["https://www.transfermarkt.com/x/verletztespieler/wettbewerb/GB1"]
+
+
+BUGUN = date(2026, 11, 19)
+
+
+@pytest.fixture
+def hazirlik(tmp_path, monkeypatch):
+    """ENG1 kadrosu 1, 2, 3; önceki sakatlık görüntüsünde 1 ve 9 (9 kadrodan ayrılmış) için kapanmış birer satır;
+    hepsi dün kontrol edilmiş; FotMob'a göre 2 sakat."""
+
+    monkeypatch.setattr("ingest.parquet_store.PARQUET_DIR", tmp_path)
+    dun = date(2026, 11, 18)
+    write_snapshot([{"tm_id": i} for i in (1, 2, 3)], "transfermarkt", "squads", "ENG1", gun=dun)
+    write_snapshot([{"player_tm_id": tm_id, "injury_raw": "Knock", "date_from": date(2024, 12, 1),
+                     "date_until": date(2025, 1, 1)} for tm_id in (1, 9)],
+                   "transfermarkt", "injuries", "ENG1", gun=dun)
+    kontroller = {i: pd.Timestamp.now(tz="UTC") - pd.Timedelta(days=1) for i in (1, 2, 3)}
+    write_snapshot([{"tm_id": i, "checked_at": z.isoformat()} for i, z in kontroller.items()],
+                   "transfermarkt", "injury_checks", "ENG1", gun=dun)
+
+    @contextmanager
+    def sahte_run(*args, **kwargs):
+        yield IngestRun(run_id=0)
+
+    monkeypatch.setattr(collector, "ingest_run", sahte_run)
+    monkeypatch.setattr(collector, "_fotmob_sakat_tm", lambda bugun: {2})
+    istemci = SahteIstemci({"/verletztespieler/": "<html></html>",
+                            "/verletzungen/spieler/": sayfa("tm_injuries_salah.html")})
+
+    return SimpleNamespace(istemci=istemci, kontroller=kontrolleri_oku("ENG1"))
+
+
+def indirilen_oyuncular(istemci):
+    return {u.split("/spieler/")[1].split("/")[0] for u in istemci.istenenler if "/verletzungen/spieler/" in u}
+
+
+def test_akilli_mod_yalniz_secileni_indirir_ve_tam_dosya_yazar(hazirlik):
+    run_injuries(["ENG1"], hazirlik.istemci, bugun=BUGUN)
+
+    # fotmob → 2; kota ceil(3/12) = 1 → eşit kontrol tarihlerinde küçük kimlik → 1
+    assert indirilen_oyuncular(hazirlik.istemci) == {"1", "2"}
+    df = pd.read_parquet(latest_snapshot("transfermarkt", "injuries", "ENG1"))
+    assert 2 in set(df.player_tm_id)
+    assert 9 not in set(df.player_tm_id)          # kadrodan ayrılan düştü
+    k = kontrolleri_oku("ENG1")
+    assert set(k) == {1, 2, 3} and k[2] > k[3]
+
+
+def test_indirme_hatasinda_eski_satir_ve_eski_kontrol_korunur(hazirlik):
+    hazirlik.istemci.hatali = ("/verletzungen/spieler/1",)
+    run_injuries(["ENG1"], hazirlik.istemci, bugun=BUGUN)
+
+    df = pd.read_parquet(latest_snapshot("transfermarkt", "injuries", "ENG1"))
+    assert (df.player_tm_id == 1).sum() == 1      # eski tek satır duruyor
+    assert kontrolleri_oku("ENG1")[1] == hazirlik.kontroller[1]
+
+
+def test_isaret_hatasi_taramayi_durdurmaz(hazirlik, monkeypatch, caplog):
+    monkeypatch.setattr(collector, "_fotmob_sakat_tm", lambda bugun: 1 / 0)
+    run_injuries(["ENG1"], hazirlik.istemci, bugun=BUGUN)
+
+    assert "fotmob işareti alınamadı" in caplog.text
+    assert indirilen_oyuncular(hazirlik.istemci) == {"1"}     # yalnız kota
+    assert latest_snapshot("transfermarkt", "injury_checks", "ENG1") is not None
+
+
+def test_tam_mod_herkesi_indirir(hazirlik):
+    run_injuries(["ENG1"], hazirlik.istemci, tam=True, bugun=BUGUN)
+
+    assert sum("/verletzungen/spieler/" in u and "/page/" not in u for u in hazirlik.istemci.istenenler) == 3
+
+
+def test_ilk_kez_taranan_ligde_herkes_indirilir(hazirlik, tmp_path, monkeypatch):
+    for veri in ("injuries", "injury_checks"):
+        for f in (tmp_path / "transfermarkt" / veri).glob("date=*/ENG1.parquet"):
+            f.unlink()
+    hazirlik.istemci._cache_path = lambda url: tmp_path / "yok.html"
+
+    run_injuries(["ENG1"], hazirlik.istemci, bugun=BUGUN)
+
+    assert indirilen_oyuncular(hazirlik.istemci) == {"1", "2", "3"}
+    assert set(kontrolleri_oku("ENG1")) == {1, 2, 3}

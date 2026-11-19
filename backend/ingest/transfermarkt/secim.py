@@ -141,3 +141,14 @@ def ilk_kontroller(tm_idleri, cache_yolu):
             kontroller[int(tm_id)] = pd.Timestamp(yol.stat().st_mtime, unit="s", tz="UTC")
 
     return kontroller
+
+
+def birlestir(onceki, yeni_satirlar, yenilenenler, kadro):
+    """Ligin tam sakatlık kümesi: önceki görüntüden yenilenmeyen + hâlâ kadroda olanların satırları + taze satırlar."""
+
+    if onceki is None or onceki.empty:
+        return list(yeni_satirlar)
+
+    kalan = onceki[onceki["player_tm_id"].isin(set(kadro)) & ~onceki["player_tm_id"].isin(set(yenilenenler))]
+
+    return kalan.to_dict("records") + list(yeni_satirlar)

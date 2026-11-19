@@ -11,7 +11,9 @@ Her lig için core.ingest_runs'a bir kayıt düşer.
 
 import logging
 import sys
-from datetime import datetime, timezone
+from collections import Counter
+from datetime import date, datetime, timezone
+from functools import lru_cache
 
 import pandas as pd
 
@@ -19,6 +21,7 @@ from ingest.http_client import FetchError, PoliteHttpClient
 from ingest.leagues import BY_KEY, LEAGUES
 from ingest.parquet_store import latest_snapshot, write_snapshot
 from ingest.runs import ingest_run
+from ingest.transfermarkt import secim
 from ingest.transfermarkt.parsers import (
     injury_page_count,
     parse_competition_clubs,
@@ -101,8 +104,11 @@ def collect_league_injured(league, client):
     ))
 
 
-def collect_injuries(player_ids, client, run, max_age=SAKATLIK_MAX_AGE):
-    """Oyuncu kimlikleri → sakatlık kayıtları. Sayfalamayı takip eder."""
+def collect_injuries(player_ids, client, run, max_age=SAKATLIK_MAX_AGE, basarili=None):
+    """Oyuncu kimlikleri → sakatlık kayıtları. Sayfalamayı takip eder.
+
+    `basarili` kümesi verilirse sayfası sorunsuz indirilen oyuncular ona eklenir.
+    """
 
     satirlar = []
 
@@ -123,6 +129,9 @@ def collect_injuries(player_ids, client, run, max_age=SAKATLIK_MAX_AGE):
 
         for kayit in kayitlar:
             satirlar.append({**kayit, "player_tm_id": tm_id, "scraped_at": _simdi()})
+
+        if basarili is not None:
+            basarili.add(tm_id)
 
         run.ok()
 
@@ -146,23 +155,83 @@ def run_squads(league_keys, client=None):
         print(f"{key}: {len(satirlar)} oyuncu, {run.items_ok} kulüp ok, {run.items_failed} hata → {yol.name}")
 
 
-def run_injuries(league_keys, client=None):
+@lru_cache(maxsize=4)
+def _fotmob_sakat_tm(bugun):
+    """FotMob'a göre son 14 günde sakat görünen oyuncuların TM kimlikleri (gün başına bir kez hesaplanır)."""
+
+    return frozenset(secim.fotmob_to_tm(secim.fotmob_sakat_fotmob_idleri(bugun)))
+
+
+def _injury_url(tm_id):
+    return f"{BASE}/x/verletzungen/spieler/{tm_id}"
+
+
+def _isaretler(key, client, onceki, bugun):
+    """Değişim işaretleri; biri alınamazsa uyarı yazılır ve o işaret boş sayılır."""
+
+    kaynaklar = {
+        "fotmob": lambda: _fotmob_sakat_tm(bugun),
+        "tm_listesi": lambda: collect_league_injured(BY_KEY[key], client),
+        "acik": lambda: secim.acik_sakatliklar(onceki, bugun),
+    }
+    isaretler = {}
+
+    for ad, fonksiyon in kaynaklar.items():
+        try:
+            isaretler[ad] = set(fonksiyon())
+        except Exception as hata:
+            logger.warning("%s: %s işareti alınamadı: %s", key, ad, hata)
+            isaretler[ad] = set()
+
+    return isaretler
+
+
+def run_injuries(league_keys, client=None, tam=False, bugun=None):
+    """Sakatlık geçmişleri. Varsayılan akıllı mod: yalnız değişmiş olması muhtemel oyuncular + kadronun 1/12'si
+    indirilir, lig dosyası önceki görüntüyle birleştirilerek tam yazılır. `tam=True` herkesi indirir."""
+
     client = client or PoliteHttpClient()
+    bugun = bugun or date.today()
 
     for key in league_keys:
-        kadro = latest_snapshot("transfermarkt", "squads", key)
+        kadro_yolu = latest_snapshot("transfermarkt", "squads", key)
 
-        if kadro is None:
+        if kadro_yolu is None:
             print(f"{key}: önce 'squads' çalıştırılmalı, atlandı")
             continue
 
-        oyuncular = pd.read_parquet(kadro, columns=["tm_id"])["tm_id"].drop_duplicates().tolist()
+        kadro = [int(i) for i in pd.read_parquet(kadro_yolu, columns=["tm_id"])["tm_id"].drop_duplicates()]
+        onceki_yolu = latest_snapshot("transfermarkt", "injuries", key)
+        onceki = pd.read_parquet(onceki_yolu) if onceki_yolu is not None else None
+        kontroller = secim.kontrolleri_oku(key)
+
+        if kontroller is None:
+            kontroller = secim.ilk_kontroller(kadro, lambda i: client._cache_path(_injury_url(i)))
+
+        if tam:
+            secilen = {i: "tam" for i in kadro}
+        else:
+            secilen = secim.secilecekler(kadro, _isaretler(key, client, onceki, bugun), kontroller)
+
+        basarili = set()
 
         with ingest_run("transfermarkt", "injuries", key) as run:
-            satirlar = collect_injuries(oyuncular, client, run)
-            write_snapshot(satirlar, "transfermarkt", "injuries", key)
+            satirlar = collect_injuries(list(secilen), client, run,
+                                        max_age=SAKATLIK_MAX_AGE if tam else GUN, basarili=basarili)
+            write_snapshot(secim.birlestir(onceki, satirlar, basarili, kadro), "transfermarkt", "injuries", key)
 
-        print(f"{key}: {len(oyuncular)} oyuncu tarandı, {len(satirlar)} sakatlık kaydı, {run.items_failed} hata")
+            simdi = pd.Timestamp.now(tz="UTC")
+            kontrol_satirlari = [
+                {"tm_id": i, "checked_at": (simdi if i in basarili else kontroller[i]).isoformat()}
+                for i in kadro if i in basarili or i in kontroller
+            ]
+            write_snapshot(kontrol_satirlari, "transfermarkt", "injury_checks", key)
+
+        nedenler = ", ".join(f"{ad} {adet}" for ad, adet in Counter(secilen.values()).items())
+        ozet = (f"{key}: {len(kadro)} oyuncu, {len(secilen)} seçildi ({nedenler}), "
+                f"{len(satirlar)} yeni kayıt, {run.items_failed} hata")
+        logger.info(ozet)
+        print(ozet)
 
 
 def main(argv):

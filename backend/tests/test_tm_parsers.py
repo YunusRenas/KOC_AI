@@ -9,6 +9,7 @@ from ingest.transfermarkt.parsers import (
     parse_boy,
     parse_competition_clubs,
     parse_injured_list,
+    parse_injured_returns,
     parse_injuries,
     parse_piyasa_degeri,
     parse_squad,
@@ -104,3 +105,11 @@ def test_sakat_listesi_oyuncu_kimliklerini_verir():
 
 def test_sakat_listesi_tablo_yoksa_bos():
     assert parse_injured_list("<html></html>") == []
+
+
+def test_sakat_listesi_donus_tarihlerini_verir():
+    donus = parse_injured_returns(sayfa("tm_injured_GB1.html"))
+    assert list(donus)[:3] == [223979, 927353, 362108]
+    assert donus[223979] is None                     # tarih yazılmamış
+    assert date(2026, 12, 12) in donus.values()      # Ewen Jaouen
+    assert len(donus) == 80

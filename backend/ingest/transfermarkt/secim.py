@@ -4,8 +4,9 @@ Her oyuncunun sayfasını her hafta indirmek ~11 saat sürüyordu. Bunun yerine 
 olması muhtemel oyuncular indirilir (bkz. docs/superpowers/specs/2026-11-19-akilli-sakatlik-taramasi-design.md):
 
   1. fotmob     — son 14 günün maçlarında FotMob'da "sakat" görünenler
-  2. tm_listesi — Transfermarkt'ın lig "sakat oyuncular" listesindekiler
-  3. acik       — bitiş tarihi boş ya da ileride olan sakatlığı olanlar (iyileşince bitişi yakalamak için)
+  2. tm_listesi — Transfermarkt'ın lig "sakat oyuncular" listesine yeni girenler ya da dönüş tarihi değişenler
+  3. acik       — bizde açık sakatlığı olup listeden çıkanlar (iyileşti → bitiş tarihini yakalamak için);
+                  liste alınamazsa bütün açık sakatlıklar
   4. yeni       — hiç kontrol edilmemiş (kadroya yeni gelen)
   5. sirali     — kalanlardan en uzun süredir bakılmamış olanlar, kadronun 1/12'si kadar
 """
@@ -34,6 +35,35 @@ def acik_sakatliklar(onceki, bugun):
     acik = bitis.isna() | (bitis > pd.Timestamp(bugun))
 
     return {int(i) for i in onceki.loc[acik, "player_tm_id"]}
+
+
+def _acik_donusler(onceki, bugun):
+    """{tm_id: {açık kayıtların bitiş tarihleri (boşsa None)}}"""
+
+    if onceki is None or onceki.empty or "date_until" not in onceki.columns:
+        return {}
+
+    bitis = pd.to_datetime(onceki["date_until"], errors="coerce")
+    acik = bitis.isna() | (bitis > pd.Timestamp(bugun))
+    donusler = {}
+
+    for tm_id, b in zip(onceki.loc[acik, "player_tm_id"], bitis[acik]):
+        donusler.setdefault(int(tm_id), set()).add(None if pd.isna(b) else b.date())
+
+    return donusler
+
+
+def tm_liste_isaretleri(onceki, liste, bugun):
+    """TM sakat listesi ({tm_id: dönüş}) ile bizdeki açık kayıtlar → (yeni ya da değişen, iyileşen)."""
+
+    acik = _acik_donusler(onceki, bugun)
+    # Oyuncu sayfası süren sakatlığın bitişini boş yazar, liste tahmini dönüşü verir: bizde bitiş boşsa
+    # aynı sakatlık sürüyor sayılır. Bizde tarih varsa ve liste başka tarih diyorsa değişmiştir.
+    yeni = {i for i, donus in liste.items()
+            if i not in acik or (None not in acik[i] and donus not in acik[i])}
+    iyilesen = set(acik) - set(liste)
+
+    return yeni, iyilesen
 
 
 def secilecekler(kadro, isaretler, kontroller, kota_bolen=KOTA_BOLEN):

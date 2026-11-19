@@ -79,8 +79,8 @@ def test_sakatlik_toplama_sayfalamayi_takip_eder():
 
 def test_lig_sakat_listesi_dogru_adresten_okunur():
     istemci = SahteIstemci({"/verletztespieler/wettbewerb/GB1": sayfa("tm_injured_GB1.html")})
-    ids = collect_league_injured(BY_KEY["ENG1"], istemci)
-    assert len(ids) == 80
+    donus = collect_league_injured(BY_KEY["ENG1"], istemci)
+    assert len(donus) == 80 and donus[223979] is None
     assert istemci.istenenler == ["https://www.transfermarkt.com/x/verletztespieler/wettbewerb/GB1"]
 
 
@@ -164,3 +164,23 @@ def test_ilk_kez_taranan_ligde_herkes_indirilir(hazirlik, tmp_path, monkeypatch)
 
     assert indirilen_oyuncular(hazirlik.istemci) == {"1", "2", "3"}
     assert set(kontrolleri_oku("ENG1")) == {1, 2, 3}
+
+
+def test_tm_listesi_alinamazsa_butun_acik_sakatliklar_indirilir(hazirlik, tmp_path):
+    write_snapshot([{"player_tm_id": 3, "injury_raw": "Knock", "date_from": date(2026, 11, 1), "date_until": None}],
+                   "transfermarkt", "injuries", "ENG1", gun=date(2026, 11, 18))
+    hazirlik.istemci.hatali = ("/verletztespieler/",)
+
+    run_injuries(["ENG1"], hazirlik.istemci, bugun=BUGUN)
+
+    assert "3" in indirilen_oyuncular(hazirlik.istemci)
+
+
+def test_listede_ayni_tarihle_duran_sakat_indirilmez(hazirlik, monkeypatch):
+    write_snapshot([{"player_tm_id": 3, "injury_raw": "Knock", "date_from": date(2026, 11, 1), "date_until": None}],
+                   "transfermarkt", "injuries", "ENG1", gun=date(2026, 11, 18))
+    monkeypatch.setattr(collector, "collect_league_injured", lambda lig, istemci: {3: None})
+
+    run_injuries(["ENG1"], hazirlik.istemci, bugun=BUGUN)
+
+    assert indirilen_oyuncular(hazirlik.istemci) == {"1", "2"}    # 3 hâlâ aynı sakatlıkta → atlandı

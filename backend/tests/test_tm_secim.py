@@ -12,6 +12,7 @@ from ingest.transfermarkt.secim import (
     ilk_kontroller,
     kontrolleri_oku,
     secilecekler,
+    tm_liste_isaretleri,
 )
 
 
@@ -128,3 +129,20 @@ def test_kontrol_kaydi_okunur(tmp_path, monkeypatch):
     write_snapshot([{"tm_id": 1, "checked_at": "2026-11-10T03:00:00+00:00"}],
                    "transfermarkt", "injury_checks", "ENG1")
     assert kontrolleri_oku("ENG1") == {1: pd.Timestamp("2026-11-10T03:00:00Z")}
+
+
+def test_tm_listesi_ile_acik_kayitlar_karsilastirilir():
+    onceki = pd.DataFrame({"player_tm_id": [1, 2, 3, 4],
+                           "date_until": [None, date(2026, 12, 1), date(2026, 12, 5), date(2025, 1, 1)]})
+    liste = {1: None, 2: date(2026, 12, 20), 5: None, 4: None}
+    yeni, iyilesen = tm_liste_isaretleri(onceki, liste, date(2026, 11, 19))
+    assert yeni == {2, 5, 4}       # 2 tarihi değişti, 5 ve 4 bizde açık kaydı yok (4'ünki kapanmış)
+    assert iyilesen == {3}         # açık kaydı var ama listede yok
+    assert tm_liste_isaretleri(None, {7: None}, date(2026, 11, 19)) == ({7}, set())
+
+
+def test_oyuncu_sayfasinda_bitis_bos_listede_tarih_varsa_degisiklik_sayilmaz():
+    # TM oyuncu sayfası süren sakatlığın bitişini boş yazar; liste ise tahmini dönüşü verir
+    onceki = pd.DataFrame({"player_tm_id": [1], "date_until": [None]})
+    yeni, iyilesen = tm_liste_isaretleri(onceki, {1: date(2026, 12, 21)}, date(2026, 11, 19))
+    assert yeni == set() and iyilesen == set()

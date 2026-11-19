@@ -26,7 +26,7 @@ from ingest.transfermarkt import secim
 from ingest.transfermarkt.parsers import (
     injury_page_count,
     parse_competition_clubs,
-    parse_injured_list,
+    parse_injured_returns,
     parse_injuries,
     parse_squad,
 )
@@ -98,11 +98,11 @@ def collect_club_squad(club_tm_id, club_name, competition_key, client, max_age):
 
 
 def collect_league_injured(league, client):
-    """Ligin Transfermarkt 'sakat oyuncular' listesi → tm_id kümesi (lig başına tek sayfa)."""
+    """Ligin Transfermarkt 'sakat oyuncular' listesi → {tm_id: tahmini dönüş} (lig başına tek sayfa)."""
 
-    return set(parse_injured_list(
+    return parse_injured_returns(
         client.get_text(f"{BASE}/x/verletztespieler/wettbewerb/{league.tm_code}", max_age=GUN)
-    ))
+    )
 
 
 def collect_injuries(player_ids, client, run, max_age=SAKATLIK_MAX_AGE, basarili=None):
@@ -168,21 +168,28 @@ def _injury_url(tm_id):
 
 
 def _isaretler(key, client, onceki, bugun):
-    """Değişim işaretleri; biri alınamazsa uyarı yazılır ve o işaret boş sayılır."""
+    """Değişim işaretleri; biri alınamazsa uyarı yazılır ve o işaret boş sayılır.
 
-    kaynaklar = {
-        "fotmob": lambda: _fotmob_sakat_tm(bugun),
-        "tm_listesi": lambda: collect_league_injured(BY_KEY[key], client),
-        "acik": lambda: secim.acik_sakatliklar(onceki, bugun),
-    }
+    TM sakat listesi alınabilirse açık kayıtlarla karşılaştırılır: listeye yeni giren ya da dönüş tarihi
+    değişen → 'tm_listesi', bizde açık ama listeden çıkmış (iyileşmiş) → 'acik'. Liste alınamazsa
+    bütün açık sakatlıklar indirilir.
+    """
+
     isaretler = {}
 
-    for ad, fonksiyon in kaynaklar.items():
-        try:
-            isaretler[ad] = set(fonksiyon())
-        except Exception as hata:
-            logger.warning("%s: %s işareti alınamadı: %s", key, ad, hata)
-            isaretler[ad] = set()
+    try:
+        isaretler["fotmob"] = set(_fotmob_sakat_tm(bugun))
+    except Exception as hata:
+        logger.warning("%s: fotmob işareti alınamadı: %s", key, hata)
+        isaretler["fotmob"] = set()
+
+    try:
+        liste = collect_league_injured(BY_KEY[key], client)
+        isaretler["tm_listesi"], isaretler["acik"] = secim.tm_liste_isaretleri(onceki, liste, bugun)
+    except Exception as hata:
+        logger.warning("%s: tm_listesi işareti alınamadı, bütün açık sakatlıklar indirilecek: %s", key, hata)
+        isaretler["tm_listesi"] = set()
+        isaretler["acik"] = secim.acik_sakatliklar(onceki, bugun)
 
     return isaretler
 

@@ -198,22 +198,41 @@ def injury_page_count(html):
     return max(sayfalar, default=1)
 
 
-def parse_injured_list(html):
-    """Lig 'sakat oyuncular' sayfası (/verletztespieler/wettbewerb/{kod}) → benzersiz tm_id listesi."""
+def parse_injured_returns(html):
+    """Lig 'sakat oyuncular' sayfası (/verletztespieler/wettbewerb/{kod}) → {tm_id: tahmini dönüş tarihi ya da None}.
+
+    Sayfa sırası korunur.
+    """
 
     soup = BeautifulSoup(html, "lxml")
     tablo = soup.select_one("table.items")
 
     if tablo is None:
-        return []
+        return {}
 
-    kimlikler = []
+    basliklar = [_metin(th).lower() for th in tablo.select("thead th")]
+    i_donus = basliklar.index("until") if "until" in basliklar else None
+    donusler = {}
 
     for satir in tablo.select(":scope > tbody > tr"):
         link = satir.select_one("td.hauptlink a[href*='/profil/spieler/']")
         eslesme = _SPIELER_RE.search(link["href"]) if link else None
 
-        if eslesme and int(eslesme.group(2)) not in kimlikler:
-            kimlikler.append(int(eslesme.group(2)))
+        if eslesme is None:
+            continue
 
-    return kimlikler
+        hucreler = satir.find_all("td", recursive=False)
+        donus = None
+
+        if i_donus is not None and i_donus < len(hucreler):
+            donus = parse_tarih(_metin(hucreler[i_donus]))
+
+        donusler.setdefault(int(eslesme.group(2)), donus)
+
+    return donusler
+
+
+def parse_injured_list(html):
+    """Lig 'sakat oyuncular' sayfası → benzersiz tm_id listesi (sayfa sırasıyla)."""
+
+    return list(parse_injured_returns(html))

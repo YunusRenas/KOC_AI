@@ -4,7 +4,7 @@ from pathlib import Path
 from ingest.http_client import FetchError
 from ingest.leagues import BY_KEY
 from ingest.runs import IngestRun
-from ingest.transfermarkt.collector import collect_injuries, collect_squads
+from ingest.transfermarkt.collector import collect_injuries, collect_league_injured, collect_squads
 
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -66,3 +66,10 @@ def test_sakatlik_toplama_sayfalamayi_takip_eder():
     assert any(u.endswith("/148455/page/2") for u in istemci.istenenler)
     assert len(satirlar) == 30  # 2 sayfa × 15 (sahte istemci aynı sayfayı döndürüyor)
     assert all(s["player_tm_id"] == 148455 for s in satirlar)
+
+
+def test_lig_sakat_listesi_dogru_adresten_okunur():
+    istemci = SahteIstemci({"/verletztespieler/wettbewerb/GB1": sayfa("tm_injured_GB1.html")})
+    ids = collect_league_injured(BY_KEY["ENG1"], istemci)
+    assert len(ids) == 80
+    assert istemci.istenenler == ["https://www.transfermarkt.com/x/verletztespieler/wettbewerb/GB1"]

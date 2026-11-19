@@ -22,6 +22,7 @@ from ingest.runs import ingest_run
 from ingest.transfermarkt.parsers import (
     injury_page_count,
     parse_competition_clubs,
+    parse_injured_list,
     parse_injuries,
     parse_squad,
 )
@@ -90,6 +91,14 @@ def collect_club_squad(club_tm_id, club_name, competition_key, client, max_age):
 
     return [{**o, "club_tm_id": club_tm_id, "club_name": club_name, "competition_key": competition_key,
              "scraped_at": _simdi()} for o in oyuncular]
+
+
+def collect_league_injured(league, client):
+    """Ligin Transfermarkt 'sakat oyuncular' listesi → tm_id kümesi (lig başına tek sayfa)."""
+
+    return set(parse_injured_list(
+        client.get_text(f"{BASE}/x/verletztespieler/wettbewerb/{league.tm_code}", max_age=GUN)
+    ))
 
 
 def collect_injuries(player_ids, client, run, max_age=SAKATLIK_MAX_AGE):

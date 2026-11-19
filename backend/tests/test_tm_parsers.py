@@ -8,6 +8,7 @@ from ingest.transfermarkt.parsers import (
     injury_page_count,
     parse_boy,
     parse_competition_clubs,
+    parse_injured_list,
     parse_injuries,
     parse_piyasa_degeri,
     parse_squad,
@@ -93,3 +94,13 @@ def test_tablosuz_sayfa_bos_liste_doner():
     assert parse_squad("<html></html>") == []
     assert parse_injuries("<html></html>") == []
     assert parse_competition_clubs("<html></html>") == []
+
+
+def test_sakat_listesi_oyuncu_kimliklerini_verir():
+    ids = parse_injured_list(sayfa("tm_injured_GB1.html"))
+    assert len(ids) == 80 and len(set(ids)) == 80
+    assert ids[:3] == [223979, 927353, 362108]
+
+
+def test_sakat_listesi_tablo_yoksa_bos():
+    assert parse_injured_list("<html></html>") == []

@@ -196,3 +196,24 @@ def injury_page_count(html):
     sayfalar = [int(n) for n in _PAGE_RE.findall(html)]
 
     return max(sayfalar, default=1)
+
+
+def parse_injured_list(html):
+    """Lig 'sakat oyuncular' sayfası (/verletztespieler/wettbewerb/{kod}) → benzersiz tm_id listesi."""
+
+    soup = BeautifulSoup(html, "lxml")
+    tablo = soup.select_one("table.items")
+
+    if tablo is None:
+        return []
+
+    kimlikler = []
+
+    for satir in tablo.select(":scope > tbody > tr"):
+        link = satir.select_one("td.hauptlink a[href*='/profil/spieler/']")
+        eslesme = _SPIELER_RE.search(link["href"]) if link else None
+
+        if eslesme and int(eslesme.group(2)) not in kimlikler:
+            kimlikler.append(int(eslesme.group(2)))
+
+    return kimlikler

@@ -82,3 +82,15 @@ def test_kadro_sekmesi_olmayan_takim_kadro_sunmaz():
     # FotMob bazı küçük liglerde (TUR2, MKD1, ...) kadro sekmesi yayınlamıyor; kadro sayfası HTTP 500 veriyor
     assert team_offers_squad(sayfa("fm_team_8687.html")) is True
     assert team_offers_squad(sayfa("fm_team_10182_kadrosuz.html")) is False
+
+
+def test_next_data_etiketinde_ek_ozellik_olsa_da_okunur():
+    # 2026-11-24: FotMob etikete crossorigin="anonymous" ekledi; tüm ligler düştü.
+    from ingest.fotmob.parsers import page_props
+
+    html = (
+        '<script id="__NEXT_DATA__" type="application/json" crossorigin="anonymous">'
+        '{"props":{"pageProps":{"a":1}}}</script>'
+    )
+
+    assert page_props(html) == {"a": 1}

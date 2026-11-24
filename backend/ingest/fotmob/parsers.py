@@ -12,7 +12,8 @@ from ingest.fotmob.oyuncu_mac import oyuncu_istatistikleri
 
 
 _NEXT_DATA_RE = re.compile(
-    r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>', re.S
+    # Etikette ek özellikler olabilir (2026-11-24: crossorigin="anonymous" eklendi).
+    r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', re.S
 )
 _TEAM_URL_RE = re.compile(r"^/teams/(\d+)/")
 

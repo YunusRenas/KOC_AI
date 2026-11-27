@@ -47,6 +47,7 @@ export default {
     passwordFailed: "Şifre değiştirilemedi. Tekrar dene.",
     account: "Hesap",
     assistantNotice: "Asistana sorduğun sorular yönetici tarafından görülebilir ve asistanı geliştirmek için kullanılır.",
+    offline: "Sunucuya bağlanılamıyor, yeniden deneniyor…",
   },
   admin: {
     usersTitle: "Hesaplar",
@@ -87,6 +88,7 @@ export default {
     username_taken: "Bu kullanıcı adı zaten var.",
     user_not_found: "Hesap bulunamadı.",
     cannot_remove_self: "Kendi hesabını kapatamaz ya da silemezsin.",
+    cannot_reset_self: "Kendi şifreni buradan sıfırlayamazsın; şifre değiştirme sayfasını kullan.",
     cannot_remove_last_admin: "Son yönetici hesabı kapatılamaz ya da silinemez.",
     confirm_mismatch: "Yazılan kullanıcı adı eşleşmiyor.",
     genericError: "İşlem yapılamadı. Tekrar dene.",

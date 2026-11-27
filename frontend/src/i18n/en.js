@@ -47,6 +47,7 @@ export default {
     passwordFailed: "Couldn't change the password. Try again.",
     account: "Account",
     assistantNotice: "Questions you ask the assistant can be seen by the administrator and are used to improve the assistant.",
+    offline: "Can't reach the server, retrying…",
   },
   admin: {
     usersTitle: "Accounts",
@@ -87,6 +88,7 @@ export default {
     username_taken: "This username already exists.",
     user_not_found: "Account not found.",
     cannot_remove_self: "You can't close or delete your own account.",
+    cannot_reset_self: "You can't reset your own password here; use the change password page.",
     cannot_remove_last_admin: "The last administrator account can't be closed or deleted.",
     confirm_mismatch: "The typed username doesn't match.",
     genericError: "Couldn't complete the action. Try again.",

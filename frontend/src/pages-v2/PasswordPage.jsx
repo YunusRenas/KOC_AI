@@ -1,17 +1,20 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 
 import { apiPost } from "../api/client";
 import { useOturum } from "../auth/Oturum";
+import { dilDegistir } from "../i18n";
+import { donusYolu } from "../lib/oturumYonlendirme";
 
 const GIRDI = "mt-1 h-11 w-full rounded-sm border border-line-strong bg-panel px-3 focus:border-accent focus:outline-none";
 const HATALAR = ["wrong_password", "too_short", "same_password"];
 
 export default function PasswordPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { kullanici, yenile, cikisYap } = useOturum();
   const gezin = useNavigate();
+  const { state } = useLocation();
   const [mevcut, setMevcut] = useState("");
   const [yeni, setYeni] = useState("");
   const [hata, setHata] = useState(null);
@@ -26,7 +29,7 @@ export default function PasswordPage() {
     try {
       await apiPost("/api/v2/auth/password", { current: mevcut, new: yeni });
       await yenile();                    // must_change_password kalkar
-      gezin("/oyuncular", { replace: true });
+      gezin(donusYolu(kullanici, state?.from), { replace: true });   // girişten önce açılmak istenen sayfa
     } catch (h) {
       setHata(h.status === 0 ? t("common.networkError") : HATALAR.includes(h.message) ? t(`auth.${h.message}`) : t("auth.passwordFailed"));
       setBekliyor(false);
@@ -63,6 +66,12 @@ export default function PasswordPage() {
       </form>
 
       {kullanici?.role === "koc" && <p className="mt-6 text-sm text-muted">{t("auth.assistantNotice")}</p>}
+
+      {/* İlk girişte de dil seçilebilir: seçim hesaba yazılır */}
+      <button type="button" onClick={() => dilDegistir(i18n.language === "tr" ? "en" : "tr")}
+              aria-label={t("nav.language")} className="mt-6 self-start text-sm text-muted hover:text-text">
+        {t("nav.languageShort")}
+      </button>
     </main>
   );
 }

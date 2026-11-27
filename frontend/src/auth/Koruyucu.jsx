@@ -1,23 +1,40 @@
+import { useTranslation } from "react-i18next";
 import { Navigate, Outlet, useLocation } from "react-router";
 
 import { Loading } from "../components/ui.jsx";
 import { yonlendirme } from "../lib/oturumYonlendirme";
 import { useOturum } from "./Oturum";
 
-// İlk /me yanıtı gelene dek korunan içerik göstermez, erken yönlendirmez
+// İlk /me yanıtı gelene dek korunan içerik göstermez, erken yönlendirmez.
+// Sunucuya ulaşılamıyorsa (ağ/5xx) bunu söyler; Oturum yeniden dener.
 function Bekleme() {
-  return <div className="mx-auto max-w-sm px-4 pt-24"><Loading rows={3} /></div>;
+  const { t } = useTranslation();
+  const { baglantiYok } = useOturum();
+
+  return (
+    <div className="mx-auto max-w-sm px-4 pt-24">
+      {baglantiYok && <p role="status" className="mb-4 text-sm text-warn">{t("auth.offline")}</p>}
+      <Loading rows={3} />
+    </div>
+  );
 }
+
+const GIRIS_YOLLARI = ["/giris", "/sifre"];
 
 // Oturum kuralına göre kalır ya da yönlendirir (giriş, zorunlu şifre, koç yetkisi)
 function Kural({ children }) {
   const { kullanici, yukleniyor } = useOturum();
-  const { pathname } = useLocation();
+  const { pathname, search, hash, state } = useLocation();
 
   if (yukleniyor) return <Bekleme />;
 
-  const hedef = yonlendirme(kullanici, pathname);
-  if (hedef) return <Navigate to={hedef} replace />;
+  const hedef = yonlendirme(kullanici, pathname, state?.from);
+  if (hedef) {
+    // Giriş/şifre sayfasına giderken gelinen adres taşınır: işlem bitince oraya dönülür
+    const onceki = state?.from ?? (GIRIS_YOLLARI.includes(pathname) ? undefined : pathname + search + hash);
+    const tasinan = GIRIS_YOLLARI.includes(hedef) && onceki ? { from: onceki } : undefined;
+    return <Navigate to={hedef} replace state={tasinan} />;
+  }
 
   return children;
 }

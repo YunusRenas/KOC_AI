@@ -11,7 +11,7 @@ import { useFormat } from "../../i18n";
 const GIRDI = "h-10 rounded-sm border border-line-strong bg-panel px-3 focus:border-accent focus:outline-none";
 const DUGME = "inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-sm border border-line px-2.5 text-sm text-muted hover:border-line-strong hover:text-text disabled:opacity-50";
 const HATA_ANAHTARLARI = ["invalid_username", "invalid_role", "username_taken", "user_not_found", "cannot_remove_self",
-                          "cannot_remove_last_admin", "confirm_mismatch"];
+                          "cannot_remove_last_admin", "confirm_mismatch", "cannot_reset_self"];
 
 // API hata kodunu seçili dildeki mesaja çevirir; bilinmeyen kod genel mesaja düşer
 function useHataMetni() {
@@ -94,13 +94,15 @@ function YeniHesap({ onOlustu }) {
 }
 
 // Kullanıcı adı aynen yazılana dek düğme kapalı
-function SilmeOnayi({ hesap, onKapat, onSilindi }) {
+// Hata olursa da liste tazelenir (hesap araya girip silinmiş/değişmiş olabilir)
+function SilmeOnayi({ hesap, onKapat, onSilindi, onHata }) {
   const { t } = useTranslation();
   const hataMetni = useHataMetni();
   const [yazilan, setYazilan] = useState("");
   const sil = useMutation({
     mutationFn: () => api.adminUserDelete(hesap.id, yazilan),
     onSuccess: onSilindi,
+    onError: onHata,
   });
 
   return (
@@ -148,7 +150,10 @@ function Satir({ h, ben, onEylem, onSilIste, bekliyor }) {
           {!kendi && (h.is_active
             ? <button type="button" disabled={bekliyor} onClick={() => onEylem("close", h)} className={DUGME}><Lock className="size-3.5" aria-hidden />{t("admin.close")}</button>
             : <button type="button" disabled={bekliyor} onClick={() => onEylem("open", h)} className={DUGME}><LockOpen className="size-3.5" aria-hidden />{t("admin.open")}</button>)}
-          <button type="button" disabled={bekliyor} onClick={() => onEylem("reset", h)} className={DUGME}><KeyRound className="size-3.5" aria-hidden />{t("admin.resetPassword")}</button>
+          {/* Kendi şifresini buradan sıfırlayan yönetici kilitlenir: kendi şifresi /sifre'den değişir */}
+          {!kendi && (
+            <button type="button" disabled={bekliyor} onClick={() => onEylem("reset", h)} className={DUGME}><KeyRound className="size-3.5" aria-hidden />{t("admin.resetPassword")}</button>
+          )}
           {!kendi && (
             <button type="button" onClick={() => onSilIste(h)} className={`${DUGME} hover:border-danger hover:text-danger`}>
               <Trash2 className="size-3.5" aria-hidden />{t("admin.deletePermanently")}
@@ -185,8 +190,8 @@ export default function UsersPage() {
       {sifre && <GeciciSifre ad={sifre.ad} sifre={sifre.deger} onKapat={() => setSifre(null)} />}
       <YeniHesap onOlustu={(c) => { setSifre({ ad: c.user.username, deger: c.temp_password }); yenile(); }} />
       {silinecek && (
-        <SilmeOnayi hesap={silinecek} onKapat={() => setSilinecek(null)}
-                    onSilindi={() => { setSilinecek(null); yenile(); }} />
+        <SilmeOnayi key={silinecek.id} hesap={silinecek} onKapat={() => setSilinecek(null)}
+                    onSilindi={() => { setSilinecek(null); yenile(); }} onHata={yenile} />
       )}
       {eylem.isError && <p role="alert" className="mb-3 text-sm text-danger">{hataMetni(eylem.error)}</p>}
 

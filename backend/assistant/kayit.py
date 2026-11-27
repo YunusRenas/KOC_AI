@@ -48,6 +48,31 @@ def geri_bildirim(owner, log_id, rating, reason, note):
         conn.close()
 
 
+def listele(cur, user_id, statuses, rating, days, limit):
+    """Yönetici görünümü: tüm koçların soruları (kullanıcı adıyla), yeniden eskiye. Süzgeçler AND ile birleşir."""
+
+    kosullar = ["l.created_at >= now() - make_interval(days => %(days)s)"]
+    p = {"days": days, "limit": limit}
+    if user_id is not None:
+        kosullar.append("l.user_id = %(user_id)s")
+        p["user_id"] = user_id
+    if statuses:
+        kosullar.append("l.status = ANY(%(statuses)s)")
+        p["statuses"] = list(statuses)
+    if rating is not None:
+        kosullar.append("l.rating = %(rating)s")
+        p["rating"] = rating
+    cur.execute(
+        f"""
+        SELECT l.id, u.username, l.question, l.lang, l.page, l.intent, l.confidence, l.status, l.tool,
+               l.rating, l.reason, l.note, l.created_at
+        FROM hesap.assistant_log l JOIN hesap.users u ON u.id = l.user_id
+        WHERE {" AND ".join(kosullar)}
+        ORDER BY l.created_at DESC, l.id DESC LIMIT %(limit)s;
+        """, p)
+    return [{k.name: v for k, v in zip(cur.description, s)} for s in cur.fetchall()]
+
+
 def istatistik(owner, days):
     p = {"owner": owner, "days": days, "liste": LISTE}
     conn = get_connection()

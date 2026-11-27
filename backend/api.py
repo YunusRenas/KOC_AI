@@ -42,6 +42,7 @@ from unified_data_expansion_routes import router as unified_data_expansion_route
 from unified_player_report_routes import router as unified_player_report_router
 from data_health_routes import router as data_health_router
 from auth_routes import router as auth_router
+from admin_routes import router as admin_router
 from hesap.bagimlilik import oturum_denetle
 from players_v2_routes import router as players_v2_router
 from competitions_v2_routes import router as competitions_v2_router
@@ -78,6 +79,7 @@ app = FastAPI(
     version="1.0.0"
 )
 app.include_router(auth_router)
+app.include_router(admin_router)
 app.include_router(sportmonks_cache_router)
 app.include_router(unified_router)
 app.include_router(unified_dataset_router)

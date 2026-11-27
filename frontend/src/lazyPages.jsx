@@ -11,7 +11,8 @@ const Opponent = lazy(() => import("./pages-v2/OpponentPage.jsx"));
 const DataHealth = lazy(() => import("./pages-v2/DataHealthPage.jsx"));
 const Rules = lazy(() => import("./pages-v2/RulesPage.jsx"));
 const Briefing = lazy(() => import("./pages-v2/BriefingPage.jsx"));
-const Legacy = lazy(() => import("./legacy/LegacyPage.jsx"));
+// VITE_ESKI_ARAYUZ=0 derlemesinde koşul derleme anında yanlışa sabitlenir; eski arayüz pakete girmez
+const Legacy = import.meta.env.VITE_ESKI_ARAYUZ !== "0" ? lazy(() => import("./legacy/LegacyPage.jsx")) : null;
 
 function Bekle({ children }) {
   return (
@@ -46,7 +47,7 @@ export function LazyDataHealthPage() {
 }
 
 export function LazyLegacyPage() {
-  return <Bekle><Legacy /></Bekle>;
+  return Legacy ? <Bekle><Legacy /></Bekle> : null;
 }
 
 export function LazyRulesPage() {

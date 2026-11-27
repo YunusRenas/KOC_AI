@@ -3,25 +3,25 @@ import { useTranslation } from "react-i18next";
 
 import { api } from "../api/client";
 import { kendiTakimim } from "../lib/useMyTeam";
-import { EN_FAZLA, gecmisiCoz } from "./gecmis";
+import { useOturum } from "../auth/Oturum";
+import { EN_FAZLA, gecmisAnahtari, gecmisiCoz } from "./gecmis";
 
 // Sohbet bu tarayıcıda saklanır (son 50 mesaj + sohbet bağlamı). Hesaplar gelince (Aşama 10)
 // sunucuya taşınabilir.
-const ANAHTAR = "koc-asistan";
 const EN_UZUN_SORU = 500;
 const BOS = { mesajlar: [], baglam: {} };
 
-function oku() {
+function oku(anahtar) {
   try {
-    return gecmisiCoz(localStorage.getItem(ANAHTAR));
+    return gecmisiCoz(localStorage.getItem(anahtar));
   } catch {
     return BOS;                 // depolama kapalı: boş sohbetle başla
   }
 }
 
-function yaz(durum) {
+function yaz(anahtar, durum) {
   try {
-    localStorage.setItem(ANAHTAR, JSON.stringify(durum));
+    localStorage.setItem(anahtar, JSON.stringify(durum));
   } catch {
     /* gizli pencerede depolama kapalı olabilir: sohbet yalnız bu oturumda kalır */
   }
@@ -34,10 +34,12 @@ const ekle = (mesajlar, mesaj) => [...mesajlar, { id: yeniId(), ...mesaj }].slic
 // mesaj: { id, rol: "kullanici" | "asistan" | "hata", metin?, cevap?, logId?, soru?, resolve?, puan? }
 export function useAsistan({ sayfa }) {
   const { i18n } = useTranslation();
-  const [durum, setDurum] = useState(oku);
+  const { kullanici } = useOturum();
+  const anahtar = gecmisAnahtari(kullanici?.id);
+  const [durum, setDurum] = useState(() => oku(anahtar));
   const [bekliyor, setBekliyor] = useState(false);
 
-  useEffect(() => yaz(durum), [durum]);
+  useEffect(() => yaz(anahtar, durum), [anahtar, durum]);
 
   // gorunen: kullanıcı balonunda soru yerine gösterilecek metin (ör. seçilen oyuncunun adı)
   async function gonder(metin, { resolve, gorunen } = {}) {

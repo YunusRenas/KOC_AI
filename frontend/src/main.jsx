@@ -3,6 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider } from "react-router";
 
+import { OturumSaglayici } from "./auth/Oturum.jsx";
 import { router } from "./router.jsx";
 import "./i18n";
 import "./styles/app.css";
@@ -20,7 +21,9 @@ const queryClient = new QueryClient({
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
+      <OturumSaglayici>
+        <RouterProvider router={router} />
+      </OturumSaglayici>
     </QueryClientProvider>
   </StrictMode>,
 );

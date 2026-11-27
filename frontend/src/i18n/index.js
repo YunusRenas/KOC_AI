@@ -2,6 +2,7 @@ import i18n from "i18next";
 import { useMemo } from "react";
 import { initReactI18next, useTranslation } from "react-i18next";
 
+import { apiPut } from "../api/client";
 import { olasilikMetni } from "../lib/olasilik";
 import { countryName } from "./countries";
 import en from "./en";
@@ -32,7 +33,9 @@ i18n.use(initReactI18next).init({
 
 document.documentElement.lang = i18n.language;
 
-export function dilDegistir(dil) {
+// Dili yalnız arayüze (ve tarayıcıya) uygular; sunucuya yazmaz. Giriş/`me` sonrası hesabın dili böyle gelir.
+export function dilUygula(dil) {
+  if (!DILLER.includes(dil)) return;
   i18n.changeLanguage(dil);
   document.documentElement.lang = dil;
 
@@ -41,6 +44,16 @@ export function dilDegistir(dil) {
   } catch {
     /* depolama kapalı olabilir */
   }
+}
+
+// Oturum.jsx girişli kullanıcıyı buraya bildirir; giriş sayfasında (kullanıcı yok) sunucuya yazılmaz
+let girisliKullanici = false;
+export const hesapDiliBagla = (girisli) => { girisliKullanici = Boolean(girisli); };
+
+// Kullanıcının kendi seçimi: arayüze uygula, girişliyse hesabına da yaz
+export function dilDegistir(dil) {
+  dilUygula(dil);
+  if (girisliKullanici) apiPut("/api/v2/auth/me/lang", { lang: dil }).catch(() => {});
 }
 
 // ---------------- dile göre biçimlendirme ----------------

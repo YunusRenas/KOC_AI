@@ -1,12 +1,13 @@
 import clsx from "clsx";
 import { useQuery } from "@tanstack/react-query";
-import { Activity, Bell, BookOpen, Columns3, Compass, History, MessageSquare, Moon, Search, Star, Sun, Swords } from "lucide-react";
+import { Activity, Bell, BookOpen, Columns3, Compass, History, KeyRound, LogOut, MessageSquare, Moon, Search, Star, Sun, Swords } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { NavLink, Outlet } from "react-router";
+import { Link, NavLink, Outlet } from "react-router";
 
 import { api } from "../api/client";
 import AssistantPanel from "../assistant/AssistantPanel";
+import { useOturum } from "../auth/Oturum";
 import { escPaneliKapatsin } from "../assistant/kisayol";
 import { useSayfaBaglami } from "../assistant/sayfaBaglami";
 import { dilDegistir } from "../i18n";
@@ -22,8 +23,9 @@ const MENU = [
   { to: "/kurallar", label: "nav.rules", icon: BookOpen, alt: false },
   { to: "/veri", label: "nav.dataHealth", icon: Activity, alt: false },
 ];
-const ALT_MENU = MENU.filter((m) => m.alt);
-const UST_MENU = MENU.filter((m) => !m.alt);
+// Yönetici alanı koça gösterilmez (arka uç da kapatır)
+const menuGoster = (menu, kullanici) => menu.filter((m) => m.to !== "/veri" || kullanici?.role === "yonetici");
+const ESKI_ARAYUZ = import.meta.env.VITE_ESKI_ARAYUZ !== "0";
 
 function useTema() {
   const [tema, setTema] = useState(() => document.documentElement.dataset.theme || "dark");
@@ -56,6 +58,24 @@ function Mark({ className }) {
 }
 
 const ikonDugme = "grid size-9 place-items-center rounded-sm text-muted hover:bg-panel-2 hover:text-text";
+
+// Kullanıcı: ad, şifre değiştir, çıkış
+function KullaniciMenusu() {
+  const { t } = useTranslation();
+  const { kullanici, cikisYap } = useOturum();
+
+  return (
+    <div className="flex items-center gap-1">
+      <span className="hidden max-w-24 truncate text-sm text-muted xl:inline" title={kullanici?.username}>{kullanici?.username}</span>
+      <Link to="/sifre" aria-label={t("auth.changePassword")} title={t("auth.changePassword")} className={ikonDugme}>
+        <KeyRound className="size-4" aria-hidden />
+      </Link>
+      <button type="button" onClick={cikisYap} aria-label={t("auth.logout")} title={t("auth.logout")} className={ikonDugme}>
+        <LogOut className="size-4" aria-hidden />
+      </button>
+    </div>
+  );
+}
 
 function Ayarlar({ tema, degistir }) {
   const { t, i18n } = useTranslation();
@@ -144,6 +164,10 @@ export default function Shell() {
   const asistan = useAsistanPaneli();
   const baglam = useSayfaBaglami();
   const okunmamis = useOkunmamis();
+  const { kullanici } = useOturum();
+  const menu = menuGoster(MENU, kullanici);
+  const altMenu = menu.filter((m) => m.alt);
+  const ustMenu = menu.filter((m) => !m.alt);
   const brifingEtiket = okunmamis ? t("nav.briefingUnread", { count: okunmamis }) : t("nav.briefing");
 
   // Hafif güncelleme kadroyu sunucudan okur: tarayıcıdaki takım her açılışta bildirilir.
@@ -191,7 +215,7 @@ export default function Shell() {
             {t("nav.briefing")}
             <Rozet sayi={okunmamis} className="ml-auto" />
           </NavLink>
-          {MENU.map(({ to, label, icon: Icon }) => (
+          {menu.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}
@@ -210,11 +234,16 @@ export default function Shell() {
           ))}
         </nav>
 
-        <div className="mt-auto flex items-center justify-between border-t border-line px-1 pt-3">
-          <a href="/eski" className="flex items-center gap-2 text-sm text-muted hover:text-text">
-            <History className="size-4" aria-hidden /> {t("nav.legacy")}
-          </a>
-          <Ayarlar tema={tema} degistir={degistir} />
+        <div className="mt-auto space-y-2 border-t border-line px-1 pt-3">
+          <div className="flex items-center justify-between">
+            <KullaniciMenusu />
+            <Ayarlar tema={tema} degistir={degistir} />
+          </div>
+          {ESKI_ARAYUZ && (
+            <a href="/eski" className="flex items-center gap-2 text-sm text-muted hover:text-text">
+              <History className="size-4" aria-hidden /> {t("nav.legacy")}
+            </a>
+          )}
         </div>
       </aside>
 
@@ -234,15 +263,18 @@ export default function Shell() {
             <Bell className="size-4" aria-hidden />
             <Rozet sayi={okunmamis} className="absolute -right-1 -top-1" />
           </NavLink>
-          {UST_MENU.map(({ to, label, icon: Icon }) => (
+          {ustMenu.map(({ to, label, icon: Icon }) => (
             <NavLink key={to} to={to} aria-label={t(label)} title={t(label)}
                      className={({ isActive }) => clsx(ikonDugme, isActive && "text-accent")}>
               <Icon className="size-4" aria-hidden />
             </NavLink>
           ))}
-          <a href="/eski" aria-label={t("nav.legacy")} title={t("nav.legacy")} className={ikonDugme}>
-            <History className="size-4" aria-hidden />
-          </a>
+          {ESKI_ARAYUZ && (
+            <a href="/eski" aria-label={t("nav.legacy")} title={t("nav.legacy")} className={ikonDugme}>
+              <History className="size-4" aria-hidden />
+            </a>
+          )}
+          <KullaniciMenusu />
           <Ayarlar tema={tema} degistir={degistir} />
         </div>
       </header>
@@ -260,7 +292,7 @@ export default function Shell() {
         aria-label={t("nav.mainMenu")}
         className="fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-panel pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
-        {ALT_MENU.map(({ to, label, icon: Icon }) => (
+        {altMenu.map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
             to={to}

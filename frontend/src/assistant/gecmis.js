@@ -4,6 +4,9 @@
 
 export const EN_FAZLA = 50;
 
+// Aynı tarayıcıyı paylaşan kullanıcılar birbirinin sohbetini görmesin: anahtar kullanıcıya özel
+export const gecmisAnahtari = (kullaniciId) => `koc-asistan-${kullaniciId}`;
+
 const nesne = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
 const metin = (x) => typeof x === "string";
 

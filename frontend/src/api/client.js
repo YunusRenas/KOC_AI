@@ -9,6 +9,14 @@ export class ApiError extends Error {
   }
 }
 
+// Oturum olayları: Oturum.jsx dinler. Giriş isteğinin kendi 401'i (yanlış şifre) olay sayılmaz.
+const GIRIS_YOLU = "/api/v2/auth/login";
+
+function oturumOlayi(yol, status, detay) {
+  if (status === 401 && yol !== GIRIS_YOLU) window.dispatchEvent(new Event("koc:oturum-dustu"));
+  if (status === 403 && detay === "password_change_required") window.dispatchEvent(new Event("koc:sifre-gerekli"));
+}
+
 function adres(yol, params) {
   const url = new URL(BASE + yol, window.location.origin);
 
@@ -42,13 +50,14 @@ export async function apiGet(yol, params, { signal } = {}) {
       /* gövde JSON değil */
     }
 
+    oturumOlayi(yol, cevap.status, detay);
     throw new ApiError(detay, cevap.status);
   }
 
   return cevap.json();
 }
 
-async function hataKontrol(cevap) {
+async function hataKontrol(cevap, yol) {
   if (cevap.ok) return cevap.json();
 
   let detay = `HTTP ${cevap.status}`;
@@ -60,6 +69,7 @@ async function hataKontrol(cevap) {
     /* gövde JSON değil */
   }
 
+  oturumOlayi(yol, cevap.status, detay);
   throw new ApiError(detay, cevap.status);
 }
 
@@ -78,10 +88,12 @@ async function gonder(method, yol, govde, { signal } = {}) {
     throw new ApiError("network", 0);
   }
 
-  return hataKontrol(cevap);
+  return hataKontrol(cevap, yol);
 }
 
 export const apiPost = (yol, govde, opts) => gonder("POST", yol, govde, opts);
+export const apiPut = (yol, govde, opts) => gonder("PUT", yol, govde, opts);
+export const apiDelete = (yol, opts) => gonder("DELETE", yol, undefined, opts);
 
 export const api = {
   searchPlayers: (filtre, opts) => apiGet("/api/v2/players/search", filtre, opts),

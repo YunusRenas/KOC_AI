@@ -38,10 +38,10 @@ import DataExpansionPage from "./pages/DataExpansionPage.jsx";
 import PlayerReportPage from "./pages/PlayerReportPage.jsx";
 import TeamFitPage from "./pages/TeamFitPage.jsx";
 
-const API_BASE_URL = "http://127.0.0.1:8000";
+const API_BASE_URL = "";
 
 function buildUrl(path, params = {}) {
-  const url = new URL(API_BASE_URL + path);
+  const url = new URL(API_BASE_URL + path, window.location.origin);
 
   Object.entries(params).forEach(([key, value]) => {
     if (value !== undefined && value !== null && value !== "") {

@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { api } from "../api/client";
-import { kendiTakimim } from "../lib/useMyTeam";
 import { useOturum } from "../auth/Oturum";
 import { EN_FAZLA, gecmisAnahtari, gecmisiCoz } from "./gecmis";
 
@@ -10,6 +9,13 @@ import { EN_FAZLA, gecmisAnahtari, gecmisiCoz } from "./gecmis";
 // sunucuya taşınabilir.
 const EN_UZUN_SORU = 500;
 const BOS = { mesajlar: [], baglam: {} };
+
+// Hesaplardan önceki, kullanıcıya özel olmayan geçmiş anahtarı bir kez temizlenir
+try {
+  localStorage.removeItem("koc-asistan");
+} catch {
+  /* depolama kapalı olabilir */
+}
 
 function oku(anahtar) {
   try {
@@ -53,7 +59,7 @@ export function useAsistan({ sayfa }) {
       const r = await api.assistantAsk(soru, {
         ...durum.baglam,
         lang: i18n.language === "en" ? "en" : "tr",
-        my_club_id: kendiTakimim()?.id,
+        my_club_id: kullanici?.my_club?.id,
         page: sayfa ?? undefined,
         resolve,
       });

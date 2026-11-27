@@ -11,7 +11,6 @@ import { useOturum } from "../auth/Oturum";
 import { escPaneliKapatsin } from "../assistant/kisayol";
 import { useSayfaBaglami } from "../assistant/sayfaBaglami";
 import { dilDegistir } from "../i18n";
-import { kendiTakimim, takimiSunucuyaBildir } from "../lib/useMyTeam";
 
 // alt: telefonda alt sekme çubuğunda görünür; diğerleri telefonda üst şeritte simge olur
 const MENU = [
@@ -171,13 +170,6 @@ export default function Shell() {
   const altMenu = menu.filter((m) => m.alt);
   const ustMenu = menu.filter((m) => !m.alt);
   const brifingEtiket = okunmamis ? t("nav.briefingUnread", { count: okunmamis }) : t("nav.briefing");
-
-  // Hafif güncelleme kadroyu sunucudan okur: tarayıcıdaki takım her açılışta bildirilir.
-  // Takımı seçilmemiş başka bir tarayıcı sunucudakini silmesin; silme yalnız kullanıcı kaldırınca.
-  useEffect(() => {
-    const takim = kendiTakimim();
-    if (takim) takimiSunucuyaBildir(takim);
-  }, []);
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[13.5rem_1fr]">

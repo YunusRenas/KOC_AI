@@ -1,39 +1,33 @@
-import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
 
 import { api } from "../api/client";
+import { useOturum } from "../auth/Oturum";
 
-const ANAHTAR = "koc-takimim";
-
-// Panel gibi uzun ömürlü bileşenler her kullanımda taze okur (başka sayfada değişmiş olabilir)
-export function kendiTakimim() {
-  try {
-    const deger = JSON.parse(localStorage.getItem(ANAHTAR));
-    return deger?.id ? deger : null;
-  } catch {
-    return null; // gizli pencerede depolama kapalı olabilir
-  }
+// Eski sürüm takımı tarayıcıda (hesaptan bağımsız) tutuyordu; bir kez temizlenir
+try {
+  localStorage.removeItem("koc-takimim");
+} catch {
+  /* depolama kapalı olabilir */
 }
 
-// Sunucu da bilmeli: her sabahki hafif güncelleme kadroyu oradan alır (brifing, 8.6).
-// Hata yutulur; açılışta Shell yeniden gönderir.
-export function takimiSunucuyaBildir(takim) {
-  api.briefingMyClub(takim?.id ?? null).catch(() => {});
-}
-
-// Koçun kendi takımı ({id, name}): bu tarayıcıda hatırlanır. Kullanıcı hesapları gelince
-// (Aşama 10) tamamen sunucuya taşınacak.
+// Koçun kendi takımı ({id, name} | null): hesapta tutulur, /auth/me ile gelir (sunucu tek kaynak).
+// Değiştirince sunucuya yazılır ve hesap yeniden okunur; brifing kadrosu da tazelenir.
 export function useMyTeam() {
-  const [takim, setTakim] = useState(kendiTakimim);
+  const { kullanici, yenile } = useOturum();
+  const onbellek = useQueryClient();
+  const takim = kullanici?.my_club ?? null;
 
-  function degistir(yeni) {
+  const degistir = useCallback(async (yeni) => {
     try {
-      yeni ? localStorage.setItem(ANAHTAR, JSON.stringify(yeni)) : localStorage.removeItem(ANAHTAR);
+      await api.briefingMyClub(yeni?.id ?? null);
     } catch {
-      /* depolama kapalı: sadece bu oturumda geçerli */
+      /* yazılamadıysa sunucudaki takım geçerli kalır; aşağıdaki okuma onu gösterir */
     }
-    setTakim(yeni);
-    takimiSunucuyaBildir(yeni);
-  }
+    await yenile();
+    onbellek.invalidateQueries({ queryKey: ["briefing"] });
+    onbellek.invalidateQueries({ queryKey: ["briefing-unread"] });
+  }, [yenile, onbellek]);
 
   return [takim, degistir];
 }

@@ -38,6 +38,10 @@ def _liste(deger):
     return [parca.strip() for parca in deger.split(",") if parca.strip()]
 
 
+def _bayrak(ad, varsayilan):
+    return os.getenv(ad, "1" if varsayilan else "0").strip().lower() in ("1", "true", "evet", "yes")
+
+
 class AppConfig:
     DB_HOST = os.getenv("DB_HOST", "127.0.0.1")
     DB_PORT = int(os.getenv("DB_PORT", "5434"))
@@ -48,3 +52,8 @@ class AppConfig:
     CORS_ORIGINS = _liste(
         os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
     )
+
+    # Eski (v1 / sportmonks) uçlar: yerelde açık, sunucuda bayrakla kapatılır.
+    ESKI_ARAYUZ = _bayrak("ESKI_ARAYUZ", True)
+    # Sunucu (üretim) kipi: güvenli çerez, API belgeleri kapalı.
+    KOC_SUNUCU = _bayrak("KOC_SUNUCU", False)

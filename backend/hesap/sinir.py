@@ -1,3 +1,4 @@
+import threading
 import time
 from collections import defaultdict, deque
 
@@ -10,6 +11,7 @@ class GirisSiniri:
         self.pencere_sn = pencere_sn
         self._saat = saat
         self._hatalar: dict[str, deque] = defaultdict(deque)
+        self._kilit = threading.Lock()   # sync uçlar iş parçacığı havuzunda koşar
 
     def _eskileri_at(self, anahtar: str) -> deque:
         kuyruk = self._hatalar[anahtar]
@@ -21,11 +23,14 @@ class GirisSiniri:
         return kuyruk
 
     def engelli_mi(self, anahtar: str) -> bool:
-        return len(self._eskileri_at(anahtar)) >= self.limit
+        with self._kilit:
+            return len(self._eskileri_at(anahtar)) >= self.limit
 
     def hatali(self, anahtar: str) -> None:
-        self._eskileri_at(anahtar)
-        self._hatalar[anahtar].append(self._saat())
+        with self._kilit:
+            self._eskileri_at(anahtar)
+            self._hatalar[anahtar].append(self._saat())
 
     def temizle(self, anahtar: str) -> None:
-        self._hatalar.pop(anahtar, None)
+        with self._kilit:
+            self._hatalar.pop(anahtar, None)

@@ -1,0 +1,113 @@
+from uuid import uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+
+import api
+from app_config import AppConfig
+from db import get_connection
+from hesap import kullanicilar
+
+from tests.conftest import PYTEST_SIFRESI, _hesap_olustur
+
+pytestmark = pytest.mark.db
+
+
+def _giris(ad, sifre):
+    c = TestClient(api.app)
+    return c, c.post("/api/v2/auth/login", json={"username": ad, "password": sifre})
+
+
+def test_girissiz_401(anonim_client):
+    yanit = anonim_client.get("/api/v2/players/search?q=ab")
+    assert yanit.status_code == 401
+    assert yanit.json()["detail"] == "not_authenticated"
+
+
+def test_health_acik(anonim_client):
+    assert anonim_client.get("/api/v2/health").json() == {"ok": True}
+
+
+def test_login_ve_me():
+    ad, _, sifre = _hesap_olustur("koc")
+    c, yanit = _giris(ad, sifre)
+    assert yanit.status_code == 200
+    kullanici = yanit.json()["user"]
+    assert kullanici["username"] == ad and kullanici["role"] == "koc"
+    assert set(kullanici) == {"id", "username", "role", "lang", "must_change_password"}
+    assert "koc_oturum" in c.cookies
+    assert c.get("/api/v2/auth/me").json()["user"]["id"] == kullanici["id"]
+
+
+def test_yanlis_sifre_ve_pasif_ayni_mesaj():
+    ad, uid, sifre = _hesap_olustur("koc")
+    _, yanlis = _giris(ad, "yanlis-sifre-xyz")
+    _, yok = _giris("pytest-yok-" + uuid4().hex[:8], "x")
+    conn = get_connection()
+    try:
+        kullanicilar.durum_yaz(conn, uid, False)
+    finally:
+        conn.close()
+    _, pasif = _giris(ad, sifre)
+    assert yanlis.status_code == yok.status_code == pasif.status_code == 401
+    assert yanlis.json() == yok.json() == pasif.json() == {"detail": "invalid_credentials"}
+
+
+def test_giris_siniri_429():
+    ad, _, _ = _hesap_olustur("koc")
+    c = TestClient(api.app)
+    for _ in range(10):
+        assert c.post("/api/v2/auth/login", json={"username": ad, "password": "yanlis"}).status_code == 401
+    yanit = c.post("/api/v2/auth/login", json={"username": ad, "password": "yanlis"})
+    assert yanit.status_code == 429
+    assert yanit.json()["detail"] == "too_many_attempts"
+
+
+def test_gecici_sifreyle_403(koc_client_yap):
+    c, _ = koc_client_yap(gecici=True)
+    yanit = c.get("/api/v2/players/search?q=ab")
+    assert yanit.status_code == 403
+    assert yanit.json()["detail"] == "password_change_required"
+    assert c.get("/api/v2/auth/me").status_code == 200
+
+
+def test_sifre_degistir_kurallari():
+    ad, _, sifre = _hesap_olustur("koc")
+    c, _ = _giris(ad, sifre)
+    diger, _ = _giris(ad, sifre)
+
+    def degistir(mevcut, yeni):
+        return c.post("/api/v2/auth/password", json={"current": mevcut, "new": yeni})
+
+    assert degistir("yanlis", "yeni-sifre-1234").json()["detail"] == "wrong_password"
+    assert degistir(sifre, "kisa").json()["detail"] == "too_short"
+    assert degistir(sifre, sifre).json()["detail"] == "same_password"
+    assert degistir(sifre, "yeni-sifre-1234").status_code == 200
+
+    assert c.get("/api/v2/auth/me").json()["user"]["must_change_password"] is False
+    assert diger.get("/api/v2/auth/me").status_code == 401
+
+
+def test_koc_yonetici_ucuna_403(koc_client_yap):
+    c, _ = koc_client_yap()
+    yanit = c.get("/api/v2/data/health")
+    assert yanit.status_code == 403
+    assert yanit.json()["detail"] == "admin_only"
+
+
+def test_eski_uc_bayrak(client, monkeypatch):
+    monkeypatch.setattr(AppConfig, "ESKI_ARAYUZ", False)
+    assert client.get("/api/v1/info").status_code == 404
+    monkeypatch.setattr(AppConfig, "ESKI_ARAYUZ", True)
+    assert client.get("/api/v1/info").status_code == 200
+
+
+def test_cikis():
+    ad, _, sifre = _hesap_olustur("koc")
+    c, _ = _giris(ad, sifre)
+    assert c.get("/api/v2/auth/me").status_code == 200
+    token = c.cookies.get("koc_oturum")
+    assert c.post("/api/v2/auth/logout").status_code == 200
+    assert c.get("/api/v2/auth/me").status_code == 401
+    c.cookies.set("koc_oturum", token)
+    assert c.get("/api/v2/auth/me").status_code == 401

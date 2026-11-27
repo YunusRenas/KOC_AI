@@ -4,7 +4,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Optional, Any
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -41,6 +41,8 @@ from unified_data_quality_routes import router as unified_data_quality_router
 from unified_data_expansion_routes import router as unified_data_expansion_router
 from unified_player_report_routes import router as unified_player_report_router
 from data_health_routes import router as data_health_router
+from auth_routes import router as auth_router
+from hesap.bagimlilik import oturum_denetle
 from players_v2_routes import router as players_v2_router
 from competitions_v2_routes import router as competitions_v2_router
 from recommend_routes import router as recommend_router
@@ -64,12 +66,18 @@ async def _yasam_dongusu(_app):
     brifing_zamanlayici.durdur(zamanlayici)
 
 
+# Sunucu kipinde belge/şema uçları kapalı
+_belge = {"docs_url": None, "redoc_url": None, "openapi_url": None} if AppConfig.KOC_SUNUCU else {}
+
 app = FastAPI(
     lifespan=_yasam_dongusu,
+    dependencies=[Depends(oturum_denetle)],     # varsayılan-kapalı: her uç oturum ister
+    **_belge,
     title="KOÇ AI Football Intelligence API",
     description="KOÇ AI futbolcu analiz, scout karar, modern dashboard ve AI Koç sohbet API sistemi.",
     version="1.0.0"
 )
+app.include_router(auth_router)
 app.include_router(sportmonks_cache_router)
 app.include_router(unified_router)
 app.include_router(unified_dataset_router)

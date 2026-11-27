@@ -53,6 +53,9 @@ def ortam():
         cur.execute("DELETE FROM core.team_matches WHERE source = 'pytest';")
         cur.execute("DELETE FROM core.player_injuries WHERE player_id = ANY(%s);", (oyuncular,))
         cur.execute("DELETE FROM core.player_transfers WHERE player_id = ANY(%s);", (oyuncular,))
+        # hesap'tan core'a yabancı anahtar yok: fotoğraf ve olaylar kendiliğinden silinmez
+        cur.execute("DELETE FROM hesap.player_events WHERE player_id = ANY(%s);", (oyuncular,))
+        cur.execute("DELETE FROM hesap.player_snapshot WHERE player_id = ANY(%s);", (oyuncular,))
         cur.execute("DELETE FROM core.players WHERE id = ANY(%s);", (oyuncular,))
         cur.execute("DELETE FROM core.clubs WHERE id = ANY(%s);", (kulupler,))
     conn.commit()
@@ -60,7 +63,7 @@ def ortam():
 
 
 def olaylari(o, pid):
-    return o.sql("SELECT type, happened_on, details, dedup_key FROM core.player_events WHERE player_id = %s "
+    return o.sql("SELECT type, happened_on, details, dedup_key FROM hesap.player_events WHERE player_id = %s "
                  "ORDER BY id;", (pid,))
 
 
@@ -73,7 +76,7 @@ def test_ilk_calistirma_olay_yazmaz(ortam):
     pid = ortam.oyuncu()
     rapor = uret(ortam.conn, [pid], B)
     assert rapor["olay"] == 0 and rapor["yeni_fotograf"] == 1 and rapor["karsilastirilan"] == 0
-    assert ortam.sql("SELECT is_active FROM core.player_snapshot WHERE player_id = %s;", (pid,)) == [(True,)]
+    assert ortam.sql("SELECT is_active FROM hesap.player_snapshot WHERE player_id = %s;", (pid,)) == [(True,)]
 
 
 def test_sakatlik_olayi_ve_fotograf_guncellenir(ortam):
@@ -89,7 +92,7 @@ def test_sakatlik_olayi_ve_fotograf_guncellenir(ortam):
     # Arayüz sakatlığı çevirebilsin diye bölge ve tür eklenir
     assert ayrinti == {"injury_raw": "Knee injury", "until": "2026-11-18", "body_part": "knee", "category": "unknown"}
     assert anahtar == f"{pid}:injury_new:2026-10-28|Knee injury"
-    assert ortam.sql("SELECT injury_key FROM core.player_snapshot WHERE player_id = %s;", (pid,)) == [
+    assert ortam.sql("SELECT injury_key FROM hesap.player_snapshot WHERE player_id = %s;", (pid,)) == [
         ("2026-10-28|Knee injury",)]
 
 
@@ -117,7 +120,7 @@ def test_ikinci_calistirma_tekrar_yazmaz(ortam):
     ortam.sql("UPDATE core.players SET market_value_eur = 15000000 WHERE id = %s;", (pid,))
     uret(ortam.conn, [pid], B)
     # Fotoğraf yazıldığı için ikinci çalıştırmada fark yok; fotoğrafı geri alsak bile aynı anahtar
-    ortam.sql("UPDATE core.player_snapshot SET market_value_eur = 10000000 WHERE player_id = %s;", (pid,))
+    ortam.sql("UPDATE hesap.player_snapshot SET market_value_eur = 10000000 WHERE player_id = %s;", (pid,))
     rapor = uret(ortam.conn, [pid], B)
     assert rapor["olay"] == 0
     assert [r[0] for r in olaylari(ortam, pid)] == ["value_change"]
@@ -146,7 +149,7 @@ def test_guvenlik_kontrolu(ortam):
     rapor = uret(ortam.conn, idler, B)
 
     assert rapor["olay"] == 0 and rapor["atlanan_turler"] == ["inactive"]
-    assert ortam.sql("SELECT count(*) FROM core.player_snapshot WHERE player_id = ANY(%s) AND is_active;",
+    assert ortam.sql("SELECT count(*) FROM hesap.player_snapshot WHERE player_id = ANY(%s) AND is_active;",
                      (idler,)) == [(12,)]
 
 
@@ -175,7 +178,7 @@ def test_form_ve_sure_fotograftan(ortam):
 
     uret(ortam.conn, [pid], B)
 
-    assert ortam.sql("SELECT form_state, minutes_state FROM core.player_snapshot WHERE player_id = %s;",
+    assert ortam.sql("SELECT form_state, minutes_state FROM hesap.player_snapshot WHERE player_id = %s;",
                      (pid,)) == [("low", "lost")]
 
 
@@ -199,4 +202,4 @@ def test_sure_milli_mac_karistirmaz(ortam):
 
     uret(ortam.conn, [pid], B)
 
-    assert ortam.sql("SELECT minutes_state FROM core.player_snapshot WHERE player_id = %s;", (pid,)) == [("regular",)]
+    assert ortam.sql("SELECT minutes_state FROM hesap.player_snapshot WHERE player_id = %s;", (pid,)) == [("regular",)]

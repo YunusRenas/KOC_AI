@@ -9,10 +9,10 @@ from briefing.okuma import brifing, kulubumu_yaz, okundu, okunmamis
 
 
 @pytest.fixture
-def ortam():
+def ortam(gecici_kullanici):
     from db import get_connection
 
-    owner = f"pytest-{uuid4().hex[:8]}"
+    owner = gecici_kullanici
     conn = get_connection()
     kayit = {"kulup": [], "oyuncu": []}
 
@@ -28,7 +28,7 @@ def ortam():
                         "RETURNING id;", (f"Pytest {len(kayit['oyuncu'])}", kulup))
             pid = cur.fetchone()[0]
             if izle:
-                cur.execute("INSERT INTO core.watchlist (owner, player_id) VALUES (%s, %s);", (owner, pid))
+                cur.execute("INSERT INTO hesap.watchlist (user_id, player_id) VALUES (%s, %s);", (owner, pid))
         conn.commit()
         kayit["oyuncu"].append(pid)
         return pid
@@ -36,7 +36,7 @@ def ortam():
     def olay(pid, tur, gun=date(2026, 10, 29), ayrinti=None, gun_once=0):
         with conn.cursor() as cur:
             cur.execute(
-                "INSERT INTO core.player_events (player_id, type, happened_on, details, dedup_key, created_at) "
+                "INSERT INTO hesap.player_events (player_id, type, happened_on, details, dedup_key, created_at) "
                 "VALUES (%s, %s, %s, %s, %s, now() - make_interval(days => %s)) RETURNING id;",
                 (pid, tur, gun, json.dumps(ayrinti or {}), f"pytest:{uuid4().hex}", gun_once),
             )
@@ -48,8 +48,10 @@ def ortam():
                              "oyuncu": staticmethod(oyuncu), "olay": staticmethod(olay)})
 
     with conn.cursor() as cur:
-        cur.execute("DELETE FROM core.briefing_state WHERE owner = %s;", (owner,))
-        cur.execute("DELETE FROM core.watchlist WHERE owner = %s;", (owner,))
+        # hesap'tan core'a yabancı anahtar yok: oyuncunun olayları kendiliğinden silinmez
+        cur.execute("DELETE FROM hesap.briefing_state WHERE user_id = %s;", (owner,))
+        cur.execute("DELETE FROM hesap.watchlist WHERE user_id = %s;", (owner,))
+        cur.execute("DELETE FROM hesap.player_events WHERE player_id = ANY(%s);", (kayit["oyuncu"],))
         cur.execute("DELETE FROM core.players WHERE id = ANY(%s);", (kayit["oyuncu"],))
         cur.execute("DELETE FROM core.clubs WHERE id = ANY(%s);", (kayit["kulup"],))
     conn.commit()

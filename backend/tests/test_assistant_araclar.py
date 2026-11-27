@@ -139,3 +139,23 @@ def test_yedek_ozeti_tam_sayi_dondurur():
 
     o = yedek_ozeti([(80, Decimal("10.0"), 1.0, 1.0)], son_dakika=20)
     assert str(o["minutes"]) == "10" and str(o["goals"]) == "1" and str(o["filtered"]["assists"]) == "1"
+
+
+@pytest.mark.db
+def test_izleme_araclari_oturumdaki_kullaniciyi_kullanir(gecici_kullanici, ornek_oyuncu):
+    from assistant.araclar import KULLANICI
+
+    (pid, _), _ = ornek_oyuncu
+
+    # Oturumsuz çağrı kimsenin listesine dokunmaz
+    assert calistir("watchlist", {})["ok"] is False
+    assert calistir("watchlist_add", {"player": pid})["ok"] is False
+
+    belirtec = KULLANICI.set(gecici_kullanici)
+    try:
+        assert calistir("watchlist_add", {"player": pid, "note": "aday"})["ok"]
+        assert [(o["id"], o["note"]) for o in calistir("watchlist", {})["players"]] == [(pid, "aday")]
+        assert calistir("watchlist_remove", {"player": pid})["ok"]
+        assert calistir("watchlist", {})["players"] == []
+    finally:
+        KULLANICI.reset(belirtec)

@@ -1,4 +1,4 @@
-"""Günlük hafif güncelleme: yalnız izleme listesi + kendi kadro oyuncuları.
+"""Günlük hafif güncelleme: yalnız aktif kullanıcıların izleme listeleri + kendi kadro oyuncuları.
 
 Kullanım:  python -m briefing.guncelle
 
@@ -36,16 +36,21 @@ def son_guncelleme(cur, sadece_basarili=False):
     return {"at": satir[0], "status": satir[1]} if satir else None
 
 
-def hedef_oyuncular(cur, owner):
+def hedef_oyuncular(cur):
+    """Tüm aktif kullanıcıların izleme listeleri ∪ kendi takımlarının aktif oyuncuları (tekrarsız).
+    Kapatılmış hesapların listesi güncellenmez; veride artık olmayan oyuncu zaten güncellenemez."""
+
     cur.execute(
         """
         SELECT p.id, p.tm_id, p.fotmob_id, p.current_club_id, c.tm_id, c.name, c.competition_key
         FROM core.players p
         LEFT JOIN core.clubs c ON c.id = p.current_club_id
-        WHERE p.id IN (SELECT player_id FROM core.watchlist WHERE owner = %s)
-           OR (p.is_active AND p.current_club_id = (SELECT my_club_id FROM core.briefing_state WHERE owner = %s));
-        """,
-        (owner, owner),
+        WHERE p.id IN (SELECT w.player_id FROM hesap.watchlist w
+                       JOIN hesap.users u ON u.id = w.user_id WHERE u.is_active)
+           OR (p.is_active AND p.current_club_id IN (SELECT s.my_club_id FROM hesap.briefing_state s
+                                                     JOIN hesap.users u ON u.id = s.user_id
+                                                     WHERE u.is_active AND s.my_club_id IS NOT NULL));
+        """
     )
     alanlar = ("id", "tm_id", "fotmob_id", "club_id", "club_tm_id", "club_name", "competition_key")
     return [dict(zip(alanlar, r)) for r in cur.fetchall()]
@@ -110,7 +115,7 @@ def anlik_goruntuleri_yaz(veri, gun):
     return yollar
 
 
-def hafif_guncelle(owner="local", tm_istemci=None, fm_istemci=None):
+def hafif_guncelle(tm_istemci=None, fm_istemci=None):
     conn = get_connection()
     try:
         with conn.cursor() as cur:
@@ -129,13 +134,13 @@ def hafif_guncelle(owner="local", tm_istemci=None, fm_istemci=None):
         conn.commit()
         try:
             with conn.cursor() as cur:
-                hedef = hedef_oyuncular(cur, owner)
+                hedef = hedef_oyuncular(cur)
             conn.commit()
             gun = date.today()
 
             # Yükleme ve olay üretimi de kaydın içinde: hata verirlerse güncelleme 'failed' olur
             # ve zamanlayıcı aynı gün yeniden dener
-            with ingest_run("hafif", "briefing", owner) as run:
+            with ingest_run("hafif", "briefing", "hepsi") as run:
                 veri = topla(hedef, tm_istemci or PoliteHttpClient(min_delay=3.0),
                              fm_istemci or PoliteHttpClient(min_delay=2.0), run)
                 anlik_goruntuleri_yaz(veri, gun)

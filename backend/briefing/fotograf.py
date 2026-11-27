@@ -26,7 +26,7 @@ def _oyuncular(cur, oyuncu_idleri):
         cur.execute(
             """
             SELECT id, current_club_id, contract_until, is_active, market_value_eur FROM core.players
-            WHERE is_active OR id IN (SELECT player_id FROM core.player_snapshot);
+            WHERE is_active OR id IN (SELECT player_id FROM hesap.player_snapshot);
             """
         )
     else:
@@ -126,7 +126,7 @@ def fotograflar(cur, oyuncu_idleri, bugun):
 
 
 def onceki_fotograflar(cur, oyuncu_idleri):
-    cur.execute(f"SELECT player_id, {', '.join(ALANLAR)} FROM core.player_snapshot WHERE player_id = ANY(%s);",
+    cur.execute(f"SELECT player_id, {', '.join(ALANLAR)} FROM hesap.player_snapshot WHERE player_id = ANY(%s);",
                 (list(oyuncu_idleri),))
     return {r[0]: Fotograf(**dict(zip(ALANLAR, r[1:]))) for r in cur.fetchall()}
 
@@ -137,7 +137,7 @@ def fotograf_yaz(cur, fotolar):
     execute_values(
         cur,
         f"""
-        INSERT INTO core.player_snapshot (player_id, {', '.join(ALANLAR)}) VALUES %s
+        INSERT INTO hesap.player_snapshot (player_id, {', '.join(ALANLAR)}) VALUES %s
         ON CONFLICT (player_id) DO UPDATE SET {', '.join(f'{a} = EXCLUDED.{a}' for a in ALANLAR)};
         """,
         [(pid, *(getattr(f, a) for a in ALANLAR)) for pid, f in fotolar.items()],

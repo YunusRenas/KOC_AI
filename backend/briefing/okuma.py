@@ -1,7 +1,8 @@
-"""Brifing: sahibin izleme listesi ve kendi kadrosundaki olaylar, okundu bilgisi.
+"""Brifing: sahibin (kullanıcı id'si) izleme listesi ve kendi kadrosundaki olaylar, okundu bilgisi.
 
 Kapsam: izleme listesindeki oyuncular ("watchlist") + kulübü kendi kulübüm olan ya da kendi
 kulübümden ayrılan/gelen oyuncular ("squad"). İkisinde de olan oyuncu yalnız izleme listesinde.
+core.players'ta artık olmayan oyuncunun olayları atlanır (JOIN).
 """
 
 from briefing.guncelle import son_guncelleme
@@ -13,8 +14,8 @@ GUN = 30
 
 def _durum(cur, owner):
     cur.execute(
-        "SELECT s.my_club_id, s.read_upto, c.name FROM core.briefing_state s "
-        "LEFT JOIN core.clubs c ON c.id = s.my_club_id WHERE s.owner = %s;",
+        "SELECT s.my_club_id, s.read_upto, c.name FROM hesap.briefing_state s "
+        "LEFT JOIN core.clubs c ON c.id = s.my_club_id WHERE s.user_id = %s;",
         (owner,),
     )
     satir = cur.fetchone()
@@ -25,11 +26,11 @@ def _olaylar(cur, owner, kulup, gun):
     cur.execute(
         """
         SELECT e.id, e.type, e.happened_on, e.details, p.id, p.name,
-               p.id IN (SELECT player_id FROM core.watchlist WHERE owner = %(owner)s) AS izleniyor
-        FROM core.player_events e
+               p.id IN (SELECT player_id FROM hesap.watchlist WHERE user_id = %(owner)s) AS izleniyor
+        FROM hesap.player_events e
         JOIN core.players p ON p.id = e.player_id
         WHERE e.created_at >= now() - make_interval(days => %(gun)s)
-          AND (p.id IN (SELECT player_id FROM core.watchlist WHERE owner = %(owner)s)
+          AND (p.id IN (SELECT player_id FROM hesap.watchlist WHERE user_id = %(owner)s)
                OR p.current_club_id = %(kulup)s
                OR (e.type = 'club_change' AND %(kulup)s IN ((e.details->>'from_club_id')::bigint,
                                                             (e.details->>'to_club_id')::bigint)));
@@ -73,10 +74,10 @@ def okundu(conn, owner, upto):
     with conn.cursor() as cur:
         cur.execute(
             """
-            INSERT INTO core.briefing_state (owner, read_upto)
-            VALUES (%s, LEAST(%s, (SELECT coalesce(max(id), 0) FROM core.player_events)))
-            ON CONFLICT (owner) DO UPDATE
-                SET read_upto = GREATEST(core.briefing_state.read_upto, EXCLUDED.read_upto), updated_at = now()
+            INSERT INTO hesap.briefing_state (user_id, read_upto)
+            VALUES (%s, LEAST(%s, (SELECT coalesce(max(id), 0) FROM hesap.player_events)))
+            ON CONFLICT (user_id) DO UPDATE
+                SET read_upto = GREATEST(hesap.briefing_state.read_upto, EXCLUDED.read_upto), updated_at = now()
             RETURNING read_upto;
             """,
             (owner, upto),
@@ -90,8 +91,8 @@ def kulubumu_yaz(conn, owner, club_id):
     with conn.cursor() as cur:
         cur.execute(
             """
-            INSERT INTO core.briefing_state (owner, my_club_id) VALUES (%s, %s)
-            ON CONFLICT (owner) DO UPDATE SET my_club_id = EXCLUDED.my_club_id, updated_at = now();
+            INSERT INTO hesap.briefing_state (user_id, my_club_id) VALUES (%s, %s)
+            ON CONFLICT (user_id) DO UPDATE SET my_club_id = EXCLUDED.my_club_id, updated_at = now();
             """,
             (owner, club_id),
         )

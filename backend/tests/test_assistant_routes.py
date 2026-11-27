@@ -18,8 +18,9 @@ def test_soru_cevaplanir_ve_kaydedilir(client, monkeypatch):
     assert gelen["baglam"]["player_id"] == 123
     assert r["ok"] and r["log_id"] == 812 and r["status"] == "ok" and r["intent"] == "greeting_help"
     assert r["answer"]["text"] and r["context"] == {"lang": "tr", "player_id": 123}
-    # kayda giden: owner, soru, dil, sayfa, niyet, güven, durum, araç, süre
-    assert yazilan["a"][:8] == ("local", "merhaba", "tr", "player:123", "greeting_help", 0.99, "ok", None)
+    # kayda giden: owner (oturumdaki kullanıcının id'si), soru, dil, sayfa, niyet, güven, durum, araç, süre
+    ben = client.get("/api/v2/auth/me").json()["user"]["id"]
+    assert yazilan["a"][:8] == (ben, "merhaba", "tr", "player:123", "greeting_help", 0.99, "ok", None)
     assert isinstance(yazilan["a"][8], int)
 
 
@@ -71,3 +72,13 @@ def test_kapsam_disi_ayri_durumla_kaydedilir(client, monkeypatch):
     r = client.post("/api/v2/assistant/ask", json={"question": "ısı haritasını çıkar"}).json()
     assert r["status"] == "out_of_scope" and r["answer"]["text"]
     assert yazilan["a"][6] == "out_of_scope"
+
+
+def test_araclar_soranin_kimligini_gorur(client, monkeypatch):
+    from assistant.araclar import KULLANICI
+
+    gorulen = {}
+    monkeypatch.setattr(assistant_routes, "sor", lambda m, b: gorulen.update(kim=KULLANICI.get()) or sahte_cevap())
+    monkeypatch.setattr(assistant_routes, "kaydet", lambda *a, **k: 1)
+    client.post("/api/v2/assistant/ask", json={"question": "izleme listem"})
+    assert gorulen["kim"] == client.get("/api/v2/auth/me").json()["user"]["id"]

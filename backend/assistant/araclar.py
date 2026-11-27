@@ -10,6 +10,7 @@ Sayılar her zaman servislerden gelir; araçlar hesap yapmaz, sadece seçip sade
 """
 
 import logging
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Callable, Literal
@@ -25,6 +26,9 @@ from db import get_connection
 log = logging.getLogger(__name__)
 
 Pozisyon = Literal["Goalkeeper", "Defender", "Midfield", "Attack"]
+
+# Soruyu soran kullanıcının id'si (asistan ucu ayarlar); kişiye özel araçlar (izleme listesi) bunu okur
+KULLANICI: ContextVar[int | None] = ContextVar("asistan_kullanici", default=None)
 
 
 @dataclass
@@ -938,13 +942,20 @@ class BosGirdi(BaseModel):
     pass
 
 
+def _sahip():
+    sahip = KULLANICI.get()
+    if sahip is None:                      # oturumsuz çağrı (betik/sınav): kimsenin listesine dokunmaz
+        raise HTTPException(status_code=401, detail="Kullanıcı yok")
+    return sahip
+
+
 @arac("watchlist", BosGirdi)
 def izleme_listesi(g):
     """İzleme listesindeki oyuncular ve uyarıları (sakatlık, sözleşme bitişi, değer değişimi)."""
 
-    from watchlist_routes import get_watchlist
+    from watchlist_routes import liste
 
-    return get_watchlist()
+    return liste(_sahip())
 
 
 class IzlemeGirdi(OyuncuGirdi):
@@ -956,10 +967,10 @@ class IzlemeGirdi(OyuncuGirdi):
 def izlemeye_ekle(g, v):
     """Oyuncuyu izleme listesine ekler (zaten varsa notu günceller)."""
 
-    from watchlist_routes import Not, put_watchlist
+    from watchlist_routes import ekle
 
     pid = oyuncu_coz(g.player, g.club, v)
-    put_watchlist(pid, Not(note=g.note))
+    ekle(_sahip(), pid, g.note)
     return {"ok": True, "player": _kimlik(_profil(pid))}
 
 
@@ -968,10 +979,10 @@ def izlemeye_ekle(g, v):
 def izlemeden_cikar(g, v):
     """Oyuncuyu izleme listesinden çıkarır."""
 
-    from watchlist_routes import delete_watchlist
+    from watchlist_routes import cikar
 
     pid = oyuncu_coz(g.player, g.club, v)
-    delete_watchlist(pid)
+    cikar(_sahip(), pid)
     return {"ok": True, "player": _kimlik(_profil(pid))}
 
 

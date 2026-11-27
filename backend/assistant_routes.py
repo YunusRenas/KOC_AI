@@ -9,18 +9,18 @@ import threading
 import time
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
+from assistant.araclar import KULLANICI
 from assistant.asistan import sor, tahminci
 from assistant.cevap import cevapla
 from assistant.cozumle import normalize
 from assistant.kayit import NEDENLER, geri_bildirim, istatistik, kaydet
 from assistant.panel import baglam_kur, donen_baglam, sayfa_metni
+from hesap.bagimlilik import aktif_kullanici
 
 
-# Kullanıcı girişi Aşama 10'da gelir; o zamana kadar tek kayıt sahibi
-SAHIP = "local"
 HATA_METNI = {"tr": "Bir hata oldu, tekrar dener misin?", "en": "Something went wrong, could you try again?"}
 
 log = logging.getLogger(__name__)
@@ -57,13 +57,15 @@ def onyukle():
 
 
 @router.post("/ask")
-def ask(govde: Soru):
+def ask(govde: Soru, kullanici: dict = Depends(aktif_kullanici)):
     """Soruyu cevaplar; cevapla() çıktısını, yeni sohbet bağlamını ve kayıt numarasını döndürür."""
 
     baslangic = time.perf_counter()
     context = govde.context.model_dump(exclude_none=True)
     dil = govde.context.lang
 
+    # Kişiye özel araçlar (izleme listesi) oturumdaki kullanıcının verisini kullanır
+    belirtec = KULLANICI.set(kullanici["id"])
     try:
         c = sor(govde.question, baglam_kur(context))
         cevap, durum, niyet, guven = cevapla(c.to_dict(), dil, normalize(govde.question)), c.status, c.intent, c.confidence
@@ -74,10 +76,12 @@ def ask(govde: Soru):
         log.exception("asistan sorusu cevaplanamadı: %r", govde.question)
         cevap, durum, niyet, guven, arac = {"text": HATA_METNI[dil]}, "error", None, None, None
         yeni_baglam = donen_baglam(context)
+    finally:
+        KULLANICI.reset(belirtec)
 
     sure = round((time.perf_counter() - baslangic) * 1000)
     try:
-        log_id = kaydet(SAHIP, govde.question, dil, sayfa_metni(govde.context.page), niyet, guven, durum, arac, sure)
+        log_id = kaydet(kullanici["id"], govde.question, dil, sayfa_metni(govde.context.page), niyet, guven, durum, arac, sure)
     except Exception:                          # kayıt yüzünden kimse cevapsız kalmaz
         log.exception("asistan kaydı yazılamadı")
         log_id = None
@@ -87,16 +91,17 @@ def ask(govde: Soru):
 
 
 @router.post("/feedback")
-def feedback(govde: GeriBildirim):
-    """👍/👎: aynı kayda ikinci gönderim öncekinin yerine geçer."""
+def feedback(govde: GeriBildirim, kullanici: dict = Depends(aktif_kullanici)):
+    """👍/👎: aynı kayda ikinci gönderim öncekinin yerine geçer. Başkasının kaydı 404."""
 
-    if not geri_bildirim(SAHIP, govde.log_id, govde.rating, govde.reason, govde.note):
+    if not geri_bildirim(kullanici["id"], govde.log_id, govde.rating, govde.reason, govde.note):
         raise HTTPException(status_code=404, detail="Kayıt bulunamadı")
     return {"ok": True}
 
 
 @router.get("/stats")
-def stats(days: int = Query(default=30, ge=1, le=365, description="Son kaç gün")):
+def stats(days: int = Query(default=30, ge=1, le=365, description="Son kaç gün"),
+          kullanici: dict = Depends(aktif_kullanici)):
     """Veri sağlığı sayfası: soru sayısı, anlaşılma oranı, 👍/👎, anlaşılmayan sorular, 👎 alan cevaplar."""
 
-    return {"ok": True, **istatistik(SAHIP, days)}
+    return {"ok": True, **istatistik(kullanici["id"], days)}

@@ -1,6 +1,6 @@
 """Kör sınav (8.8): görülmemiş soruları asistana sorar, sonucu kullanıcının puanlayacağı Markdown'a yazar.
 
-Sorular eğitime girmez ve günlüğe (core.assistant_log) yazılmaz. Her soru bağımsızdır: sohbet bağlamı taşınmaz.
+Sorular eğitime girmez ve günlüğe (hesap.assistant_log) yazılmaz. Her soru bağımsızdır: sohbet bağlamı taşınmaz.
 
     python -m assistant.sinav
 """

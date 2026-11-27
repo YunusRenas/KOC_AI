@@ -1,5 +1,3 @@
-from uuid import uuid4
-
 import pytest
 
 from briefing import guncelle
@@ -86,10 +84,10 @@ def test_hafif_anlik_goruntu_lig_dosyasina_dokunmaz(tmp_path, monkeypatch):
 
 
 @pytest.mark.db
-def test_hedef_birlesimi_tekil():
+def test_hedef_birlesimi_tekil(gecici_kullanici):
     from db import get_connection
 
-    owner = f"pytest-{uuid4().hex[:8]}"
+    owner = gecici_kullanici
     conn = get_connection()
     try:
         with conn.cursor() as cur:
@@ -99,10 +97,12 @@ def test_hedef_birlesimi_tekil():
                         "('Pytest A', %s, true), ('Pytest B', %s, true), ('Pytest C', NULL, true) RETURNING id;",
                         (kulup, kulup))
             a, b, c = [r[0] for r in cur.fetchall()]
-            cur.execute("INSERT INTO core.watchlist (owner, player_id) VALUES (%s, %s), (%s, %s);", (owner, a, owner, c))
-            cur.execute("INSERT INTO core.briefing_state (owner, my_club_id) VALUES (%s, %s);", (owner, kulup))
-            idler = sorted(h["id"] for h in guncelle.hedef_oyuncular(cur, owner))
-        assert idler == sorted([a, b, c])
+            cur.execute("INSERT INTO hesap.watchlist (user_id, player_id) VALUES (%s, %s), (%s, %s);",
+                        (owner, a, owner, c))
+            cur.execute("INSERT INTO hesap.briefing_state (user_id, my_club_id) VALUES (%s, %s);", (owner, kulup))
+            idler = [h["id"] for h in guncelle.hedef_oyuncular(cur)]
+        # Diğer kullanıcıların hedefleri de gelir; bu kullanıcınınkiler tekrarsız içinde
+        assert {a, b, c} <= set(idler) and len(idler) == len(set(idler))
     finally:
         conn.rollback()
         conn.close()
@@ -128,9 +128,10 @@ def test_eksikler_kayda_duser():
 def test_yukleme_hatasi_guncellemeyi_basarisiz_yapar(monkeypatch):
     from db import get_connection
 
-    owner = f"pytest-{uuid4().hex[:8]}"
+    kayit = {}
 
     def topla(hedef, tm, fm, run):
+        kayit["id"] = run.id
         run.ok()
         return {"kadro": [], "sakatlik": [], "fotmob": {}, "basarili": {1}}
 
@@ -142,17 +143,17 @@ def test_yukleme_hatasi_guncellemeyi_basarisiz_yapar(monkeypatch):
     monkeypatch.setattr(guncelle, "load_hafif", yukle)
 
     with pytest.raises(RuntimeError):
-        guncelle.hafif_guncelle(owner, tm_istemci=object(), fm_istemci=object())
+        guncelle.hafif_guncelle(tm_istemci=object(), fm_istemci=object())
 
     conn = get_connection()
     try:
         with conn.cursor() as cur:
-            cur.execute("SELECT status, message FROM core.ingest_runs WHERE source = 'hafif' AND scope = %s;",
-                        (owner,))
+            cur.execute("SELECT status, message, scope FROM core.ingest_runs WHERE id = %s;", (kayit["id"],))
             satirlar = cur.fetchall()
-            cur.execute("DELETE FROM core.ingest_runs WHERE source = 'hafif' AND scope = %s;", (owner,))
+            cur.execute("DELETE FROM core.ingest_runs WHERE id = %s;", (kayit["id"],))
         conn.commit()
     finally:
         conn.close()
 
     assert len(satirlar) == 1 and satirlar[0][0] == "failed" and "yükleme patladı" in satirlar[0][1]
+    assert satirlar[0][2] == "hepsi"

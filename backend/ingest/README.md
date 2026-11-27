@@ -107,8 +107,8 @@ için günlük güncellemede "güncellenemedi" sayılır; kulüp değişikliği 
 haftalık taramada yazılır.
 
 Ardından olay üretici (`python -m briefing.uretici`; haftalık zincirin sonunda tüm oyuncular
-için de çalışır) her oyuncunun durum fotoğrafını (`core.player_snapshot`) yenisiyle
-karşılaştırıp `core.player_events`'e olay yazar: sakatlık, dönüş, uzama, kulüp, sözleşme,
+için de çalışır) her oyuncunun durum fotoğrafını (`hesap.player_snapshot`) yenisiyle
+karşılaştırıp `hesap.player_events`'e olay yazar: sakatlık, dönüş, uzama, kulüp, sözleşme,
 aktiflik, değer, form, süre. Süre kuralı yalnız oyuncunun şu anki kulübünün maçlarına bakar
 (milli maçlar karışmaz). Tahmini dönüş tarihi geçince "döndü" yazılan sakatlığı Transfermarkt
 sonradan ileri atarsa "uzadı" yazılır. İlk kez görülen oyuncu için yalnız fotoğraf alınır. Bir

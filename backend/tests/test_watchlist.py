@@ -80,3 +80,9 @@ def test_ekle_listele_guncelle_sil(client, izlenen_oyuncu):
 @pytest.mark.db
 def test_olmayan_oyuncu_eklenemez(client):
     assert client.put("/api/v2/watchlist/999999999", json={}).status_code == 404
+
+
+def test_veride_olmayan_oyuncuya_uyari_yok():
+    bos = dict(injury_raw=None, injury_until=None, contract_days=None, is_active=None,
+               market_value_eur=None, value_at_add=1_000_000)
+    assert uyarilar({**bos, "missing": True}) == []

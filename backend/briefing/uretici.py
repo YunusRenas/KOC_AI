@@ -50,7 +50,7 @@ def _donen_sakatliklar(cur, idler):
 
     cur.execute(
         """
-        SELECT player_id, details->>'key', details->>'until' FROM core.player_events
+        SELECT player_id, details->>'key', details->>'until' FROM hesap.player_events
         WHERE type = 'injury_return' AND details ? 'key' AND player_id = ANY(%s);
         """,
         (idler,),
@@ -97,7 +97,7 @@ def uret(conn, oyuncu_idleri=None, bugun=None):
             yazilan = len(execute_values(
                 cur,
                 """
-                INSERT INTO core.player_events (player_id, type, happened_on, details, dedup_key) VALUES %s
+                INSERT INTO hesap.player_events (player_id, type, happened_on, details, dedup_key) VALUES %s
                 ON CONFLICT (dedup_key) DO NOTHING RETURNING id;
                 """,
                 satirlar, fetch=True,

@@ -1,5 +1,3 @@
-from uuid import uuid4
-
 import pytest
 
 from assistant.kayit import geri_bildirim, istatistik, kaydet
@@ -9,17 +7,10 @@ pytestmark = pytest.mark.db
 
 
 @pytest.fixture
-def sahip():
-    from db import get_connection
+def sahip(gecici_kullanici):
+    """Kayıtlar geçici kullanıcıya yazılır; kullanıcı silinince kaskadla gider."""
 
-    owner = f"pytest-{uuid4().hex[:8]}"
-    yield owner
-
-    conn = get_connection()
-    with conn.cursor() as cur:
-        cur.execute("DELETE FROM core.assistant_log WHERE owner = %s;", (owner,))
-    conn.commit()
-    conn.close()
+    return gecici_kullanici
 
 
 def test_kaydet_ve_istatistik(sahip):
@@ -64,7 +55,7 @@ def test_gun_filtresi_ve_liste_siniri(sahip):
     eski = kaydet(sahip, "eski", "tr", None, "x", 0.2, "unclear", None, 5)
     conn = get_connection()
     with conn.cursor() as cur:
-        cur.execute("UPDATE core.assistant_log SET created_at = now() - interval '40 days' WHERE id = %s;", (eski,))
+        cur.execute("UPDATE hesap.assistant_log SET created_at = now() - interval '40 days' WHERE id = %s;", (eski,))
     conn.commit()
     conn.close()
 

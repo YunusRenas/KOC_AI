@@ -103,6 +103,22 @@ def anonim_client():
 
 
 @pytest.fixture
+def gecici_kullanici():
+    """Geçici koç kullanıcısının id'si; test sonunda silinir (kişisel satırları da kaskadla gider)."""
+    from db import get_connection
+    from hesap import kullanicilar
+
+    _, user_id, _ = _hesap_olustur("koc", gecici_kalsin=True)
+    yield user_id
+
+    conn = get_connection()
+    try:
+        kullanicilar.sil(conn, user_id)
+    finally:
+        conn.close()
+
+
+@pytest.fixture
 def koc_client_yap():
     """Fabrika: koc_client_yap(gecici=False) -> (TestClient, user_id)."""
 

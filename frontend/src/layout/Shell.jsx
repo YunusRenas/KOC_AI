@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import { useQuery } from "@tanstack/react-query";
-import { Activity, Bell, BookOpen, Columns3, Compass, History, KeyRound, LogOut, MessageSquare, Moon, Search, Star, Sun, Swords } from "lucide-react";
+import { Activity, Bell, BookOpen, Columns3, Compass, History, KeyRound, LogOut, MessageCircleQuestion, MessageSquare, Moon, Search, Star, Sun, Swords, Users } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, Outlet } from "react-router";
@@ -21,10 +21,12 @@ const MENU = [
   { to: "/izleme", label: "nav.watchlist", icon: Star, alt: true },
   { to: "/rakip", label: "nav.opponent", icon: Swords, alt: true },
   { to: "/kurallar", label: "nav.rules", icon: BookOpen, alt: false },
-  { to: "/veri", label: "nav.dataHealth", icon: Activity, alt: false },
+  { to: "/yonetim/hesaplar", label: "nav.users", icon: Users, alt: false, yonetici: true },
+  { to: "/yonetim/sorular", label: "nav.questions", icon: MessageCircleQuestion, alt: false, yonetici: true },
+  { to: "/veri", label: "nav.dataHealth", icon: Activity, alt: false, yonetici: true },
 ];
 // Yönetici alanı koça gösterilmez (arka uç da kapatır)
-const menuGoster = (menu, kullanici) => menu.filter((m) => m.to !== "/veri" || kullanici?.role === "yonetici");
+const menuGoster = (menu, kullanici) => menu.filter((m) => !m.yonetici || kullanici?.role === "yonetici");
 const ESKI_ARAYUZ = import.meta.env.VITE_ESKI_ARAYUZ !== "0";
 
 function useTema() {

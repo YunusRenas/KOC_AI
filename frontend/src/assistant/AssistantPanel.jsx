@@ -3,6 +3,7 @@ import { MapPin, RotateCcw, SendHorizontal, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useOturum } from "../auth/Oturum";
 import Mesaj from "./Mesaj";
 import { useAsistan } from "./useAsistan";
 
@@ -13,6 +14,7 @@ const masaustu = () => window.matchMedia("(min-width: 1024px)").matches;
 // Kapalıyken de bağlı kalır: gönderilmiş bir soru kapatınca kaybolmaz.
 export default function AssistantPanel({ acik, onKapat, sayfa, onEtiketKapat, girdiRef, panelRef }) {
   const { t } = useTranslation();
+  const { kullanici } = useOturum();
   const { mesajlar, bekliyor, gonder, tekrarDene, yeniSohbet, puanla } = useAsistan({ sayfa });
   const [metin, setMetin] = useState("");
   const listeRef = useRef(null);
@@ -114,6 +116,7 @@ export default function AssistantPanel({ acik, onKapat, sayfa, onEtiketKapat, gi
           <SendHorizontal className="size-4" aria-hidden />
         </button>
       </form>
+      {kullanici?.role === "koc" && <p className="px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-xs text-muted">{t("auth.assistantNotice")}</p>}
     </section>
   );
 }

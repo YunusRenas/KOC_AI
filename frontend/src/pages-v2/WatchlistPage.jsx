@@ -69,6 +69,30 @@ function NotAlani({ o }) {
   );
 }
 
+// Oyuncu veriden kalktı (ad/kulüp yok): sayfaya bağlantı verilmez, yalnız listeden çıkarılabilir
+function KayipSatir({ o }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const cikar = useMutation({
+    mutationFn: () => api.watchlistRemove(o.id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["watchlist"] }),
+  });
+
+  return (
+    <li className="flex items-center justify-between gap-3 border-b border-line py-4">
+      <div className="min-w-0">
+        <p className="italic text-muted">{t("watch.missing")}</p>
+        {o.note && <p className="mt-1 break-words text-sm">{o.note}</p>}
+      </div>
+      <button type="button" onClick={() => cikar.mutate()} disabled={cikar.isPending}
+              aria-label={t("watch.remove")} title={t("watch.remove")}
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-sm border border-line text-muted hover:border-danger hover:text-danger">
+        <Trash2 className="size-4" aria-hidden />
+      </button>
+    </li>
+  );
+}
+
 function Satir({ o, secili, onSec, secimDolu }) {
   const { t } = useTranslation();
   const f = useFormat();
@@ -149,7 +173,7 @@ export default function WatchlistPage() {
             </p>
           )}
         </div>
-        {oyuncular.length > 1 && (
+        {oyuncular.filter((o) => !o.missing).length > 1 && (
           <button type="button" disabled={mevcut.length < 2}
                   onClick={() => navigate(`/karsilastir?ids=${mevcut.join(",")}`)}
                   className="inline-flex h-10 items-center gap-2 rounded-sm bg-accent px-4 font-medium text-accent-ink hover:brightness-110 disabled:cursor-not-allowed disabled:bg-panel-2 disabled:text-muted">
@@ -165,10 +189,12 @@ export default function WatchlistPage() {
         ? <Empty>{t("watch.empty")}</Empty>
         : (
           <ol>
-            {oyuncular.map((o) => (
-              <Satir key={o.id} o={o} secili={mevcut.includes(o.id)} onSec={() => sec(o.id)}
-                     secimDolu={mevcut.length >= EN_FAZLA_KARSILASTIRMA} />
-            ))}
+            {oyuncular.map((o) => (o.missing
+              ? <KayipSatir key={o.id} o={o} />
+              : (
+                <Satir key={o.id} o={o} secili={mevcut.includes(o.id)} onSec={() => sec(o.id)}
+                       secimDolu={mevcut.length >= EN_FAZLA_KARSILASTIRMA} />
+              )))}
           </ol>
         ))}
     </div>

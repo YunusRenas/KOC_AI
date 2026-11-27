@@ -93,7 +93,8 @@ async function gonder(method, yol, govde, { signal } = {}) {
 
 export const apiPost = (yol, govde, opts) => gonder("POST", yol, govde, opts);
 export const apiPut = (yol, govde, opts) => gonder("PUT", yol, govde, opts);
-export const apiDelete = (yol, opts) => gonder("DELETE", yol, undefined, opts);
+// DELETE gövdesi isteğe bağlı (kalıcı hesap silmede onay adı gövdede gider)
+export const apiDelete = (yol, govde, opts) => gonder("DELETE", yol, govde, opts);
 
 export const api = {
   searchPlayers: (filtre, opts) => apiGet("/api/v2/players/search", filtre, opts),
@@ -123,6 +124,13 @@ export const api = {
   assistantAsk: (question, context) => apiPost("/api/v2/assistant/ask", { question, context }),
   assistantFeedback: (govde) => apiPost("/api/v2/assistant/feedback", govde),
   assistantStats: (days, opts) => apiGet("/api/v2/assistant/stats", { days }, opts),
+  adminUsers: (opts) => apiGet("/api/v2/admin/users", null, opts),
+  adminUserCreate: (username, role) => apiPost("/api/v2/admin/users", { username, role }),
+  adminUserClose: (id) => apiPost(`/api/v2/admin/users/${id}/close`),
+  adminUserOpen: (id) => apiPost(`/api/v2/admin/users/${id}/open`),
+  adminUserReset: (id) => apiPost(`/api/v2/admin/users/${id}/reset-password`),
+  adminUserDelete: (id, confirmUsername) => apiDelete(`/api/v2/admin/users/${id}`, { confirm_username: confirmUsername }),
+  adminQuestions: (params, opts) => apiGet("/api/v2/admin/questions", params, opts),
   briefing: (opts) => apiGet("/api/v2/briefing", null, opts),
   briefingUnread: (opts) => apiGet("/api/v2/briefing/unread", null, opts),
   briefingRead: (upto) => apiPost("/api/v2/briefing/read", { upto }),

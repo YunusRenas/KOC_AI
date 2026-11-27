@@ -10,6 +10,8 @@ const Watchlist = lazy(() => import("./pages-v2/WatchlistPage.jsx"));
 const Opponent = lazy(() => import("./pages-v2/OpponentPage.jsx"));
 const DataHealth = lazy(() => import("./pages-v2/DataHealthPage.jsx"));
 const Rules = lazy(() => import("./pages-v2/RulesPage.jsx"));
+const AdminUsers = lazy(() => import("./pages-v2/admin/UsersPage.jsx"));
+const AdminQuestions = lazy(() => import("./pages-v2/admin/QuestionsPage.jsx"));
 const Briefing = lazy(() => import("./pages-v2/BriefingPage.jsx"));
 // VITE_ESKI_ARAYUZ=0 derlemesinde koşul derleme anında yanlışa sabitlenir; eski arayüz pakete girmez
 const Legacy = import.meta.env.VITE_ESKI_ARAYUZ !== "0" ? lazy(() => import("./legacy/LegacyPage.jsx")) : null;
@@ -52,6 +54,14 @@ export function LazyLegacyPage() {
 
 export function LazyRulesPage() {
   return <Bekle><Rules /></Bekle>;
+}
+
+export function LazyAdminUsersPage() {
+  return <Bekle><AdminUsers /></Bekle>;
+}
+
+export function LazyAdminQuestionsPage() {
+  return <Bekle><AdminQuestions /></Bekle>;
 }
 
 export function LazyBriefingPage() {

@@ -856,11 +856,16 @@ UYARI = {"tr": {"injured": "sakat", "contract_ending": "sözleşmesi bitiyor", "
                 "value_up": "value up", "value_down": "value down"}}
 
 
+# İzleme listesindeki oyuncu core.players'ta artık yoksa (izleme sayfasındaki satırla aynı söz); bağlantı yok
+VERIDE_YOK = {"tr": "Bu oyuncu artık veride yok", "en": "This player is no longer in the data"}
+
+
 def _izleme(r, e, dil):
     oyuncular = r["players"]
     if not oyuncular:
         return {"text": "İzleme listen boş." if dil == "tr" else "Your watchlist is empty.", "link": "/izleme"}
-    satirlar = [{"label": o["name"], "detail": ", ".join(UYARI[dil][u["key"]] for u in o["alerts"]) or
+    satirlar = [{"label": VERIDE_YOK[dil], "detail": None} if o.get("missing") else
+                {"label": o["name"], "detail": ", ".join(UYARI[dil][u["key"]] for u in o["alerts"]) or
                  euro(o.get("market_value_eur"), dil), "link": f"/oyuncular/{o['id']}"} for o in oyuncular]
     uyarili = sum(1 for o in oyuncular if o["alerts"])
     metin = (f"İzleme listende {len(oyuncular)} oyuncu var; {uyarili} tanesinde dikkat gerektiren durum var."

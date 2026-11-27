@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
 from app_config import AppConfig
+from briefing.okuma import kulubum
 from db import get_connection
 from hesap import kullanicilar, oturum, sifre
 from hesap.bagimlilik import CEREZ_ADI, aktif_kullanici
@@ -10,7 +11,9 @@ from hesap.sinir import GirisSiniri
 router = APIRouter(prefix="/api/v2", tags=["Hesap (v2)"])
 
 _sinir = GirisSiniri()
-_CEREZ_SURESI = 30 * 24 * 3600
+# Çerez uzun yaşar (tarayıcı üst sınırı ~400 gün); oturumun geçerliliğini sunucudaki
+# kayan 30 günlük expires_at belirler, böylece her kullanımda uzayan oturum çerez yüzünden düşmez.
+_CEREZ_SURESI = 400 * 24 * 3600
 _DILLER = {"tr", "en"}
 
 
@@ -28,9 +31,13 @@ class DilIstegi(BaseModel):
     lang: str
 
 
-def _acik(kullanici: dict) -> dict:
-    """Yanıta yalnız güvenli alanlar çıkar (özet/anahtar asla)."""
-    return {k: kullanici.get(k) for k in ("id", "username", "role", "lang", "must_change_password")}
+def _acik(kullanici: dict, conn) -> dict:
+    """Yanıta yalnız güvenli alanlar çıkar (özet/anahtar asla) + hesabın kendi takımı."""
+    acik = {k: kullanici.get(k) for k in ("id", "username", "role", "lang", "must_change_password")}
+    with conn.cursor() as cur:
+        acik["my_club"] = kulubum(cur, kullanici["id"])
+    conn.rollback()     # yalnız okuma: bağlantı açık işlemde kalmasın
+    return acik
 
 
 @router.get("/health")
@@ -59,6 +66,7 @@ def giris(govde: GirisIstegi, request: Request, response: Response):
 
         _sinir.temizle(anahtar)
         token = oturum.ac(conn, kayit["id"])
+        acik = _acik(kayit, conn)
     finally:
         conn.close()
 
@@ -66,7 +74,7 @@ def giris(govde: GirisIstegi, request: Request, response: Response):
         CEREZ_ADI, token, max_age=_CEREZ_SURESI, httponly=True,
         secure=AppConfig.KOC_SUNUCU, samesite="lax", path="/",
     )
-    return {"user": _acik(kayit)}
+    return {"user": acik}
 
 
 @router.post("/auth/logout")
@@ -84,7 +92,11 @@ def cikis(request: Request, response: Response):
 
 @router.get("/auth/me")
 def ben(kullanici: dict = Depends(aktif_kullanici)):
-    return {"user": _acik(kullanici)}
+    conn = get_connection()
+    try:
+        return {"user": _acik(kullanici, conn)}
+    finally:
+        conn.close()
 
 
 @router.post("/auth/password")
@@ -120,7 +132,6 @@ def dil_degistir(govde: DilIstegi, kullanici: dict = Depends(aktif_kullanici)):
     conn = get_connection()
     try:
         kullanicilar.dil_yaz(conn, kullanici["id"], govde.lang)
+        return {"user": _acik({**kullanici, "lang": govde.lang}, conn)}
     finally:
         conn.close()
-
-    return {"user": _acik({**kullanici, "lang": govde.lang})}

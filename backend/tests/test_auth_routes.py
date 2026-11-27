@@ -34,7 +34,8 @@ def test_login_ve_me():
     assert yanit.status_code == 200
     kullanici = yanit.json()["user"]
     assert kullanici["username"] == ad and kullanici["role"] == "koc"
-    assert set(kullanici) == {"id", "username", "role", "lang", "must_change_password"}
+    assert set(kullanici) == {"id", "username", "role", "lang", "must_change_password", "my_club"}
+    assert kullanici["my_club"] is None
     assert "koc_oturum" in c.cookies
     assert c.get("/api/v2/auth/me").json()["user"]["id"] == kullanici["id"]
 
@@ -111,3 +112,45 @@ def test_cikis():
     assert c.get("/api/v2/auth/me").status_code == 401
     c.cookies.set("koc_oturum", token)
     assert c.get("/api/v2/auth/me").status_code == 401
+
+
+def test_cerez_uzun_omurlu_gecerlilik_sunucuda():
+    """Çerez 400 gün yaşar; geçerliliği sunucudaki kayan 30 günlük expires_at belirler."""
+    ad, _, sifre = _hesap_olustur("koc")
+    _, yanit = _giris(ad, sifre)
+    cerez = yanit.headers["set-cookie"]
+    assert "Max-Age=34560000" in cerez and "HttpOnly" in cerez
+
+
+def test_giris_suresi_dolmus_oturumlari_siler():
+    ad, uid, sifre = _hesap_olustur("koc")
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("INSERT INTO hesap.sessions (token_hash, user_id, expires_at) "
+                        "VALUES (%s, %s, now() - interval '1 day');", ("pytest-eski-" + uuid4().hex, uid))
+        conn.commit()
+        _giris(ad, sifre)
+        with conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM hesap.sessions WHERE expires_at < now();")
+            assert cur.fetchone()[0] == 0
+    finally:
+        conn.close()
+
+
+def test_cereziz_istek_veritabanina_gitmeden_401(anonim_client, monkeypatch):
+    from hesap import bagimlilik
+
+    def patla():
+        raise AssertionError("çerez yokken veritabanı açılmamalı")
+
+    monkeypatch.setattr(bagimlilik, "get_connection", patla)
+    yanit = anonim_client.get("/api/v2/players/search?q=ab")
+    assert yanit.status_code == 401 and yanit.json()["detail"] == "not_authenticated"
+
+
+def test_gecici_sifreyle_dil_yazilabilir(koc_client_yap):
+    c, _ = koc_client_yap(gecici=True)
+    yanit = c.put("/api/v2/auth/me/lang", json={"lang": "en"})
+    assert yanit.status_code == 200 and yanit.json()["user"]["lang"] == "en"
+    assert c.get("/api/v2/auth/me").json()["user"]["lang"] == "en"

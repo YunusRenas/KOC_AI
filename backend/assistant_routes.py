@@ -102,6 +102,10 @@ def feedback(govde: GeriBildirim, kullanici: dict = Depends(aktif_kullanici)):
 @router.get("/stats")
 def stats(days: int = Query(default=30, ge=1, le=365, description="Son kaç gün"),
           kullanici: dict = Depends(aktif_kullanici)):
-    """Veri sağlığı sayfası: soru sayısı, anlaşılma oranı, 👍/👎, anlaşılmayan sorular, 👎 alan cevaplar."""
+    """Veri sağlığı sayfası: soru sayısı, anlaşılma oranı, 👍/👎, anlaşılmayan sorular, 👎 alan cevaplar.
 
-    return {"ok": True, **istatistik(kullanici["id"], days)}
+    Yönetici tüm hesapların kaydını görür (koçların sorularını görmesi kullanıcı kararı); koç yalnız kendisininkini.
+    """
+
+    sahip = None if kullanici["role"] == "yonetici" else kullanici["id"]
+    return {"ok": True, **istatistik(sahip, days)}

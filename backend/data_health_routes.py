@@ -1,14 +1,17 @@
 from datetime import date, datetime, timezone
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from psycopg2.extras import RealDictCursor
 
 from db import get_connection
+from hesap.bagimlilik import yonetici_gerekli
 
 
+# Yalnız yönetici: yol denetimine (hesap/bagimlilik.py) ek olarak router düzeyinde
 router = APIRouter(
     prefix="/api/v2/data",
-    tags=["Veri Sağlığı (v2)"]
+    tags=["Veri Sağlığı (v2)"],
+    dependencies=[Depends(yonetici_gerekli)],
 )
 
 # Bu süreden eski başarılı çalışması olan kaynak "bayat" sayılır

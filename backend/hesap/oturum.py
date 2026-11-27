@@ -12,6 +12,8 @@ def _ozet(anahtar: str) -> str:
 def ac(conn, user_id) -> str:
     anahtar = secrets.token_urlsafe(32)
     with conn.cursor() as cur:
+        # Süresi dolmuş oturumlar birikmesin: her girişte temizlenir
+        cur.execute("DELETE FROM hesap.sessions WHERE expires_at < now();")
         cur.execute(
             "INSERT INTO hesap.sessions (token_hash, user_id, expires_at) "
             "VALUES (%s, %s, now() + make_interval(days => %s));",

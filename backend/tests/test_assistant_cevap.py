@@ -968,3 +968,15 @@ def test_dizilis_icin_hic_kart_yoksa_liste_vaat_edilmez():
     t = cevapla(c("tactics", r, intent="tactical_advice"), "tr", "")["text"]
     assert "şunlar var" not in t and "kartım yok" in t
     assert not cevapla(c("tactics", r, intent="tactical_advice"), "en", "")["text"].endswith(":")
+
+
+def test_izleme_listesinde_veride_olmayan_oyuncu():
+    r = {"ok": True, "players": [
+        {**OYUNCU, "missing": False, "alerts": []},
+        {"id": 99, "missing": True, "name": None, "market_value_eur": None, "alerts": []},
+    ]}
+    tr = cevapla(c("watchlist", r), "tr")
+    assert tr["items"][0]["link"] == "/oyuncular/7"
+    assert tr["items"][1] == {"label": "Bu oyuncu artık veride yok", "detail": None}
+    en = cevapla(c("watchlist", r), "en")
+    assert en["items"][1]["label"] == "This player is no longer in the data" and "link" not in en["items"][1]

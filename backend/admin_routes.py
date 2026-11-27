@@ -6,10 +6,11 @@ from pydantic import BaseModel
 from assistant import kayit
 from db import get_connection
 from hesap import kullanicilar
-from hesap.bagimlilik import aktif_kullanici
+from hesap.bagimlilik import aktif_kullanici, yonetici_gerekli
 
-# Yönetici denetimi uygulama düzeyinde (hesap/bagimlilik.py): /api/v2/admin* yalnız yönetici.
-router = APIRouter(prefix="/api/v2/admin", tags=["Yönetici (v2)"])
+# Yönetici denetimi uygulama düzeyinde (hesap/bagimlilik.py: /api/v2/admin* yalnız yönetici);
+# router düzeyindeki bağımlılık ikinci kilit.
+router = APIRouter(prefix="/api/v2/admin", tags=["Yönetici (v2)"], dependencies=[Depends(yonetici_gerekli)])
 
 _ACIK_ALANLAR = ("id", "username", "role", "lang", "is_active", "must_change_password", "created_at", "last_login_at")
 
@@ -102,7 +103,10 @@ def hesap_yeniden_ac(user_id: int):
 
 
 @router.post("/users/{user_id}/reset-password")
-def sifre_sifirla(user_id: int):
+def sifre_sifirla(user_id: int, ben: dict = Depends(aktif_kullanici)):
+    # Kendi şifresini sıfırlayan yönetici oturumunu kaybeder ve geçici şifreyi göremeden kilitlenir
+    if user_id == ben["id"]:
+        raise HTTPException(status_code=409, detail="cannot_reset_self")
     conn = get_connection()
     try:
         gecici = _yaz(lambda: kullanicilar.sifre_sifirla(conn, user_id))  # oturumları da siler

@@ -171,3 +171,37 @@ def test_hedef_oyuncular_birlesim(ortam):
     assert len(idler) == len(set(idler))
     assert {pa, pb, kadro} <= set(idler)
     assert pc not in idler and kadro_pasif not in idler
+
+
+def test_kulubum_hesapta_me_ile_gelir(koc_client_yap, ortam):
+    (a, _), (b, _) = koc_client_yap(), koc_client_yap()
+    kulup = ortam.kulup()
+
+    assert a.get("/api/v2/auth/me").json()["user"]["my_club"] is None
+    assert a.put("/api/v2/briefing/my-club", json={"club_id": kulup}).status_code == 200
+
+    assert a.get("/api/v2/auth/me").json()["user"]["my_club"] == {"id": kulup, "name": "Pytest Ayrım FK"}
+    assert b.get("/api/v2/auth/me").json()["user"]["my_club"] is None      # başka hesaba sızmaz
+
+    # Kulüp veriden silinirse boş görünür
+    with ortam.conn.cursor() as cur:
+        cur.execute("DELETE FROM core.clubs WHERE id = %s;", (kulup,))
+    ortam.conn.commit()
+    assert a.get("/api/v2/auth/me").json()["user"]["my_club"] is None
+
+    assert a.put("/api/v2/briefing/my-club", json={"club_id": None}).status_code == 200
+    assert a.get("/api/v2/auth/me").json()["user"]["my_club"] is None
+
+
+def test_asistan_istatistigi_yoneticide_tum_hesaplar(client, koc_client_yap):
+    (a, a_id), (b, _) = koc_client_yap(), koc_client_yap()
+    soru = f"pytest istatistik {uuid4().hex[:8]}"
+    log_id = kaydet(a_id, soru, "tr", None, "x", 0.2, "unclear", None, 5)
+    assert a.post("/api/v2/assistant/feedback", json={"log_id": log_id, "rating": -1}).status_code == 200
+
+    def sorular(c):
+        return {s["question"] for s in c.get("/api/v2/assistant/stats").json()["unclear"]}
+
+    assert soru in sorular(a)
+    assert soru not in sorular(b)                 # koç yalnız kendisininkini görür
+    assert soru in sorular(client)                # yönetici tüm hesapları görür

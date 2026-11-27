@@ -10,7 +10,7 @@ from db import get_connection
 NEDENLER = ("misunderstood", "wrong_number", "incomplete", "other")
 LISTE = 20
 
-_ARALIK = "user_id = %(owner)s AND created_at >= now() - make_interval(days => %(days)s)"
+_ARALIK = "created_at >= now() - make_interval(days => %(days)s)"
 
 
 def kaydet(owner, question, lang, page, intent, confidence, status, tool, ms):
@@ -74,7 +74,9 @@ def listele(cur, user_id, statuses, rating, days, limit):
 
 
 def istatistik(owner, days):
+    """owner None ise tüm hesaplar (yönetici görünümü), değilse yalnız o kullanıcı."""
     p = {"owner": owner, "days": days, "liste": LISTE}
+    aralik = _ARALIK if owner is None else f"user_id = %(owner)s AND {_ARALIK}"
     conn = get_connection()
     try:
         with conn.cursor() as cur:
@@ -82,14 +84,14 @@ def istatistik(owner, days):
                 f"""
                 SELECT count(*), count(*) FILTER (WHERE status NOT IN ('unclear', 'out_of_scope')), round(avg(ms)),
                        count(*) FILTER (WHERE rating = 1), count(*) FILTER (WHERE rating = -1)
-                FROM hesap.assistant_log WHERE {_ARALIK};
+                FROM hesap.assistant_log WHERE {aralik};
                 """, p)
             toplam, anlasilan, ort_ms, iyi, kotu = cur.fetchone()
 
             cur.execute(
                 f"""
                 SELECT question, created_at, intent, confidence, status FROM hesap.assistant_log
-                WHERE {_ARALIK} AND status IN ('unclear', 'need_entity', 'out_of_scope')
+                WHERE {aralik} AND status IN ('unclear', 'need_entity', 'out_of_scope')
                 ORDER BY created_at DESC, id DESC LIMIT %(liste)s;
                 """, p)
             anlasilmayan = [{"question": q, "at": at.isoformat(), "intent": i, "confidence": c, "kind": s}
@@ -98,7 +100,7 @@ def istatistik(owner, days):
             cur.execute(
                 f"""
                 SELECT question, created_at, intent, reason, note FROM hesap.assistant_log
-                WHERE {_ARALIK} AND rating = -1
+                WHERE {aralik} AND rating = -1
                 ORDER BY created_at DESC, id DESC LIMIT %(liste)s;
                 """, p)
             begenilmeyen = [{"question": q, "at": at.isoformat(), "intent": i, "reason": r, "note": n}

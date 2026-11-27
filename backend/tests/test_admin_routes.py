@@ -250,3 +250,34 @@ def test_koc_admin_ucuna_403(koc_client_yap):
     assert koc.get(f"{ONEK}/users").status_code == 403
     assert koc.get(f"{ONEK}/questions").status_code == 403
     assert koc.post(f"{ONEK}/users", json={"username": _ad(), "role": "koc"}).status_code == 403
+
+
+def test_kendi_sifresini_sifirlayamaz(client):
+    y = client.post(f"{ONEK}/users/{_kendi_id(client)}/reset-password")
+    assert y.status_code == 409 and y.json()["detail"] == "cannot_reset_self"
+    assert client.get("/api/v2/auth/me").status_code == 200       # oturum düşmedi
+
+
+def test_yonetici_routerlari_kendi_denetimini_tasir():
+    """Yol denetimi atlansa bile router düzeyindeki bağımlılık koçu reddeder."""
+    from types import SimpleNamespace
+
+    from fastapi import HTTPException
+
+    import admin_routes
+    import data_health_routes
+    from hesap.bagimlilik import yonetici_gerekli
+
+    for router in (admin_routes.router, data_health_routes.router):
+        assert any(d.dependency is yonetici_gerekli for d in router.dependencies)
+
+    def istek(kullanici):
+        return SimpleNamespace(state=SimpleNamespace(kullanici=kullanici) if kullanici else SimpleNamespace())
+
+    with pytest.raises(HTTPException) as hata:
+        yonetici_gerekli(istek({"id": 1, "role": "koc"}))
+    assert hata.value.status_code == 403 and hata.value.detail == "admin_only"
+    with pytest.raises(HTTPException) as hata:
+        yonetici_gerekli(istek(None))
+    assert hata.value.status_code == 401
+    yonetici_gerekli(istek({"id": 1, "role": "yonetici"}))

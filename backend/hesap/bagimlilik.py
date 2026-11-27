@@ -7,7 +7,9 @@ from hesap import oturum
 CEREZ_ADI = "koc_oturum"
 
 ACIK_YOLLAR = {"/api/v2/auth/login", "/api/v2/health"}
-SIFRE_DEGISTIRME_YOLLARI = {"/api/v2/auth/me", "/api/v2/auth/password", "/api/v2/auth/logout"}
+# Geçici şifreyle yalnız bunlar: hesabı oku, şifreyi değiştir, çık, ilk girişte dili seç
+SIFRE_DEGISTIRME_YOLLARI = {"/api/v2/auth/me", "/api/v2/auth/password", "/api/v2/auth/logout",
+                            "/api/v2/auth/me/lang"}
 YONETICI_ONEKLERI = ("/api/v2/admin", "/api/v2/data")
 ESKI_ONEKLER = ("/api/v1/", "/sportmonks/")
 
@@ -22,9 +24,14 @@ def oturum_denetle(request: Request) -> None:
     if yol in ACIK_YOLLAR:
         return
 
+    # Çerez yoksa veritabanına hiç gitme
+    anahtar = request.cookies.get(CEREZ_ADI)
+    if not anahtar:
+        raise HTTPException(status_code=401, detail="not_authenticated")
+
     conn = get_connection()
     try:
-        kullanici = oturum.kullanici(conn, request.cookies.get(CEREZ_ADI))
+        kullanici = oturum.kullanici(conn, anahtar)
     finally:
         conn.close()
 
@@ -42,3 +49,12 @@ def oturum_denetle(request: Request) -> None:
 
 def aktif_kullanici(request: Request) -> dict:
     return request.state.kullanici
+
+
+def yonetici_gerekli(request: Request) -> None:
+    """Router düzeyi ikinci kilit: yol denetimi bir gün atlansa da yönetici uçları koça kapalı kalır."""
+    kullanici = getattr(request.state, "kullanici", None)
+    if kullanici is None:
+        raise HTTPException(status_code=401, detail="not_authenticated")
+    if kullanici["role"] != "yonetici":
+        raise HTTPException(status_code=403, detail="admin_only")

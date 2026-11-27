@@ -80,17 +80,27 @@ app = FastAPI(
 )
 app.include_router(auth_router)
 app.include_router(admin_router)
-app.include_router(sportmonks_cache_router)
-app.include_router(unified_router)
-app.include_router(unified_dataset_router)
-app.include_router(unified_csv_mapping_router)
-app.include_router(unified_transfermarkt_router)
-app.include_router(unified_global_search_router)
-app.include_router(unified_scout_filter_router)
-app.include_router(unified_player_compare_router)
-app.include_router(unified_data_quality_router)
-app.include_router(unified_data_expansion_router)
-app.include_router(unified_player_report_router)
+
+# Eski arayüzün uçları (/sportmonks, /api/v1/unified): ESKI_ARAYUZ kapalıyken hiç bağlanmaz.
+# api.py'nin kendi @app eski uçları için oturum denetimindeki önek kapısı (404) geçerli kalır.
+ESKI_ROUTERLAR = (
+    sportmonks_cache_router,
+    unified_router,
+    unified_dataset_router,
+    unified_csv_mapping_router,
+    unified_transfermarkt_router,
+    unified_global_search_router,
+    unified_scout_filter_router,
+    unified_player_compare_router,
+    unified_data_quality_router,
+    unified_data_expansion_router,
+    unified_player_report_router,
+    unified_transfermarkt_appearances_router,
+)
+if AppConfig.ESKI_ARAYUZ:
+    for _eski in ESKI_ROUTERLAR:
+        app.include_router(_eski)
+
 app.include_router(data_health_router)
 app.include_router(players_v2_router)
 app.include_router(competitions_v2_router)
@@ -802,5 +812,3 @@ def coach_chat_get(
 @app.get("/api/v1/coach/examples")
 def coach_examples():
     return ai_koc_ornek_sorular_getir()
-from unified_transfermarkt_appearances_routes import router as unified_transfermarkt_appearances_router
-app.include_router(unified_transfermarkt_appearances_router)

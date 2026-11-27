@@ -97,3 +97,14 @@ def kulubumu_yaz(conn, owner, club_id):
             (owner, club_id),
         )
     conn.commit()
+
+
+def kulubum(cur, owner):
+    """Hesabın kendi takımı {id, name}; seçilmemişse ya da kulüp veride artık yoksa None."""
+    cur.execute(
+        "SELECT c.id, c.name FROM hesap.briefing_state s JOIN core.clubs c ON c.id = s.my_club_id "
+        "WHERE s.user_id = %s;",
+        (owner,),
+    )
+    satir = cur.fetchone()
+    return {"id": satir[0], "name": satir[1]} if satir else None

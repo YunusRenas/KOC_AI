@@ -47,6 +47,11 @@ def guvenli(fonksiyon):
 
 
 def _haftalik_suruyor(cur):
+    from app_config import AppConfig
+
+    # Sunucuda tarama yok; dump'la gelmiş eski 'running' satırları güncellemeyi engellemesin
+    if AppConfig.KOC_SUNUCU:
+        return False
     # FotMob kadro işi günlük taramada da çalışır (06:00); yalnız haftalık taramaya özgü işler sayılır
     cur.execute(
         """

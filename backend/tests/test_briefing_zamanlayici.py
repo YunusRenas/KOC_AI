@@ -58,3 +58,15 @@ def test_saatlik_yeniden_deneme_ogle_kadar(monkeypatch):
     finally:
         zamanlayici.durdur(z)
     assert saatler == [(27, h, 30) for h in range(6, 13)] + [(28, 6, 30)]
+
+
+def test_sunucuda_haftalik_suruyor_hep_false(monkeypatch):
+    from app_config import AppConfig
+
+    monkeypatch.setattr(AppConfig, "KOC_SUNUCU", True)
+
+    class Imlec:
+        def execute(self, *a, **k):
+            raise AssertionError("sunucuda sorgu atılmamalı")
+
+    assert zamanlayici._haftalik_suruyor(Imlec()) is False

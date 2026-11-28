@@ -1,3 +1,4 @@
+-- iz: hesap
 -- Denetim (şema değişikliği yok): hesap şemasından core'a yabancı anahtar kalmamalı.
 -- core haftalık taramada yeniden yazılır; hesap'taki kişisel veri ona bağlanırsa silme/yeniden
 -- yükleme ya başarısız olur ya da kaskadla koçların verisini götürür (bkz. 025).

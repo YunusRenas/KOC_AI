@@ -1,3 +1,4 @@
+-- iz: hesap
 -- Koç hesapları: kullanıcılar ve oturumlar.
 CREATE SCHEMA IF NOT EXISTS hesap;
 

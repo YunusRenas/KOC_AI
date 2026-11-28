@@ -15,10 +15,11 @@ from ingest.fotmob.collector import OYUNCU_VERILERI, collect_players
 from ingest.http_client import FetchError, PoliteHttpClient
 from ingest.loader import HAFIF, load_hafif
 from ingest.parquet_store import write_snapshot
-from ingest.runs import ingest_run
+from ingest.runs import IngestRun
 from ingest.transfermarkt.collector import collect_club_squad, collect_injuries
 
 from briefing.uretici import uret
+from hesap import calisma
 
 
 logger = logging.getLogger(__name__)
@@ -29,11 +30,8 @@ HAFIF_MAX_AGE = 12 * 3600       # aynı gün içinde ikinci çalıştırma sitey
 def son_guncelleme(cur, sadece_basarili=False):
     """En yeni biten hafif güncelleme kaydı: {"at", "status"} ya da None."""
 
-    kosul = "AND status IN ('ok', 'partial')" if sadece_basarili else "AND status <> 'running'"
-    cur.execute(f"SELECT coalesce(finished_at, started_at), status FROM core.ingest_runs "
-                f"WHERE source = 'hafif' {kosul} ORDER BY started_at DESC LIMIT 1;")
-    satir = cur.fetchone()
-    return {"at": satir[0], "status": satir[1]} if satir else None
+    kayit = calisma.son(cur, "hafif", sadece_basarili)
+    return {"at": kayit["bitti"] or kayit["basladi"], "status": kayit["durum"]} if kayit else None
 
 
 def hedef_oyuncular(cur):
@@ -125,10 +123,10 @@ def hafif_guncelle(tm_istemci=None, fm_istemci=None):
             # Kilit bizdeyse 'running' kalan hafif kayıt yarıda kesilmiş bir süreçten kalmıştır
             cur.execute(
                 """
-                UPDATE core.ingest_runs
-                SET status = 'aborted', finished_at = now(),
-                    message = COALESCE(message || ' | ', '') || 'süreç yarıda kesildi'
-                WHERE source = 'hafif' AND status = 'running';
+                UPDATE hesap.calisma
+                SET durum = 'failed', bitti = now(),
+                    mesaj = COALESCE(mesaj || ' | ', '') || 'süreç yarıda kesildi'
+                WHERE tur = 'hafif' AND durum = 'running';
                 """
             )
         conn.commit()
@@ -140,7 +138,8 @@ def hafif_guncelle(tm_istemci=None, fm_istemci=None):
 
             # Yükleme ve olay üretimi de kaydın içinde: hata verirlerse güncelleme 'failed' olur
             # ve zamanlayıcı aynı gün yeniden dener
-            with ingest_run("hafif", "briefing", "hepsi") as run:
+            run = IngestRun(0)          # yalnız sayaç; kayıt hesap.calisma'ya yazılır
+            with calisma.kaydet(conn, "hafif") as kayit:
                 veri = topla(hedef, tm_istemci or PoliteHttpClient(min_delay=3.0),
                              fm_istemci or PoliteHttpClient(min_delay=2.0), run)
                 anlik_goruntuleri_yaz(veri, gun)
@@ -148,6 +147,11 @@ def hafif_guncelle(tm_istemci=None, fm_istemci=None):
                 rapor = (uret(conn, sorted(veri["basarili"]), gun) if veri["basarili"]
                          else {"olay": 0, "atlanan_turler": []})
                 kayit_eksikleri(run, hedef, veri["basarili"], rapor["atlanan_turler"])
+                kayit.durum = run.status
+                kayit.mesaj = " | ".join(run.errors + [f"atlandı: {n}" for n in run.skips]) or None
+                kayit.ayrinti = {"hedef": len(hedef), "basarili": len(veri["basarili"]),
+                                 "olay": rapor["olay"], "ok": run.items_ok, "failed": run.items_failed,
+                                 "skipped": run.items_skipped}
 
             return {"hedef": len(hedef), "basarili": len(veri["basarili"]), "olay": rapor["olay"]}
         finally:

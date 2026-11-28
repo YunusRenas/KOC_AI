@@ -1,3 +1,4 @@
+-- iz: hesap
 -- Kişiye özel tablolar (izleme listesi, asistan kaydı, brifing durumu) ve brifing tabloları
 -- (fotoğraf, olay günlüğü) core'dan hesap'a taşınır; owner TEXT ('local') → user_id (yönetici hesabı).
 -- hesap'tan core'a yabancı anahtar kalmaz: veride artık olmayan oyuncu silinmez, "veride yok" görünür.

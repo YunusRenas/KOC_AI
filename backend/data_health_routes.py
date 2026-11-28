@@ -46,6 +46,7 @@ def data_health():
                        source, job, scope, status, started_at, finished_at,
                        items_ok, items_failed, message
                 FROM core.ingest_runs
+                WHERE source <> 'hafif'
                 ORDER BY source, job, scope, started_at DESC;
                 """
             )
@@ -55,11 +56,28 @@ def data_health():
                 """
                 SELECT source, job, scope, max(finished_at) AS last_ok
                 FROM core.ingest_runs
-                WHERE status IN ('ok', 'partial')
+                WHERE status IN ('ok', 'partial') AND source <> 'hafif'
                 GROUP BY source, job, scope;
                 """
             )
             son_basarili = {(r["source"], r["job"], r["scope"]): r["last_ok"] for r in cur.fetchall()}
+
+            # Günlük hafif güncelleme sunucunun kendi kaydında (hesap.calisma): core dump'ıyla silinmez
+            cur.execute(
+                """
+                SELECT 'hafif' AS source, 'briefing' AS job, 'hepsi' AS scope, durum AS status,
+                       basladi AS started_at, bitti AS finished_at,
+                       coalesce((ayrinti->>'ok')::int, 0) AS items_ok,
+                       coalesce((ayrinti->>'failed')::int, 0) AS items_failed, mesaj AS message
+                FROM hesap.calisma WHERE tur = 'hafif' ORDER BY basladi DESC LIMIT 1;
+                """
+            )
+            son_calismalar += cur.fetchall()
+            cur.execute("SELECT max(bitti) AS last_ok FROM hesap.calisma "
+                        "WHERE tur = 'hafif' AND durum IN ('ok', 'partial');")
+            hafif_ok = cur.fetchone()["last_ok"]
+            if hafif_ok:
+                son_basarili[("hafif", "briefing", "hepsi")] = hafif_ok
 
             cur.execute(
                 """

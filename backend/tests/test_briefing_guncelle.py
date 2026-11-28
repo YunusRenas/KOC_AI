@@ -148,12 +148,12 @@ def test_yukleme_hatasi_guncellemeyi_basarisiz_yapar(monkeypatch):
     conn = get_connection()
     try:
         with conn.cursor() as cur:
-            cur.execute("SELECT status, message, scope FROM core.ingest_runs WHERE id = %s;", (kayit["id"],))
+            cur.execute("SELECT id, durum, mesaj FROM hesap.calisma WHERE tur = 'hafif' "
+                        "ORDER BY id DESC LIMIT 1;")
             satirlar = cur.fetchall()
-            cur.execute("DELETE FROM core.ingest_runs WHERE id = %s;", (kayit["id"],))
+            cur.execute("DELETE FROM hesap.calisma WHERE id = %s;", (satirlar[0][0],))
         conn.commit()
     finally:
         conn.close()
 
-    assert len(satirlar) == 1 and satirlar[0][0] == "failed" and "yükleme patladı" in satirlar[0][1]
-    assert satirlar[0][2] == "hepsi"
+    assert len(satirlar) == 1 and satirlar[0][1] == "failed" and "yükleme patladı" in satirlar[0][2]

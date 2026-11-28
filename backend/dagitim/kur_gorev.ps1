@@ -20,11 +20,16 @@ if (-not (Test-Path $Python)) {
 }
 if (-not (Test-Path $Python)) { throw "venv python bulunamadı: $Python" }
 
+$Kullanici = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
 $Eylem = New-ScheduledTaskAction -Execute $Python -Argument "-m dagitim.haftalik_gorev" -WorkingDirectory $Backend
-$Tetik = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Saturday -At "14:00"
+# İkinci tetik: oturum açılışı. Tarama yarıda kaldıysa (kapanma) açılışta kaldığı yerden sürer;
+# bu hafta zaten tamamsa görev kendisi hemen çıkar (data_lake/haftalik_gorev.son).
+$Tetik = @(
+    (New-ScheduledTaskTrigger -Weekly -DaysOfWeek Saturday -At "14:00"),
+    (New-ScheduledTaskTrigger -AtLogOn -User $Kullanici)
+)
 $Ayar = New-ScheduledTaskSettingsSet -StartWhenAvailable -RunOnlyIfNetworkAvailable:$false `
     -DontStopIfGoingOnBatteries -AllowStartIfOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 18)
-$Kullanici = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
 $Yetki = New-ScheduledTaskPrincipal -UserId $Kullanici -LogonType Interactive
 
 Register-ScheduledTask -TaskName $GorevAdi -Action $Eylem -Trigger $Tetik -Settings $Ayar -Principal $Yetki -Force | Out-Null

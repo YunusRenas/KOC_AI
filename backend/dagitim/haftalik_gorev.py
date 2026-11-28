@@ -20,6 +20,7 @@ logger = logging.getLogger(__name__)
 
 LOG_DIZINI = DATA_LAKE / "logs"
 KILIT = DATA_LAKE / "haftalik_gorev.kilit"
+ISARET = DATA_LAKE / "haftalik_gorev.son"   # iki zincir tamamlanınca ISO zaman damgası
 KAYNAKLAR = ("tm", "fm")
 AG_DENEME_ARASI = 5 * 60
 AG_EN_COK = 6 * 3600
@@ -105,9 +106,21 @@ def _log_ac():
     return isleyici
 
 
+def _bu_hafta_tamam(isaret, simdi) -> bool:
+    try:
+        yazilan = datetime.fromisoformat(isaret.read_text(encoding="utf-8").strip())
+    except (OSError, ValueError):
+        return False
+    return yazilan >= zamanlama.son_cumartesi_1400(simdi)
+
+
 def calistir(*, simdi=datetime.now, uyu=time.sleep, ag_var_mi=zamanlama.ag_var_mi,
              sarjda_mi=zamanlama.sarjda_mi, baslat=_baslat, yeni_log=_yeni_log,
-             gonder_main=gonder.main, zaman=time.time) -> int:
+             gonder_main=gonder.main, zaman=time.time, isaret=ISARET) -> int:
+    if _bu_hafta_tamam(isaret, simdi()):
+        logger.info("bu haftanın taraması zaten tamam")
+        return 0
+
     hedef = zamanlama.baslama_zamani(simdi())
     bekleme = (hedef - simdi()).total_seconds()
     if bekleme > 0:
@@ -141,22 +154,27 @@ def calistir(*, simdi=datetime.now, uyu=time.sleep, ag_var_mi=zamanlama.ag_var_m
         logger.error("gönderim yapılmadı: zincir yarım (loglar: %s)", {k: str(v) for k, v in loglar.items()})
         return 1
 
+    try:
+        isaret.write_text(simdi().isoformat(), encoding="utf-8")
+    except OSError:
+        logger.exception("Tamamlanma işareti yazılamadı")
+
     logger.info("İki zincir tamam; gönderim başlıyor")
     kod = gonder_main([])
     logger.info("Gönderim bitti (çıkış %s)", kod)
     return kod
 
 
-def main() -> int:
+def main(kilit=KILIT, **enjekte) -> int:
     isleyici = _log_ac()
     try:
-        if not kilit_al():
+        if not kilit_al(kilit):
             logger.error("Başka bir haftalık görev çalışıyor; çıkılıyor")
             return 1
         try:
-            return calistir()
+            return calistir(**enjekte)
         finally:
-            kilit_birak()
+            kilit_birak(kilit)
     except Exception:
         logger.exception("Beklenmeyen hata")
         return 1

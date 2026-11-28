@@ -2,7 +2,7 @@
 
 import socket
 import sys
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 from pathlib import Path
 
 
@@ -16,6 +16,16 @@ def baslama_zamani(simdi: datetime) -> datetime:
     if simdi.time() < BASLAMA_SAATI:
         return simdi.replace(hour=8, minute=0, second=0, microsecond=0)
     return simdi
+
+
+def son_cumartesi_1400(simdi: datetime) -> datetime:
+    """simdi'den önceki (eşit dahil) en yakın cumartesi 14:00 (yerel saat)."""
+
+    gun = simdi.replace(hour=14, minute=0, second=0, microsecond=0)
+    gun -= timedelta(days=(simdi.weekday() - 5) % 7)
+    if gun > simdi:
+        gun -= timedelta(days=7)
+    return gun
 
 
 def zincirler_tamam(log_yollari: dict[str, Path]) -> bool:

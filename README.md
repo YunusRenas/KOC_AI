@@ -44,3 +44,9 @@ Oturum 30 gün kullanılmazsa düşer; her kullanımda süre yeniden 30 güne uz
 Run `python migrate.py`, then `python -m hesap.cli gecici-sifre yonetici` (both from `backend/`), start the API and
 the UI, and log in at `/giris` as `yonetici` with the printed temporary password; the first login forces a password
 change. Flags: `ESKI_ARAYUZ` (default 1), `KOC_SUNUCU` (default 0), `VITE_ESKI_ARAYUZ` (default 1).
+
+## Sunucuya kurulum ve kılavuzlar / Server setup and guides
+
+- Sunucu kurulumu (Oracle ücretsiz ARM + Docker + DuckDNS): [`docs/kurulum/sunucu.md`](docs/kurulum/sunucu.md) (EN: [`server.md`](docs/kurulum/server.md))
+- Yönetici bakımı (yedekten dönme, şifre sıfırlama, gönderim hatası, Oracle boşta geri alma): [`docs/kurulum/bakim.md`](docs/kurulum/bakim.md)
+- Koç kılavuzu: [`docs/kilavuz/koc.md`](docs/kilavuz/koc.md) (EN: [`coach.md`](docs/kilavuz/coach.md))

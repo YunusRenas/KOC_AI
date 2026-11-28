@@ -32,8 +32,26 @@ def log_kur(dizin=None):
     kok.addHandler(h)
     if kok.level == logging.NOTSET or kok.level > logging.INFO:
         kok.setLevel(logging.INFO)
-    # uvicorn erişim günlüğü köke yayılmaz; dosyaya ayrıca bağlanır
-    erisim = logging.getLogger("uvicorn.access")
-    if h not in erisim.handlers:
-        erisim.addHandler(h)
+    # uvicorn'un kendi günlükleri köke yayılmaz (LOGGING_CONFIG: "uvicorn" ve "uvicorn.access" propagate=False).
+    # "Exception in ASGI application" izleri "uvicorn.error" -> "uvicorn"a gider; ikisi de dosyaya ayrıca bağlanır.
+    # İşleyiciye zaten ulaşan günlüğe (ör. testlerde köke yayılıyorsa) eklenmez: satır iki kez yazılmasın.
+    for ad in UVICORN_GUNLUKLERI:
+        gunluk = logging.getLogger(ad)
+        if not _isleyiciye_ulasir(gunluk, h):
+            gunluk.addHandler(h)
     return h
+
+
+UVICORN_GUNLUKLERI = ("uvicorn", "uvicorn.access")
+
+
+def _isleyiciye_ulasir(gunluk, h):
+    """logging.Logger.callHandlers ile aynı yol: günlükten yukarı, propagate=False'ta durarak."""
+
+    while gunluk is not None:
+        if h in gunluk.handlers:
+            return True
+        if not gunluk.propagate:
+            return False
+        gunluk = gunluk.parent
+    return False

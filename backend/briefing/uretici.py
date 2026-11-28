@@ -6,7 +6,8 @@ Kullanım:  python -m briefing.uretici          (tüm oyuncular; haftalık taram
 import dataclasses
 import json
 import logging
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from psycopg2.extras import execute_values
 
@@ -21,6 +22,11 @@ GUVENLIK_ORAN = 0.20         # bir çalıştırmada bu orandan fazlası pasifle�
 GUVENLIK_EN_AZ = 10          # bu kadardan az oyuncu karşılaştırıldıysa kontrol yapılmaz
 GUVENLIK_ALANI = {"inactive": "is_active", "club_change": "club_id"}
 TRANSFER_GUN = 60            # kulüp değişikliğine bonservis eklenirken bakılan son transfer kaydı
+
+try:
+    YEREL_SAAT = ZoneInfo("Europe/Istanbul")
+except ZoneInfoNotFoundError:   # tzdata yoksa: Türkiye 2016'dan beri sabit UTC+3
+    YEREL_SAAT = timezone(timedelta(hours=3))
 
 
 def _guvenlik(bulunan, karsilastirilan):
@@ -61,19 +67,30 @@ def _donen_sakatliklar(cur, idler):
     return sonuc
 
 
+def _yerel_gun(an):
+    """Zamanı fotoğraf günleriyle (taken_on, Türkiye saatiyle date.today()) aynı takvime çevirir."""
+
+    if not isinstance(an, datetime):
+        return an
+    if an.tzinfo is not None:
+        an = an.astimezone(YEREL_SAAT)
+    return an.date()
+
+
 def _yeni_fotograflilar(eski, atla_yeni_tarih):
-    """Fotoğrafı haftalık taramadan (atla_yeni_tarih) yeni olan oyuncular. Bunlar sunucudaki günlük
-    güncellemeyle çekilmiştir; daha eski tarama verisiyle karşılaştırılırsa sahte olay çıkar."""
+    """Fotoğrafı haftalık tarama günü ya da sonrasında çekilmiş oyuncular. Bunlar sunucudaki günlük
+    güncellemeyle çekilmiş olabilir; daha eski tarama verisiyle karşılaştırılırsa sahte olay çıkar.
+    Tarama günüyle aynı gün de atlanır (hangisinin önce olduğu bilinmez; atlamak güvenli taraftır)."""
 
     if atla_yeni_tarih is None:
         return set()
-    sinir = atla_yeni_tarih.date() if isinstance(atla_yeni_tarih, datetime) else atla_yeni_tarih
-    return {pid for pid, f in eski.items() if f.taken_on > sinir}
+    sinir = _yerel_gun(atla_yeni_tarih)
+    return {pid for pid, f in eski.items() if f.taken_on >= sinir}
 
 
 def uret(conn, oyuncu_idleri=None, bugun=None, atla_yeni_tarih=None):
-    """atla_yeni_tarih (datetime | None): verilirse fotoğrafı bu tarihten (gün olarak) yeni olan
-    oyuncular bu turda karşılaştırılmaz ve fotoğrafları güncellenmez."""
+    """atla_yeni_tarih (datetime | None): verilirse fotoğrafı bu günde ya da sonra çekilmiş oyuncular
+    (gün Europe/Istanbul saatiyle) bu turda karşılaştırılmaz ve fotoğrafları güncellenmez."""
 
     bugun = bugun or date.today()
 
@@ -86,7 +103,7 @@ def uret(conn, oyuncu_idleri=None, bugun=None, atla_yeni_tarih=None):
         for pid in atlanan_oyuncu:
             del yeni[pid], eski[pid]
         if atlanan_oyuncu:
-            logger.info("Fotoğrafı taramadan yeni %d oyuncu bu turda atlandı", len(atlanan_oyuncu))
+            logger.info("Fotoğrafı tarama gününden eski olmayan %d oyuncu bu turda atlandı", len(atlanan_oyuncu))
 
         donen = _donen_sakatliklar(cur, list(eski))
         bulunan = {pid: olaylar(eski[pid], f, bugun, donen.get(pid)) for pid, f in yeni.items() if pid in eski}

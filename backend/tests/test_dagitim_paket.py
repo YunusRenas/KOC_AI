@@ -214,6 +214,21 @@ def test_basarili_akis_ve_ssh_secenekleri(tmp_path, monkeypatch):
     assert any("yukle.sh 20260101_0000" in t for t in tum)
 
 
+def test_sunucu_yerlesimi(tmp_path, monkeypatch):
+    """Paket ve son_manifest konteynere bağlı veri/ altında; yükleme betiği ve yedekler onun dışında."""
+
+    komut = _gonder_kur(tmp_path, monkeypatch, lambda a: False)
+    assert gonder.main([], calistir=komut) == 0
+    tum = _satirlar(komut)
+    assert any(t.startswith("scp -r") and t.endswith("u@h:/srv/kocai/veri/gelen/") for t in tum)
+    assert any("/srv/kocai/veri/son_manifest.json" in t for t in tum)
+    assert any("/srv/kocai/deploy/yukle.sh 20260101_0000" in t for t in tum)
+    assert any("ls -1 /srv/kocai/yedek" in t for t in tum)
+    assert ayar.uzak_yollar("/srv/kocai") == {
+        "gelen": "/srv/kocai/veri/gelen", "son_manifest": "/srv/kocai/veri/son_manifest.json",
+        "yedek": "/srv/kocai/yedek", "yukle": "/srv/kocai/deploy/yukle.sh"}
+
+
 def test_kuru_gondermez(tmp_path, monkeypatch):
     komut = _gonder_kur(tmp_path, monkeypatch, lambda a: False)
     monkeypatch.setenv("SUNUCU_SSH", "")

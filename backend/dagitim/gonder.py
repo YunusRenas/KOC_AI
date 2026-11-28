@@ -48,7 +48,7 @@ def _ssh(a, uzak_komut, calistir, timeout=ZAMAN_ASIMI_SSH):
 def _sunucu_manifesti(a, calistir):
     """Sunucudaki son_manifest.json; yoksa None (bağlantı hatası istisna fırlatır)."""
 
-    dosya = shlex.quote(f"{a['dizin']}/{ayar.SON_MANIFEST}")
+    dosya = shlex.quote(ayar.uzak_yollar(a["dizin"])["son_manifest"])
     cikti = _ssh(a, f"if [ -f {dosya} ]; then cat {dosya}; fi", calistir).stdout
     if not cikti.strip():
         return None
@@ -61,7 +61,7 @@ def _sunucu_manifesti(a, calistir):
 def _yedekleri_cek(a, calistir):
     """Sunucudaki yedek/ klasöründen yerelde olmayan dosyaları çeker."""
 
-    uzak = f"{a['dizin']}/yedek"
+    uzak = ayar.uzak_yollar(a["dizin"])["yedek"]
     q = shlex.quote(uzak)
     liste = _ssh(a, f"if [ -d {q} ]; then ls -1 {q}; fi", calistir).stdout.split()
     YEDEK_YEREL.mkdir(parents=True, exist_ok=True)
@@ -117,14 +117,15 @@ def main(argv=None, calistir=paket.calistir):
             logger.info("--kuru: gönderilmedi")
             return 0
 
-        gelen = f"{a['dizin']}/gelen"
+        uzak = ayar.uzak_yollar(a["dizin"])
+        gelen = uzak["gelen"]
         _ssh(a, f"mkdir -p {shlex.quote(gelen)}", calistir)
         # Windows'ta "C:\..." scp'de sunucu adı sanıldığı için paket klasörü göreli (cwd) verilir
         calistir(["scp", "-r", *_ssh_secenekleri(a), yol.name, f"{a['ssh']}:{shlex.quote(gelen)}/"],
                  timeout=ZAMAN_ASIMI_SCP, cwd=yol.parent)
         logger.info("Paket sunucuya kopyalandı")
 
-        _ssh(a, f"{shlex.quote(a['dizin'] + '/deploy/yukle.sh')} {shlex.quote(yol.name)}", calistir, timeout=ZAMAN_ASIMI_YUKLE)
+        _ssh(a, f"{shlex.quote(uzak['yukle'])} {shlex.quote(yol.name)}", calistir, timeout=ZAMAN_ASIMI_YUKLE)
         logger.info("Sunucuda yükleme başarılı")
 
         _eskileri_sil()

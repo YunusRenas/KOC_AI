@@ -1,11 +1,18 @@
 """Gönderim ve yükleme ayarları (.env): sunucu adresi, dizinler, ssh anahtarı, pg_dump/pg_restore yolları.
 
 Sunucu yerleşimi (tek yerde; Task 4 compose dosyası buna uyar):
-  ana makine  /srv/kocai/        gelen/<paket>/, deploy/yukle.sh, kod/ (derleme bağlamı), yedek/,
-                                 son_manifest.json, compose.sunucu.yml
-  backend konteyneri  /veri      = ana makinedeki /srv/kocai (paket: /veri/gelen/<ad>)
-                      /veri/data_lake  DATA_LAKE (DATA_LAKE_DIR)
-                      /modeller        MODEL_DIR
+
+  ana makine /srv/kocai/
+    veri/               backend konteynerine /veri olarak OKUMA-YAZMA bağlı (yalnız bu klasör)
+      gelen/<paket>/    ev tarafının scp ile gönderdiği paketler (konteynerde /veri/gelen/<paket>)
+      data_lake/        DATA_LAKE (konteynerde DATA_LAKE_DIR=/veri/data_lake)
+      son_manifest.json son başarılı yüklemenin manifest'i (ev tarafı okur)
+    yedek/              yalnız yedek servisi yazar; ev tarafı buradan çeker
+    deploy/yukle.sh     ana makinede çalışır (gonder.py ssh ile çağırır)
+    kod/                derleme bağlamı (kod.tar.gz buraya açılır)
+    compose.sunucu.yml, .env
+  deploy/, kod/, yedek/, compose.sunucu.yml ve .env backend konteynerine BAĞLANMAZ.
+  Konteynerde ayrıca /modeller = MODEL_DIR. Konteyner saat dilimi: TZ=Europe/Istanbul.
 """
 
 import os
@@ -18,8 +25,12 @@ import app_config  # noqa: F401  (.env değerlerini yükler)
 WINDOWS_PG_BIN = r"C:\Program Files\PostgreSQL\17\bin"
 WINDOWS_PG_DUMP = WINDOWS_PG_BIN + r"\pg_dump.exe"
 
-SUNUCU_DIZIN = "/srv/kocai"        # sunucu ana makinesindeki kök (gonder.py ssh/scp ile buraya yazar)
-VERI_DIZIN = "/veri"               # backend konteynerinde aynı kökün bağlandığı yer (KOC_VERI_DIR)
+SUNUCU_DIZIN = "/srv/kocai"        # sunucu ana makinesindeki kök (SUNUCU_DIZIN ile değişir)
+SUNUCU_VERI = "veri"               # kökün altında konteynere bağlanan klasör
+SUNUCU_YEDEK = "yedek"
+SUNUCU_YUKLE = "deploy/yukle.sh"
+VERI_DIZIN = "/veri"               # SUNUCU_VERI'nin konteynerde bağlandığı yer (KOC_VERI_DIR)
+GELEN = "gelen"
 SON_MANIFEST = "son_manifest.json"
 SCRATCH_DB = "koc_yukleme"         # dump'ı core_yeni'ye çevirmek için aynı sunucudaki ara veritabanı
 
@@ -35,6 +46,14 @@ def pg_dump_yolu():
 
 def pg_restore_yolu():
     return _pg_araci("pg_restore", "PG_RESTORE")
+
+
+def uzak_yollar(dizin):
+    """Ana makinedeki yollar (gonder.py ssh/scp ile kullanır)."""
+
+    veri = f"{dizin}/{SUNUCU_VERI}"
+    return {"gelen": f"{veri}/{GELEN}", "son_manifest": f"{veri}/{SON_MANIFEST}",
+            "yedek": f"{dizin}/{SUNUCU_YEDEK}", "yukle": f"{dizin}/{SUNUCU_YUKLE}"}
 
 
 def veri_dizini():

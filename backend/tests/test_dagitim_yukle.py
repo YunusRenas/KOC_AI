@@ -28,19 +28,20 @@ def _sha(icerik: bytes):
 
 @pytest.fixture
 def semalar():
-    """Canlı/yeni/eski deneme şema adları; test sonunda üçü de silinir."""
+    """Canlı/yeni/eski/dış deneme şema adları; test sonunda hepsi silinir (dış önce: canlıya bağlı)."""
 
     from db import get_connection
 
     kok = f"pytest_core_{uuid4().hex[:10]}"
-    adlar = type("Semalar", (), {"canli": kok, "yeni": f"{kok}_yeni", "eski": f"{kok}_eski"})
+    adlar = type("Semalar", (), {"canli": kok, "yeni": f"{kok}_yeni", "eski": f"{kok}_eski",
+                                 "dis": f"{kok}_dis"})
     conn = get_connection()
     try:
         yield adlar, conn
     finally:
         conn.rollback()
         with conn.cursor() as cur:
-            for ad in (adlar.canli, adlar.yeni, adlar.eski):
+            for ad in (adlar.dis, adlar.canli, adlar.yeni, adlar.eski):
                 cur.execute(f'DROP SCHEMA IF EXISTS "{ad}" CASCADE;')
         conn.commit()
         conn.close()
@@ -251,6 +252,39 @@ def test_yukle_uctan_uca(semalar, paket_ortami):
 
 
 @pytest.mark.db
+def test_hazirlama_hatasinda_degisim_yok_dosyalar_aynen(semalar, paket_ortami, monkeypatch):
+    s, conn = semalar
+    _sema_kur(conn, s.canli, "eski")
+    rel = "parquet/kaggle_tm/competitions.parquet"
+    (paket_ortami.lake / rel).parent.mkdir(parents=True)
+    (paket_ortami.lake / rel).write_bytes(b"ESKI-P")
+    dosyalar = {rel: b"YENI-P"}
+    yol = paket_ortami.paket(_manifest(dosyalar={rel: _sha(b"YENI-P")}, modeller={"a.json": _sha(b"A2")}),
+                             dosyalar, {"a.json": b"A2"})
+    (paket_ortami.modeller / "a.json").write_bytes(b"A1")
+
+    gercek = yukle._kopyala
+
+    def bozuk_kopya(kaynak, hedef):          # model kopyası diskte bozuluyor
+        gercek(kaynak, hedef)
+        if Path(hedef).name.startswith("a.json"):
+            Path(hedef).write_bytes(b"BOZUK")
+
+    monkeypatch.setattr(yukle, "_kopyala", bozuk_kopya)
+
+    with pytest.raises(ValueError, match="sha256"):
+        yukle.yukle(yol, conn, SCRATCH_DSN, calistir=SahteRestore(conn, s.yeni), canli=s.canli, yeni=s.yeni)
+
+    assert _etiket(conn, s.canli) == "eski" and not _var_mi(conn, s.yeni) and not _var_mi(conn, s.eski)
+    assert (paket_ortami.lake / rel).read_bytes() == b"ESKI-P"
+    assert (paket_ortami.modeller / "a.json").read_bytes() == b"A1"
+    kalan = [p.name for p in list(paket_ortami.lake.rglob("*")) + list(paket_ortami.modeller.rglob("*"))
+             if p.is_file()]
+    assert sorted(kalan) == ["a.json", "competitions.parquet"]            # hazırlanan '.yeni' kalmadı
+    assert not (paket_ortami.veri / "son_manifest.json").exists()
+
+
+@pytest.mark.db
 def test_kod_paketinde_kod_commit_onaya_kadar_eski_kalir(semalar, paket_ortami):
     """Kod arşivi varsa kod henüz kurulmadı: son_manifest eski kod_commit'i taşır, onaydan sonra yenisini."""
 
@@ -287,6 +321,45 @@ def test_seviye_uyumsuz(semalar):
 
 
 @pytest.mark.db
+def test_seviye_yeni_kodun_migrationlarina_gore(semalar, tmp_path):
+    """Pakette yeni bir core migration'ı ve onu bekleyen kod varsa: çalışan (eski) kodun klasörü reddeder,
+    kurulacak kodun klasörü kabul eder."""
+
+    s, conn = semalar
+    yeni_seviye = "999_pytest_yeni"
+    klasor = tmp_path / "kod_acik" / "backend" / "migrations"
+    klasor.mkdir(parents=True)
+    for dosya in migrate.migration_dosyalari():
+        (klasor / dosya.name).write_bytes(dosya.read_bytes())
+    (klasor / f"{yeni_seviye}.sql").write_text("SELECT 1;\n", encoding="utf-8")
+    _sema_kur(conn, s.yeni, "yeni", seviye=yeni_seviye)
+
+    with conn.cursor() as cur:
+        with pytest.raises(ValueError, match="core_seviyesi_uyumsuz"):
+            yukle._denetle(cur, _manifest(seviye=yeni_seviye), canli=s.canli, yeni=s.yeni)
+        rapor = yukle._denetle(cur, _manifest(seviye=yeni_seviye), canli=s.canli, yeni=s.yeni, migrations=klasor)
+    conn.rollback()
+    assert rapor["core_seviyesi"] == yeni_seviye
+
+
+@pytest.mark.db
+def test_yukle_migrations_klasorunu_kullanir(semalar, paket_ortami, tmp_path):
+    s, conn = semalar
+    _sema_kur(conn, s.canli, "eski")
+    klasor = tmp_path / "mig"
+    klasor.mkdir()
+    (klasor / "999_pytest_yeni.sql").write_text("SELECT 1;\n", encoding="utf-8")
+    yol = paket_ortami.paket(_manifest(seviye="999_pytest_yeni"))
+
+    with pytest.raises(ValueError, match="migrations klasörü yok"):
+        yukle.yukle(yol, conn, SCRATCH_DSN, calistir=SahteRestore(conn, s.yeni, seviye="999_pytest_yeni"),
+                    canli=s.canli, yeni=s.yeni, migrations=tmp_path / "olmayan")
+    yukle.yukle(yol, conn, SCRATCH_DSN, calistir=SahteRestore(conn, s.yeni, seviye="999_pytest_yeni"),
+                canli=s.canli, yeni=s.yeni, migrations=klasor)
+    assert _etiket(conn, s.canli) == "yeni"
+
+
+@pytest.mark.db
 def test_denetim_bos_tablo_ve_sema_adi_gecen_fonksiyon(semalar):
     s, conn = semalar
     _sema_kur(conn, s.yeni, "yeni", sayim=0)
@@ -307,17 +380,42 @@ def test_denetim_bos_tablo_ve_sema_adi_gecen_fonksiyon(semalar):
 
 
 @pytest.mark.db
-def test_denetim_canliya_disaridan_bagli_nesneyi_reddeder(semalar):
-    """Canlı şemaya başka şemadan bağlı görünüm, eski şema CASCADE silinirken kaybolurdu."""
+@pytest.mark.parametrize("nesne", [
+    "CREATE VIEW {dis}.gorunum AS SELECT id FROM {canli}.players",
+    "CREATE TABLE {dis}.t (x int DEFAULT {canli}.bir())",
+    "CREATE TABLE {dis}.t (x bigint DEFAULT nextval('{canli}.sayac'))",
+    "CREATE TABLE {dis}.t (x int REFERENCES {canli}.anahtarli (id))",
+    "CREATE FUNCTION {dis}.f({canli}.players) RETURNS int LANGUAGE sql AS $$ SELECT 1 $$",
+])
+def test_degisim_canliya_disaridan_bagli_nesneyi_reddeder(semalar, nesne):
+    """Canlı şemaya başka şemadan bağlı nesne, eski şema CASCADE silinirken kaybolurdu: değişim yapılmaz."""
 
     s, conn = semalar
     _sema_kur(conn, s.canli, "eski")
     _sema_kur(conn, s.yeni, "yeni")
     with conn.cursor() as cur:
-        assert yukle._dis_bagimlilar(cur, s.canli) == []
-        cur.execute(f'CREATE VIEW "{s.yeni}".gorunum AS SELECT id FROM "{s.canli}".players;')
-        with pytest.raises(ValueError, match="dis_bagimlilik"):
-            yukle._denetle(cur, _manifest(), canli=s.canli, yeni=s.yeni)
+        cur.execute(f'CREATE FUNCTION "{s.canli}".bir() RETURNS int LANGUAGE sql AS $$ SELECT 1 $$;')
+        cur.execute(f'CREATE SEQUENCE "{s.canli}".sayac;')
+        cur.execute(f'CREATE TABLE "{s.canli}".anahtarli (id int PRIMARY KEY, '
+                    f'x bigint DEFAULT nextval(\'"{s.canli}".sayac\'));')
+        assert yukle._dis_bagimlilar(cur, s.canli) == []      # kendi içindeki bağlar (varsayılan, dizi) serbest
+        cur.execute(f'CREATE SCHEMA "{s.dis}";')
+        cur.execute(nesne.format(dis=f'"{s.dis}"', canli=f'"{s.canli}"') + ";")
+    conn.commit()
+
+    with pytest.raises(ValueError, match="dis_bagimlilik"):
+        yukle._degistir(conn, canli=s.canli, yeni=s.yeni)
+
+    assert _etiket(conn, s.canli) == "eski" and _etiket(conn, s.yeni) == "yeni" and not _var_mi(conn, s.eski)
+
+
+@pytest.mark.db
+def test_dis_bagimlilik_denetimi_gercek_core_temiz(semalar):
+    """Salt okuma: gerçek core'un kendi bağları (varsayılanlar, diziler, search_norm) dışarıda sayılmaz."""
+
+    _, conn = semalar
+    with conn.cursor() as cur:
+        assert yukle._dis_bagimlilar(cur, "core") == []
     conn.rollback()
 
 
@@ -334,6 +432,12 @@ def test_dosyalar_atomik_yazilir(tmp_path, monkeypatch):
     (lake / rel).write_bytes(b"ESKI")
     manifest = _manifest(dosyalar={rel: _sha(b"YENI")}, modeller={"a.json": _sha(b"A2"), "b.txt": _sha(b"B")})
 
+    # Hazırlık hedefe dokunmaz: kopyalar hedefin yanında '<ad>.yeni'
+    hazir = yukle._dosyalari_hazirla(paket_dizini, manifest, lake, models)
+    assert (lake / rel).read_bytes() == b"ESKI" and not (models / "a.json").exists()
+    assert sorted(p.name for p, _ in hazir) == ["a.json.yeni", Path(rel).name + ".yeni"]
+    assert all(p.parent == h.parent and p.read_bytes() for p, h in hazir)
+
     gercek_replace = yukle.os.replace
     gorulen = []
 
@@ -345,10 +449,8 @@ def test_dosyalar_atomik_yazilir(tmp_path, monkeypatch):
         gercek_replace(kaynak, hedef)
 
     monkeypatch.setattr(yukle.os, "replace", izle)
+    yukle._dosyalari_uygula(hazir)
 
-    sayilar = yukle._dosyalari_yaz(paket_dizini, manifest, lake, models)
-
-    assert sayilar == (1, 1)
     assert (lake / rel).read_bytes() == b"YENI" and (models / "a.json").read_bytes() == b"A2"
     assert sorted(gorulen) == [(b"A2", None), (b"YENI", b"ESKI")]
     assert sorted(p.name for p in (lake / rel).parent.iterdir()) == [Path(rel).name]   # geçici dosya kalmadı
@@ -416,7 +518,14 @@ def test_olay_sonrasi_secimi(monkeypatch):
 
     cagrilar.clear()
     monkeypatch.setenv("GUNLUK_SUNUCUDA", "1")
-    olay_sonrasi.calistir(None, manifest, hafif=hafif, uret=uret)
+    rapor = olay_sonrasi.calistir(None, manifest, hafif=hafif, uret=uret)
+    # Günlük güncelleme sunucudayken de koruma uygulanır (bugün tazelenenler zaten atlanır)
+    assert cagrilar == [("hafif",),
+                        ("uret", {"atla_yeni_tarih": datetime.fromisoformat("2026-11-27T22:00:00+03:00")})]
+    assert rapor["kip"] == "hafif+koruma"
+
+    cagrilar.clear()
+    olay_sonrasi.calistir(None, {"tarama_tarihi": None}, hafif=hafif, uret=uret)
     assert cagrilar == [("hafif",), ("uret", {})]
 
     # Sunucudaki erişim denemesi başarısızsa koruma kipine düşülür
@@ -493,8 +602,8 @@ def test_uret_yeni_fotografi_atlar(oyuncular):
 
 
 @pytest.mark.db
-def test_uret_ayni_gun_fotografi_atlamaz(oyuncular):
-    """Yalnız taramadan *yeni* fotoğraflar atlanır; tarama günüyle aynı gün olan karşılaştırılır."""
+def test_uret_ayni_gun_fotografi_de_atlar(oyuncular):
+    """Tarama günüyle aynı gün çekilmiş fotoğraf da atlanır (hangisi önce bilinmez; güvenli taraf)."""
 
     from briefing.uretici import uret
 
@@ -505,4 +614,31 @@ def test_uret_ayni_gun_fotografi_atlamaz(oyuncular):
     conn.commit()
 
     rapor = uret(conn, [pid], date(2026, 11, 29), atla_yeni_tarih=datetime(2026, 11, 27, 22, 0))
-    assert rapor["olay"] == 1 and rapor["atlanan_oyuncu"] == 0
+    assert rapor["olay"] == 0 and rapor["atlanan_oyuncu"] == 1
+
+
+@pytest.mark.db
+def test_uret_tarama_gunu_istanbul_saatiyle(oyuncular):
+    """Tarama 27 Kasım 01:30 (İstanbul) bitti = 26 Kasım 22:30 UTC. Gün İstanbul'a göre 27'dir:
+    26'sında çekilmiş fotoğraf karşılaştırılır, 27'sinde çekilmiş atlanır."""
+
+    from briefing.uretici import uret
+
+    conn, (onceki_gun, ayni_gun) = oyuncular
+    uret(conn, [onceki_gun], date(2026, 11, 26))
+    uret(conn, [ayni_gun], date(2026, 11, 27))
+    with conn.cursor() as cur:
+        cur.execute("UPDATE core.players SET market_value_eur = 15000000 WHERE id = ANY(%s);",
+                    ([onceki_gun, ayni_gun],))
+    conn.commit()
+
+    utc = datetime.fromisoformat("2026-11-26T22:30:00+00:00")
+    assert utc == datetime.fromisoformat("2026-11-27T01:30:00+03:00")
+    rapor = uret(conn, [onceki_gun, ayni_gun], date(2026, 11, 29), atla_yeni_tarih=utc)
+
+    with conn.cursor() as cur:
+        cur.execute("SELECT player_id FROM hesap.player_events WHERE player_id = ANY(%s);",
+                    ([onceki_gun, ayni_gun],))
+        olaylar = [r[0] for r in cur.fetchall()]
+    conn.commit()
+    assert olaylar == [onceki_gun] and rapor["atlanan_oyuncu"] == 1

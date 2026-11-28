@@ -1,0 +1,2 @@
+# Kabuk betikleri sunucuda (Linux) çalışır: kod.tar.gz (git archive) içinde de LF kalsın
+*.sh text eol=lf

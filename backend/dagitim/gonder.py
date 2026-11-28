@@ -48,7 +48,7 @@ def _ssh(a, uzak_komut, calistir, timeout=ZAMAN_ASIMI_SSH):
 def _sunucu_manifesti(a, calistir):
     """Sunucudaki son_manifest.json; yoksa None (bağlantı hatası istisna fırlatır)."""
 
-    dosya = shlex.quote(f"{a['dizin']}/son_manifest.json")
+    dosya = shlex.quote(f"{a['dizin']}/{ayar.SON_MANIFEST}")
     cikti = _ssh(a, f"if [ -f {dosya} ]; then cat {dosya}; fi", calistir).stdout
     if not cikti.strip():
         return None

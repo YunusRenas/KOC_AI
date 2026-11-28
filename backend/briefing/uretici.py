@@ -6,7 +6,7 @@ Kullanım:  python -m briefing.uretici          (tüm oyuncular; haftalık taram
 import dataclasses
 import json
 import logging
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from psycopg2.extras import execute_values
 
@@ -61,13 +61,32 @@ def _donen_sakatliklar(cur, idler):
     return sonuc
 
 
-def uret(conn, oyuncu_idleri=None, bugun=None):
+def _yeni_fotograflilar(eski, atla_yeni_tarih):
+    """Fotoğrafı haftalık taramadan (atla_yeni_tarih) yeni olan oyuncular. Bunlar sunucudaki günlük
+    güncellemeyle çekilmiştir; daha eski tarama verisiyle karşılaştırılırsa sahte olay çıkar."""
+
+    if atla_yeni_tarih is None:
+        return set()
+    sinir = atla_yeni_tarih.date() if isinstance(atla_yeni_tarih, datetime) else atla_yeni_tarih
+    return {pid for pid, f in eski.items() if f.taken_on > sinir}
+
+
+def uret(conn, oyuncu_idleri=None, bugun=None, atla_yeni_tarih=None):
+    """atla_yeni_tarih (datetime | None): verilirse fotoğrafı bu tarihten (gün olarak) yeni olan
+    oyuncular bu turda karşılaştırılmaz ve fotoğrafları güncellenmez."""
+
     bugun = bugun or date.today()
 
     with conn.cursor() as cur:
         cur.execute("SELECT pg_advisory_xact_lock(hashtext('briefing:uret'));")
         yeni = fotograflar(cur, oyuncu_idleri, bugun)
         eski = onceki_fotograflar(cur, list(yeni))
+
+        atlanan_oyuncu = _yeni_fotograflilar(eski, atla_yeni_tarih)
+        for pid in atlanan_oyuncu:
+            del yeni[pid], eski[pid]
+        if atlanan_oyuncu:
+            logger.info("Fotoğrafı taramadan yeni %d oyuncu bu turda atlandı", len(atlanan_oyuncu))
 
         donen = _donen_sakatliklar(cur, list(eski))
         bulunan = {pid: olaylar(eski[pid], f, bugun, donen.get(pid)) for pid, f in yeni.items() if pid in eski}
@@ -107,7 +126,7 @@ def uret(conn, oyuncu_idleri=None, bugun=None):
 
     conn.commit()
     return {"karsilastirilan": len(bulunan), "yeni_fotograf": len(yeni) - len(bulunan), "olay": yazilan,
-            "atlanan_turler": atlanan}
+            "atlanan_turler": atlanan, "atlanan_oyuncu": len(atlanan_oyuncu)}
 
 
 if __name__ == "__main__":

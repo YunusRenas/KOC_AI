@@ -1,0 +1,461 @@
+"""Haftalık paketi sunucuda yükler (backend konteynerinde, deploy/yukle.sh çağırır).
+
+Kullanım:  python -m dagitim.yukle <paket_dizini>                 paketi yükle
+           python -m dagitim.yukle --kod-onayla <paket_dizini>    kod kurulduktan sonra son_manifest'e kod_commit yaz
+
+Adımlar:
+  0. paket denetimi: manifest, core.dump, dosyaların ve modellerin sha256'sı, yolların paket dışına çıkmaması
+  1. ara veritabanı (koc_yukleme; yoksa oluşturulur): pg_restore core.dump -> core'u core_yeni'ye adlandır ->
+     pg_dump -n core_yeni -> canlıda pg_restore (canlı core'a dokunulmaz)
+  2. denetim: core_yeni sayımları = manifest sayımları (> 0); core_seviyesi(core_yeni) = manifest = kod;
+     gövdesinde core_yeni adı geçen fonksiyon yok; canlı core'a dışarıdan bağlı nesne yok
+  3. tek işlemde core -> core_eski, core_yeni -> core (lock_timeout 10s); sonra core_eski silinir
+  4. dosyalar DATA_LAKE'e, modeller MODEL_DIR'e atomik yazılır (geçici ad + os.replace)
+  5. son_manifest.json güncellenir (ev tarafı gonder.py sonraki gönderimde okur)
+Herhangi bir adım (1–3) hatasında core_yeni ve ara veritabanı temizlenir, canlı core aynen kalır.
+CLI hesap.calisma'ya tur='gonderim' kaydı yazar; hata olursa 'failed' + mesaj, çıkış kodu 1.
+
+core şemasındaki fonksiyon denetimi (2026-11-28): tek fonksiyon core.search_norm(text). Gövdesi yalnız
+public.unaccent'e açıkça bakar, core'a bakmaz; core.players.search_name üretilmiş sütunu ona OID ile
+bağlıdır. Şema adlandırma gövde metnini değiştirmez, OID bağlarını korur: değişimden sonra doğru çalışır
+(CREATE OR REPLACE gerekmez). Gövdesinde 'core.' geçen bir fonksiyon eklenirse o da doğru kalır
+(değişimden sonra 'core' yine yeni şemadır); yalnız gövdede 'core_yeni.' geçmesi bozar -> denetim reddeder.
+Sütun varsayılanları dizilere (nextval(...::regclass)) OID ile bağlı, dizi sahipliği de restore ile
+gelir; adlandırma ikisini de etkilemez.
+"""
+
+import json
+import logging
+import os
+import re
+import shutil
+import sys
+from datetime import datetime
+from pathlib import Path, PurePosixPath
+
+import psycopg2
+from psycopg2 import sql
+from psycopg2.extensions import parse_dsn
+
+import migrate
+from dagitim import ayar, paket
+from ingest.paths import DATA_LAKE
+from ml.common import MODEL_DIR
+
+
+logger = logging.getLogger(__name__)
+
+SAYIM_TABLOLARI = ("players", "clubs", "competitions", "player_matches")
+DUMP_SEMASI = "core"                 # evde alınan dump'taki şema adı
+ARA_DUMP = "core_yeni.dump"
+KILIT_SURESI = "10s"                 # değişim işlemi canlı sorguları bundan uzun bekletmez
+ESKI_SILME_KILIT_SURESI = "60s"
+ZAMAN_ASIMI_PG = 3600
+
+# Değişimden sonra bilinen fonksiyon doğru çalışıyor mu: (fonksiyon, girdi, beklenen)
+ISLEV_DENEMELERI = (("search_norm", "Đorđe Ilıç", "djordje ilic"),)
+
+
+def _ad(ad):
+    return sql.Identifier(ad)
+
+
+def _sifreli_ortam():
+    from app_config import AppConfig
+
+    return {**os.environ, "PGPASSWORD": AppConfig.DB_PASSWORD or ""}   # şifre komut satırına/loga girmez
+
+
+def _baglan(dsn, **degisen):
+    from app_config import AppConfig
+
+    return psycopg2.connect(dsn, password=AppConfig.DB_PASSWORD or "", **degisen)
+
+
+def _hedef(parametreler):
+    return ["-h", parametreler["host"], "-p", str(parametreler["port"]), "-U", parametreler["user"],
+            "-d", parametreler["dbname"]]
+
+
+# ---------------------------------------------------------------- paket denetimi
+
+def _guvenli_yol(kok, gorece):
+    """Manifest'teki göreli yolu köke bağlar; mutlak yol, '..' ya da ters bölü reddedilir."""
+
+    parcalar = PurePosixPath(gorece).parts if gorece else ()
+    if not parcalar or "\\" in gorece or gorece.startswith("/") or ".." in parcalar or ":" in parcalar[0]:
+        raise ValueError(f"geçersiz yol: {gorece!r}")
+    return Path(kok).joinpath(*parcalar)
+
+
+def _paketi_dogrula(paket_dizini, manifest):
+    eksik = [a for a in ("core_seviyesi", "sayimlar", "dosyalar", "modeller") if a not in manifest]
+    if eksik:
+        raise ValueError(f"manifest eksik alan: {', '.join(eksik)}")
+    if not (paket_dizini / "core.dump").is_file():
+        raise ValueError("pakette core.dump yok")
+
+    for gorece, beklenen in manifest["dosyalar"].items():
+        yol = _guvenli_yol(paket_dizini / "dosyalar", gorece)
+        if not yol.is_file() or paket.sha256(yol) != beklenen:
+            raise ValueError(f"sha256 uyuşmuyor ya da dosya yok: dosyalar/{gorece}")
+
+    kok = paket_dizini / "modeller"
+    for yol in sorted(kok.rglob("*")) if kok.is_dir() else ():
+        if not yol.is_file():
+            continue
+        gorece = yol.relative_to(kok).as_posix()
+        _guvenli_yol(kok, gorece)
+        if manifest["modeller"].get(gorece) != paket.sha256(yol):
+            raise ValueError(f"sha256 uyuşmuyor ya da manifest'te yok: modeller/{gorece}")
+
+
+# ---------------------------------------------------------------- ara veritabanı
+
+def _scratch_hazirla(scratch_dsn, yeni, uzantilar):
+    """Ara veritabanını yoksa oluşturur, eski kalıntıları siler, canlıdaki uzantıları kurar
+    (dump yalnız core şemasıdır; unaccent / pg_trgm gibi uzantılar ona dahil değil)."""
+
+    ad = parse_dsn(scratch_dsn)["dbname"]
+    yonetim = _baglan(scratch_dsn, dbname="postgres")
+    try:
+        yonetim.autocommit = True
+        with yonetim.cursor() as cur:
+            cur.execute("SELECT 1 FROM pg_database WHERE datname = %s;", (ad,))
+            if not cur.fetchone():
+                cur.execute(sql.SQL("CREATE DATABASE {};").format(_ad(ad)))
+                logger.info("Ara veritabanı oluşturuldu: %s", ad)
+    finally:
+        yonetim.close()
+
+    conn = _baglan(scratch_dsn)
+    try:
+        with conn.cursor() as cur:
+            cur.execute(sql.SQL("DROP SCHEMA IF EXISTS {}, {} CASCADE;").format(_ad(DUMP_SEMASI), _ad(yeni)))
+            for uzanti, sema in uzantilar:
+                cur.execute(sql.SQL("CREATE EXTENSION IF NOT EXISTS {} SCHEMA {};").format(_ad(uzanti), _ad(sema)))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def _scratch_adlandir(scratch_dsn, yeni):
+    conn = _baglan(scratch_dsn)
+    try:
+        with conn.cursor() as cur:
+            cur.execute(sql.SQL("ALTER SCHEMA {} RENAME TO {};").format(_ad(DUMP_SEMASI), _ad(yeni)))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def _scratch_temizle(scratch_dsn, yeni):
+    """Ara veritabanındaki şemaları siler; hata asıl hatayı örtmesin diye yalnız uyarı yazar."""
+
+    try:
+        conn = _baglan(scratch_dsn)
+    except psycopg2.Error as hata:
+        logger.warning("Ara veritabanına bağlanılamadı, temizlenmedi: %s", hata)
+        return
+    try:
+        with conn.cursor() as cur:
+            cur.execute(sql.SQL("DROP SCHEMA IF EXISTS {}, {} CASCADE;").format(_ad(DUMP_SEMASI), _ad(yeni)))
+        conn.commit()
+    except psycopg2.Error as hata:
+        logger.warning("Ara veritabanı temizlenemedi: %s", hata)
+    finally:
+        conn.close()
+
+
+# ---------------------------------------------------------------- denetim ve değişim
+
+def _sema_sil(conn, sema):
+    with conn.cursor() as cur:
+        cur.execute(sql.SQL("DROP SCHEMA IF EXISTS {} CASCADE;").format(_ad(sema)))
+    conn.commit()
+
+
+def _dis_bagimlilar(cur, canli):
+    """Canlı şemaya dışarıdan bağlı yabancı anahtar ve görünümler. Değişimden sonra bunlar eski şemaya
+    bağlı kalır ve 'DROP SCHEMA ... CASCADE' onları sessizce silerdi."""
+
+    cur.execute(
+        """
+        SELECT conrelid::regclass::text || ' (' || conname || ')' FROM pg_constraint
+        WHERE contype = 'f'
+          AND confrelid IN (SELECT oid FROM pg_class WHERE relnamespace = %(s)s::regnamespace)
+          AND conrelid NOT IN (SELECT oid FROM pg_class WHERE relnamespace = %(s)s::regnamespace)
+        UNION
+        SELECT DISTINCT r.ev_class::regclass::text FROM pg_depend d
+        JOIN pg_rewrite r ON d.classid = 'pg_rewrite'::regclass AND r.oid = d.objid
+        JOIN pg_class v ON v.oid = r.ev_class
+        WHERE d.refclassid = 'pg_class'::regclass
+          AND d.refobjid IN (SELECT oid FROM pg_class WHERE relnamespace = %(s)s::regnamespace)
+          AND v.relnamespace <> %(s)s::regnamespace;
+        """,
+        {"s": canli},
+    )
+    return sorted(r[0] for r in cur.fetchall())
+
+
+def _denetle(cur, manifest, canli="core", yeni="core_yeni"):
+    """Yeni şema değişime hazır mı; değilse ValueError."""
+
+    sayimlar = {}
+    for tablo in SAYIM_TABLOLARI:
+        cur.execute(sql.SQL("SELECT count(*) FROM {}.{};").format(_ad(yeni), _ad(tablo)))
+        sayimlar[tablo] = cur.fetchone()[0]
+    beklenen = {t: (manifest.get("sayimlar") or {}).get(t) for t in SAYIM_TABLOLARI}
+    if sayimlar != beklenen:
+        raise ValueError(f"sayim_uyumsuz: {yeni}={sayimlar} manifest={beklenen}")
+    if min(sayimlar.values()) <= 0:
+        raise ValueError(f"sayim_bos: {yeni}={sayimlar}")
+
+    sema_seviyesi = migrate.core_seviyesi(cur, yeni)
+    manifest_seviyesi = manifest.get("core_seviyesi")
+    kod_seviyesi = migrate.kod_core_seviyesi()
+    if sema_seviyesi is None or not sema_seviyesi == manifest_seviyesi == kod_seviyesi:
+        raise ValueError(f"core_seviyesi_uyumsuz: {yeni}={sema_seviyesi} manifest={manifest_seviyesi} "
+                         f"kod={kod_seviyesi}")
+
+    cur.execute("SELECT p.proname, p.prosrc FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace "
+                "WHERE n.nspname = %s ORDER BY 1;", (yeni,))
+    islevler = cur.fetchall()
+    gecici_ada_bakan = [ad for ad, govde in islevler
+                        if re.search(rf'(?<!\w)"?{re.escape(yeni)}"?\s*\.', govde or "", re.IGNORECASE)]
+    if gecici_ada_bakan:
+        raise ValueError(f"fonksiyon_sema_adi: gövdesinde '{yeni}.' geçen fonksiyonlar değişimden sonra "
+                         f"var olmayan şemaya bakar: {', '.join(gecici_ada_bakan)}")
+
+    dis = _dis_bagimlilar(cur, canli)
+    if dis:
+        raise ValueError(f"dis_bagimlilik: {canli} şemasına dışarıdan bağlı nesneler var: {', '.join(dis)}")
+
+    return {"sayimlar": sayimlar, "core_seviyesi": sema_seviyesi, "fonksiyon": [ad for ad, _ in islevler]}
+
+
+def _islevleri_dene(cur, sema):
+    """Değişim işleminin içinde (commit'ten önce) bilinen fonksiyonları yeni adıyla çağırır."""
+
+    for islev, girdi, beklenen in ISLEV_DENEMELERI:
+        cur.execute("SELECT to_regprocedure(%s) IS NOT NULL;", (f'"{sema}".{islev}(text)',))
+        if not cur.fetchone()[0]:
+            continue
+        cur.execute(sql.SQL("SELECT {}.{}(%s);").format(_ad(sema), _ad(islev)), (girdi,))
+        sonuc = cur.fetchone()[0]
+        if sonuc != beklenen:
+            raise ValueError(f"fonksiyon_denemesi: {sema}.{islev}({girdi!r}) = {sonuc!r}, beklenen {beklenen!r}")
+
+
+def _degistir(conn, canli="core", yeni="core_yeni"):
+    """Tek işlemde canli -> canli_eski, yeni -> canli; ardından canli_eski silinir.
+
+    İşlem başarısız olursa geri alınır: canlı şema eski adıyla ve içeriğiyle kalır."""
+
+    eski = f"{canli}_eski"
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SET LOCAL lock_timeout = %s;", (KILIT_SURESI,))
+            cur.execute(sql.SQL("ALTER SCHEMA {} RENAME TO {};").format(_ad(canli), _ad(eski)))
+            cur.execute(sql.SQL("ALTER SCHEMA {} RENAME TO {};").format(_ad(yeni), _ad(canli)))
+            _islevleri_dene(cur, canli)
+        conn.commit()
+    except BaseException:
+        conn.rollback()
+        raise
+    logger.info("Şema değişimi tamam: %s -> %s, %s -> %s", canli, eski, yeni, canli)
+
+    # Değişim kalıcı: eski şemanın silinmesi başarısızsa yalnız uyarı (sonraki yükleme baştan siler)
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SET LOCAL lock_timeout = %s;", (ESKI_SILME_KILIT_SURESI,))
+            cur.execute(sql.SQL("DROP SCHEMA {} CASCADE;").format(_ad(eski)))
+        conn.commit()
+    except psycopg2.Error as hata:
+        conn.rollback()
+        logger.warning("%s silinemedi (sonraki yüklemede silinir): %s", eski, hata)
+
+
+# ---------------------------------------------------------------- dosyalar ve son manifest
+
+def _atomik_kopyala(kaynak, hedef):
+    hedef.parent.mkdir(parents=True, exist_ok=True)
+    gecici = hedef.with_name(f".{hedef.name}.{os.getpid()}.yeni")
+    try:
+        shutil.copyfile(kaynak, gecici)
+        os.replace(gecici, hedef)
+    except BaseException:
+        gecici.unlink(missing_ok=True)
+        raise
+
+
+def _atomik_yaz(hedef, metin):
+    hedef.parent.mkdir(parents=True, exist_ok=True)
+    gecici = hedef.with_name(f".{hedef.name}.{os.getpid()}.yeni")
+    try:
+        gecici.write_text(metin, encoding="utf-8")
+        os.replace(gecici, hedef)
+    except BaseException:
+        gecici.unlink(missing_ok=True)
+        raise
+
+
+def _dosyalari_yaz(paket_dizini, manifest, data_lake, model_dir):
+    """Dosyalar data_lake'e, pakette olan (değişmiş) modeller model klasörüne; (dosya, model) sayısı."""
+
+    dosya = 0
+    for gorece in manifest.get("dosyalar", {}):
+        _atomik_kopyala(_guvenli_yol(paket_dizini / "dosyalar", gorece), _guvenli_yol(data_lake, gorece))
+        dosya += 1
+
+    model = 0
+    kok = paket_dizini / "modeller"
+    for kaynak in sorted(kok.rglob("*")) if kok.is_dir() else ():
+        if kaynak.is_file():
+            _atomik_kopyala(kaynak, _guvenli_yol(model_dir, kaynak.relative_to(kok).as_posix()))
+            model += 1
+    return dosya, model
+
+
+def _json_oku(yol):
+    try:
+        return json.loads(Path(yol).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+
+
+def _son_manifesti_yaz(manifest, kod_bekliyor):
+    """Pakette kod varsa kod henüz kurulmadı: kod_commit sunucuda çalışan sürüm olarak kalır,
+    kod kurulunca --kod-onayla yenisini yazar (yoksa ev tarafı kodu bir daha göndermezdi)."""
+
+    yol = ayar.son_manifest_yolu()
+    icerik = {**manifest, "yuklendi": datetime.now().astimezone().isoformat(timespec="seconds")}
+    if kod_bekliyor:
+        icerik["kod_commit"] = (_json_oku(yol) or {}).get("kod_commit")
+        icerik["kod_bekleyen"] = manifest.get("kod_commit")
+    _atomik_yaz(yol, json.dumps(icerik, indent=2, ensure_ascii=False))
+
+
+def kod_onayla(paket_dizini):
+    manifest = json.loads((Path(paket_dizini) / "manifest.json").read_text(encoding="utf-8"))
+    yol = ayar.son_manifest_yolu()
+    son = _json_oku(yol)
+    if not son or son.get("olusturma") != manifest.get("olusturma"):
+        raise ValueError("son_manifest.json bu pakete ait değil; kod onaylanmadı")
+    son["kod_commit"] = manifest.get("kod_commit")
+    son.pop("kod_bekleyen", None)
+    _atomik_yaz(yol, json.dumps(son, indent=2, ensure_ascii=False))
+    logger.info("Kod onaylandı: %s", son["kod_commit"])
+
+
+# ---------------------------------------------------------------- yükleme
+
+def yukle(paket_dizini, conn_canli, scratch_dsn, calistir=paket.calistir, canli="core", yeni="core_yeni"):
+    """Paketi yükler, rapor döndürür. Hata (1–3. adım) canlı şemayı aynen bırakır ve yükseltilir."""
+
+    paket_dizini = Path(paket_dizini)
+    eski = f"{canli}_eski"
+    if len({canli, yeni, eski}) != 3:
+        raise ValueError("şema adları farklı olmalı")
+
+    manifest = json.loads((paket_dizini / "manifest.json").read_text(encoding="utf-8"))
+    _paketi_dogrula(paket_dizini, manifest)
+
+    canli_hedef = conn_canli.get_dsn_parameters()
+    scratch_hedef = parse_dsn(scratch_dsn)
+    if scratch_hedef["dbname"] == canli_hedef["dbname"]:
+        raise ValueError("ara veritabanı canlı veritabanıyla aynı olamaz")
+    ortam = _sifreli_ortam()
+    ara_dump = paket_dizini / ARA_DUMP
+
+    with conn_canli.cursor() as cur:
+        cur.execute("SELECT extname, extnamespace::regnamespace::text FROM pg_extension "
+                    "WHERE extname <> 'plpgsql' ORDER BY 1;")
+        uzantilar = cur.fetchall()
+    conn_canli.commit()
+    _sema_sil(conn_canli, yeni)          # önceki yarım yüklemeden kalmış olabilir
+    _sema_sil(conn_canli, eski)          # önceki yüklemede silinememiş olabilir
+
+    try:
+        logger.info("Ara veritabanına restore: %s", scratch_hedef["dbname"])
+        _scratch_hazirla(scratch_dsn, yeni, uzantilar)
+        calistir([ayar.pg_restore_yolu(), *_hedef(scratch_hedef), "--no-owner", "--no-privileges",
+                  "--single-transaction", paket_dizini / "core.dump"], env=ortam, timeout=ZAMAN_ASIMI_PG)
+        _scratch_adlandir(scratch_dsn, yeni)
+        calistir([ayar.pg_dump_yolu(), *_hedef(scratch_hedef), "-n", yeni, "-Fc", "-Z", "1", "-f", ara_dump],
+                 env=ortam, timeout=ZAMAN_ASIMI_PG)
+
+        logger.info("Canlı veritabanına %s olarak restore", yeni)
+        calistir([ayar.pg_restore_yolu(), *_hedef(canli_hedef), "--no-owner", "--no-privileges",
+                  "--single-transaction", ara_dump], env=ortam, timeout=ZAMAN_ASIMI_PG)
+
+        with conn_canli.cursor() as cur:
+            denetim = _denetle(cur, manifest, canli=canli, yeni=yeni)
+        conn_canli.commit()
+        logger.info("Denetim tamam: %s", denetim)
+
+        _degistir(conn_canli, canli=canli, yeni=yeni)
+    except BaseException:
+        conn_canli.rollback()
+        try:
+            _sema_sil(conn_canli, yeni)
+        except psycopg2.Error as hata:
+            logger.warning("%s silinemedi: %s", yeni, hata)
+        raise
+    finally:
+        _scratch_temizle(scratch_dsn, yeni)
+        ara_dump.unlink(missing_ok=True)
+
+    dosya, model = _dosyalari_yaz(paket_dizini, manifest, DATA_LAKE, MODEL_DIR)
+    logger.info("Dosyalar yazıldı: %d dosya, %d model", dosya, model)
+
+    kod_bekliyor = (paket_dizini / "kod.tar.gz").is_file()
+    _son_manifesti_yaz(manifest, kod_bekliyor)
+
+    return {"paket": paket_dizini.name, "sayimlar": denetim["sayimlar"], "core_seviyesi": denetim["core_seviyesi"],
+            "dosya": dosya, "model": model, "kod_bekliyor": kod_bekliyor}
+
+
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+
+    if argv[:1] == ["--kod-onayla"] and len(argv) == 2:
+        try:
+            kod_onayla(Path(argv[1]))
+            return 0
+        except Exception:
+            logger.exception("Kod onaylanamadı")
+            return 1
+    if len(argv) != 1:
+        print(__doc__)
+        return 2
+
+    from db import get_connection
+    from hesap import calisma
+
+    paket_dizini = Path(argv[0])
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT pg_try_advisory_lock(hashtext('dagitim:yukle'));")
+            kilit = cur.fetchone()[0]
+        conn.commit()
+        if not kilit:
+            logger.error("Başka bir yükleme sürüyor")
+            return 1
+        with calisma.kaydet(conn, "gonderim") as kayit:
+            kayit.ayrinti = {"paket": paket_dizini.name}
+            rapor = yukle(paket_dizini, conn, ayar.scratch_dsn())
+            kayit.ayrinti = rapor
+            kayit.mesaj = f"{paket_dizini.name} yüklendi"
+        return 0
+    except Exception:
+        logger.exception("Yükleme başarısız: %s", paket_dizini.name)
+        return 1
+    finally:
+        conn.close()            # oturum kilidi bağlantıyla birlikte bırakılır
+
+
+if __name__ == "__main__":
+    sys.exit(main())

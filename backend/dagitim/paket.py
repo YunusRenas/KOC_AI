@@ -22,6 +22,7 @@ import logging
 import os
 import shutil
 import subprocess
+import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -54,12 +55,22 @@ ZAMAN_ASIMI_PG_DUMP = 3600
 ZAMAN_ASIMI_GIT = 300
 
 
+def konsolsuz_bayrak():
+    """Konsolsuz (pythonw: haftalık görev) çalışırken açılan konsol programları (ssh, scp, pg_dump, git,
+    zincir süreçleri) pencere açmasın: CREATE_NO_WINDOW. Konsoldan çalışırken 0 (çıktı konsolda kalır)."""
+
+    if sys.platform == "win32" and sys.stdout is None:
+        return subprocess.CREATE_NO_WINDOW
+    return 0
+
+
 def calistir(args, timeout=None, env=None, cwd=None, capture=False):
     """Tüm dış komutlar buradan geçer (testlerde sahtesi enjekte edilir)."""
 
     return subprocess.run(
         [str(a) for a in args], check=True, timeout=timeout, env=env, cwd=cwd,
         capture_output=capture, text=capture, encoding="utf-8" if capture else None,
+        creationflags=konsolsuz_bayrak(),
     )
 
 

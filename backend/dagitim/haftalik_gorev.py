@@ -2,7 +2,13 @@
 
 Akış: başlama saatini bekle -> ağı bekle -> TM ve FotMob zincirlerini paralel başlat -> bitmelerini bekle
 -> iki zincir de tamamsa gonder.main([]); yarımsa gönderme. Günlük: data_lake/logs/haftalik_gorev_<ts>.log
-Kullanım: python -m dagitim.haftalik_gorev   (çalışma klasörü backend)
+Kullanım: python -m dagitim.haftalik_gorev   (çalışma klasörü backend; görev pythonw.exe ile, konsolsuz çalıştırır)
+
+İşaretler (son cumartesi 14:00'ten yeniyse "bu hafta"):
+  data_lake/haftalik_gorev.son         iki zincir tamamlandı
+  data_lake/haftalik_gorev.gonderildi  gönderim başarılı
+Tarama bu hafta tamam ama gönderim başarısız/yapılmamışsa (ör. sunucuya ulaşılamadı) sonraki oturum
+açılışında tarama atlanır, yalnız gönderim yeniden denenir.
 """
 
 import logging
@@ -11,8 +17,9 @@ import subprocess
 import sys
 import time
 from datetime import datetime
+from pathlib import Path
 
-from dagitim import gonder, zamanlama
+from dagitim import gonder, paket, zamanlama
 from ingest.paths import DATA_LAKE
 
 
@@ -21,6 +28,7 @@ logger = logging.getLogger(__name__)
 LOG_DIZINI = DATA_LAKE / "logs"
 KILIT = DATA_LAKE / "haftalik_gorev.kilit"
 ISARET = DATA_LAKE / "haftalik_gorev.son"   # iki zincir tamamlanınca ISO zaman damgası
+ISARET_GONDERIM = DATA_LAKE / "haftalik_gorev.gonderildi"   # gönderim başarılı olunca ISO zaman damgası
 KAYNAKLAR = ("tm", "fm")
 AG_DENEME_ARASI = 5 * 60
 AG_EN_COK = 6 * 3600
@@ -82,9 +90,20 @@ def kilit_birak(yol=KILIT, pid=None):
         pass
 
 
+def _konsollu_python():
+    """Görev pythonw.exe ile çalışır; zincirler python.exe ile (gizli konsolda) başlatılır ki alt süreçleri de
+    o konsolu paylaşsın, pencere açmasın."""
+
+    yol = Path(sys.executable)
+    if yol.name.lower() == "pythonw.exe" and yol.with_name("python.exe").exists():
+        return str(yol.with_name("python.exe"))
+    return sys.executable
+
+
 def _baslat(kaynak):
     ortam = {**os.environ, "PYTHONIOENCODING": "utf-8"}
-    return subprocess.Popen([sys.executable, "-m", "ingest.pipeline", "haftalik", "--kaynak", kaynak], env=ortam)
+    return subprocess.Popen([_konsollu_python(), "-m", "ingest.pipeline", "haftalik", "--kaynak", kaynak], env=ortam,
+                            creationflags=paket.konsolsuz_bayrak())
 
 
 def _yeni_log(kaynak, baslangic: float, dizin=LOG_DIZINI):
@@ -114,12 +133,43 @@ def _bu_hafta_tamam(isaret, simdi) -> bool:
     return yazilan >= zamanlama.son_cumartesi_1400(simdi)
 
 
+def _ag_bekle(ag_var_mi, uyu) -> bool:
+    gecen = 0
+    while not ag_var_mi():
+        if gecen >= AG_EN_COK:
+            logger.error("Ağ 6 saat içinde gelmedi; görev vazgeçti")
+            return False
+        logger.warning("Ağ yok; 5 dk sonra tekrar denenecek")
+        uyu(AG_DENEME_ARASI)
+        gecen += AG_DENEME_ARASI
+    return True
+
+
+def _gonder(gonder_main, gonderildi, simdi) -> int:
+    kod = gonder_main([])
+    if kod == 0:
+        logger.info("Gönderim bitti (çıkış 0)")
+        try:
+            gonderildi.write_text(simdi().isoformat(), encoding="utf-8")
+        except OSError:
+            logger.exception("Gönderim işareti yazılamadı")
+    else:
+        logger.error("Gönderim başarısız (çıkış %s); sonraki oturum açılışında yalnız gönderim yeniden denenecek "
+                     "(ayrıntı: data_lake/logs/gonderim_*.log)", kod)
+    return kod
+
+
 def calistir(*, simdi=datetime.now, uyu=time.sleep, ag_var_mi=zamanlama.ag_var_mi,
              sarjda_mi=zamanlama.sarjda_mi, baslat=_baslat, yeni_log=_yeni_log,
-             gonder_main=gonder.main, zaman=time.time, isaret=ISARET) -> int:
+             gonder_main=gonder.main, zaman=time.time, isaret=ISARET, gonderildi=ISARET_GONDERIM) -> int:
     if _bu_hafta_tamam(isaret, simdi()):
-        logger.info("bu haftanın taraması zaten tamam")
-        return 0
+        if _bu_hafta_tamam(gonderildi, simdi()):
+            logger.info("bu haftanın taraması ve gönderimi zaten tamam")
+            return 0
+        logger.info("bu haftanın taraması tamam, gönderim yapılmamış; yalnız gönderim deneniyor")
+        if not _ag_bekle(ag_var_mi, uyu):
+            return 1
+        return _gonder(gonder_main, gonderildi, simdi)
 
     hedef = zamanlama.baslama_zamani(simdi())
     bekleme = (hedef - simdi()).total_seconds()
@@ -127,14 +177,8 @@ def calistir(*, simdi=datetime.now, uyu=time.sleep, ag_var_mi=zamanlama.ag_var_m
         logger.info("Başlama saati bekleniyor: %s", hedef)
         uyu(bekleme)
 
-    gecen = 0
-    while not ag_var_mi():
-        if gecen >= AG_EN_COK:
-            logger.error("Ağ 6 saat içinde gelmedi; görev vazgeçti")
-            return 1
-        logger.warning("Ağ yok; 5 dk sonra tekrar denenecek")
-        uyu(AG_DENEME_ARASI)
-        gecen += AG_DENEME_ARASI
+    if not _ag_bekle(ag_var_mi, uyu):
+        return 1
 
     if sarjda_mi() is False:
         logger.warning("Bilgisayar şarjda değil; uzun tarama pili bitirebilir")
@@ -160,9 +204,7 @@ def calistir(*, simdi=datetime.now, uyu=time.sleep, ag_var_mi=zamanlama.ag_var_m
         logger.exception("Tamamlanma işareti yazılamadı")
 
     logger.info("İki zincir tamam; gönderim başlıyor")
-    kod = gonder_main([])
-    logger.info("Gönderim bitti (çıkış %s)", kod)
-    return kod
+    return _gonder(gonder_main, gonderildi, simdi)
 
 
 def main(kilit=KILIT, **enjekte) -> int:

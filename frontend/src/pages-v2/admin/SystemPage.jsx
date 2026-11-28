@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { api } from "../../api/client";
 import { Empty, ErrorBox, Loading, Panel } from "../../components/ui";
 import { useFormat } from "../../i18n";
-import { SINIR, uyariMi } from "../../lib/sistemUyari";
+import { SINIR, sonBasariliGoster, uyariMi } from "../../lib/sistemUyari";
 
 function bayt(n) {
   if (!n) return "0 GB";
@@ -24,7 +24,10 @@ function Kart({ baslik, uyari, children }) {
 function IsKarti({ baslik, kart, sinirMs, ek }) {
   const { t, i18n } = useTranslation();
   const uyari = uyariMi(kart, sinirMs);
-  const zaman = kart?.at ? new Date(kart.at).toLocaleString(i18n.language === "en" ? "en-GB" : "tr-TR", { dateStyle: "medium", timeStyle: "short" }) : null;
+  const tarih = (deger) =>
+    deger ? new Date(deger).toLocaleString(i18n.language === "en" ? "en-GB" : "tr-TR", { dateStyle: "medium", timeStyle: "short" }) : null;
+  const zaman = tarih(kart?.at);
+  const sorunlu = kart?.durum === "failed" || kart?.durum === "partial";
 
   return (
     <Kart baslik={baslik} uyari={uyari}>
@@ -32,6 +35,14 @@ function IsKarti({ baslik, kart, sinirMs, ek }) {
         <>
           <p className={clsx("text-lg font-semibold", uyari && "text-warn")}>{zaman ?? t("common.none")}</p>
           <p className="text-sm">{t(`admin.sysStatus_${kart.durum}`, { defaultValue: kart.durum })}</p>
+          {kart.mesaj && (
+            <p className={clsx("mt-1 break-words text-xs", sorunlu ? "text-warn" : "text-muted")}>{kart.mesaj}</p>
+          )}
+          {sonBasariliGoster(kart) && (
+            <p className="mt-1 text-xs text-muted">
+              {t("admin.sysLastSuccess")}: {tarih(kart.son_basarili) ?? t("admin.sysNever")}
+            </p>
+          )}
           {ek}
         </>
       ) : (

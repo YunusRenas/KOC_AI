@@ -8,3 +8,9 @@ export function uyariMi(kart, sinirMs, simdi = Date.now()) {
   if (kart.durum === "failed" || kart.durum === "partial") return true;
   return !kart.at || simdi - new Date(kart.at).getTime() > sinirMs;
 }
+
+// Son çalışma başarılı değilse "son başarılı" zamanı da gösterilir (yalnız kartta bu alan varsa: gönderim)
+export function sonBasariliGoster(kart) {
+  if (!kart || !("son_basarili" in kart)) return false;
+  return kart.son_basarili !== kart.at;
+}

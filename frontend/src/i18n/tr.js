@@ -57,6 +57,7 @@ export default {
     sysLight: "Son günlük güncelleme",
     sysBackup: "Son yedek",
     sysNever: "Henüz çalışmadı",
+    sysLastSuccess: "Son başarılı",
     sysScanDate: "Tarama tarihi",
     sysCommit: "Kod sürümü",
     sysStatus_ok: "Başarılı",

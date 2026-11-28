@@ -65,11 +65,17 @@ def test_manifest_ve_diski_okur(tmp_path, monkeypatch):
 def test_kart_alanlari(tmp_path, monkeypatch):
     simdi = datetime.now()
     kayitlar = {
-        "gonderim": {"durum": "ok", "basladi": simdi - timedelta(hours=3), "bitti": simdi - timedelta(hours=2)},
-        "hafif": {"durum": "failed", "basladi": simdi - timedelta(hours=1), "bitti": None},
+        "gonderim": {"durum": "failed", "basladi": simdi - timedelta(hours=3), "bitti": simdi - timedelta(hours=2),
+                     "mesaj": "core_seviyesi_uyumsuz: core_yeni=030 manifest=030 kod=029"},
+        "hafif": {"durum": "failed", "basladi": simdi - timedelta(hours=1), "bitti": None, "mesaj": None},
         "yedek": None,
     }
-    monkeypatch.setattr(sistem.calisma, "son", lambda cur, tur, sadece_basarili=False: kayitlar[tur])
+    basarili = {"gonderim": {"durum": "ok", "basladi": simdi - timedelta(days=7), "bitti": simdi - timedelta(days=7)}}
+
+    def son(cur, tur, sadece_basarili=False):
+        return basarili.get(tur) if sadece_basarili else kayitlar[tur]
+
+    monkeypatch.setattr(sistem.calisma, "son", son)
     (tmp_path / "son_manifest.json").write_text(json.dumps({"tarama_tarihi": "2026-11-27", "kod_commit": "abc"}), encoding="utf-8")
 
     conn = get_connection()
@@ -79,7 +85,10 @@ def test_kart_alanlari(tmp_path, monkeypatch):
     finally:
         conn.close()
 
-    assert o["gonderim"]["durum"] == "ok" and o["gonderim"]["at"] == kayitlar["gonderim"]["bitti"].isoformat()
+    assert o["gonderim"]["durum"] == "failed" and o["gonderim"]["at"] == kayitlar["gonderim"]["bitti"].isoformat()
+    assert o["gonderim"]["mesaj"].startswith("core_seviyesi_uyumsuz")
+    assert o["gonderim"]["son_basarili"] == basarili["gonderim"]["bitti"].isoformat()
+    assert o["hafif"]["mesaj"] is None and "son_basarili" not in o["hafif"]
     assert o["gonderim"]["tarama_tarihi"] == "2026-11-27" and o["gonderim"]["kod_commit"] == "abc"
     assert o["hafif"]["durum"] == "failed" and o["hafif"]["at"] == kayitlar["hafif"]["basladi"].isoformat()
     assert o["yedek"] is None

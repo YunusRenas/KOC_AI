@@ -69,11 +69,17 @@ def disk(yol: Path) -> dict:
             "yuzde": round(kullanim.used / kullanim.total * 100, 1) if kullanim.total else 0}
 
 
+def _zaman(kayit):
+    zaman = (kayit or {}).get("bitti") or (kayit or {}).get("basladi")
+    return zaman.isoformat() if zaman else None
+
+
 def _kart(kayit):
+    """Son çalışma: zaman, durum ve ileti (ör. 'core_seviyesi_uyumsuz: ...', 'derleme: ...')."""
+
     if not kayit:
         return None
-    zaman = kayit.get("bitti") or kayit.get("basladi")
-    return {"at": zaman.isoformat() if zaman else None, "durum": kayit["durum"]}
+    return {"at": _zaman(kayit), "durum": kayit["durum"], "mesaj": kayit.get("mesaj")}
 
 
 def ozet(cur, log_dir: Path, veri_dir: Path) -> dict:
@@ -81,6 +87,8 @@ def ozet(cur, log_dir: Path, veri_dir: Path) -> dict:
     hafif = _kart(calisma.son(cur, "hafif"))
     yedek = _kart(calisma.son(cur, "yedek"))
     if gonderim:
+        # Son çalışma başarısızsa en son ne zaman başarıyla (ya da kısmen) yüklendiği de görünsün
+        gonderim["son_basarili"] = _zaman(calisma.son(cur, "gonderim", sadece_basarili=True))
         m = manifest(veri_dir) or {}
         gonderim["tarama_tarihi"] = m.get("tarama_tarihi")
         gonderim["kod_commit"] = m.get("kod_commit")

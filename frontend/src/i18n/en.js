@@ -57,6 +57,7 @@ export default {
     sysLight: "Last daily update",
     sysBackup: "Last backup",
     sysNever: "Has not run yet",
+    sysLastSuccess: "Last successful",
     sysScanDate: "Scan date",
     sysCommit: "Code version",
     sysStatus_ok: "Succeeded",

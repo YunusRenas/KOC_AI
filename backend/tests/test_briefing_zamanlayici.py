@@ -70,3 +70,81 @@ def test_sunucuda_haftalik_suruyor_hep_false(monkeypatch):
             raise AssertionError("sunucuda sorgu atılmamalı")
 
     assert zamanlayici._haftalik_suruyor(Imlec()) is False
+
+
+# ---------------- sunucuda GUNLUK_SUNUCUDA ----------------
+
+def _ortam(monkeypatch, sunucu, gunluk):
+    from app_config import AppConfig
+
+    monkeypatch.delenv("KOC_BRIFING_ZAMANLAYICI", raising=False)
+    monkeypatch.setattr(AppConfig, "KOC_SUNUCU", sunucu)
+    monkeypatch.setenv("GUNLUK_SUNUCUDA", gunluk)
+
+
+def _sahte_guncelleme(monkeypatch):
+    """gerekirse_guncelle'nin dış bağımlılıkları: veritabanı ve hafif_guncelle sahte; çağrılar kaydedilir."""
+
+    import briefing.guncelle
+    import db
+
+    cagrilar = []
+
+    class Baglanti:
+        def cursor(self):
+            class Imlec:
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *a):
+                    return False
+
+            return Imlec()
+
+        def close(self):
+            pass
+
+    def baglan():
+        cagrilar.append("db")
+        return Baglanti()
+
+    monkeypatch.setattr(db, "get_connection", baglan)
+    monkeypatch.setattr(briefing.guncelle, "son_guncelleme", lambda cur, sadece_basarili=False: None)
+    monkeypatch.setattr(briefing.guncelle, "hafif_guncelle", lambda: cagrilar.append("hafif") or {"ok": 1})
+    monkeypatch.setattr(zamanlayici, "calistirilmali_mi", lambda son, simdi, suruyor: True)
+    return cagrilar
+
+
+def test_sunucuda_gunluk_kapaliyken_zamanlayici_baslamaz_ve_istek_atilmaz(monkeypatch):
+    _ortam(monkeypatch, True, "0")
+    cagrilar = _sahte_guncelleme(monkeypatch)
+    assert zamanlayici.baslat() is None
+    assert zamanlayici.gerekirse_guncelle() is None
+    assert cagrilar == []
+
+
+def test_sunucuda_gunluk_acikken_eskisi_gibi(monkeypatch):
+    _ortam(monkeypatch, True, "1")
+    cagrilar = _sahte_guncelleme(monkeypatch)
+    assert zamanlayici.gerekirse_guncelle() == {"ok": 1}
+    assert cagrilar == ["db", "hafif"]
+    monkeypatch.setattr(zamanlayici, "gerekirse_guncelle", lambda: None)
+    z = zamanlayici.baslat()
+    try:
+        assert z is not None and {j.id for j in z.get_jobs()} == {"brifing_sabah", "brifing_acilis"}
+    finally:
+        zamanlayici.durdur(z)
+
+
+def test_evde_gunluk_ayarindan_bagimsiz(monkeypatch):
+    _ortam(monkeypatch, False, "0")
+    cagrilar = _sahte_guncelleme(monkeypatch)
+    monkeypatch.setattr(zamanlayici, "_haftalik_suruyor", lambda cur: False)
+    assert zamanlayici.gerekirse_guncelle() == {"ok": 1}
+    assert cagrilar == ["db", "hafif"]
+    monkeypatch.setattr(zamanlayici, "gerekirse_guncelle", lambda: None)
+    z = zamanlayici.baslat()
+    try:
+        assert z is not None
+    finally:
+        zamanlayici.durdur(z)

@@ -4,6 +4,9 @@
 güncelleme yoksa öğlene kadar saatte bir yeniden dener. API açılırken bugünkü güncelleme
 kaçırıldıysa (bilgisayar sabah kapalıydı) bir dakika sonra bir kez çalıştırır. Haftalık tarama
 sürüyorsa atlanır. Ortam değişkeni KOC_BRIFING_ZAMANLAYICI=0 ise hiç başlamaz (testler).
+
+Sunucuda (KOC_SUNUCU=1) yalnız GUNLUK_SUNUCUDA=1 iken çalışır: sunucunun TM/FotMob'a erişebildiği
+doğrulanmadıysa (varsayılan 0) sunucu IP'sinden hiç istek atılmaz.
 """
 
 import functools
@@ -63,8 +66,20 @@ def _haftalik_suruyor(cur):
     return cur.fetchone()[0]
 
 
+def sunucuda_kapali():
+    """Sunucuda ve GUNLUK_SUNUCUDA kapalıyken günlük güncelleme hiç çalışmaz (siteye istek atılmaz)."""
+
+    from app_config import AppConfig
+    from dagitim import ayar
+
+    return bool(AppConfig.KOC_SUNUCU) and not ayar.gunluk_sunucuda()
+
+
 @guvenli
 def gerekirse_guncelle():
+    if sunucuda_kapali():
+        return None
+
     from briefing.guncelle import hafif_guncelle, son_guncelleme
     from db import get_connection
 
@@ -87,6 +102,9 @@ def gerekirse_guncelle():
 
 def baslat():
     if os.environ.get("KOC_BRIFING_ZAMANLAYICI") == "0":
+        return None
+    if sunucuda_kapali():
+        logger.info("Günlük güncelleme sunucuda kapalı (GUNLUK_SUNUCUDA=0): zamanlayıcı başlatılmadı")
         return None
 
     z = BackgroundScheduler(timezone=SAAT_DILIMI)

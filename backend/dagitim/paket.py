@@ -162,7 +162,9 @@ def _kod_arsivi(paket_yolu, onceki_sunucu_commit, komut):
                        onceki_sunucu_commit)
         return onceki_sunucu_commit
 
-    komut(["git", "archive", "--format=tar.gz", "-o", paket_yolu / "kod.tar.gz", "HEAD"],
+    # core.autocrlf=false: Windows'ta autocrlf=true olsa da arşivdeki dosyalar depodaki gibi LF kalır
+    # (sunucu Linux; .gitattributes'taki açık eol kuralları yine uygulanır)
+    komut(["git", "-c", "core.autocrlf=false", "archive", "--format=tar.gz", "-o", paket_yolu / "kod.tar.gz", "HEAD"],
           cwd=REPO_KOK, timeout=ZAMAN_ASIMI_GIT)
     logger.info("Kod: kod.tar.gz eklendi (%s)", head[:10])
     return head

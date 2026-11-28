@@ -4,9 +4,14 @@ Kullanım:  python -m dagitim.gonder             paketi hazırla, gönder, yükl
            python -m dagitim.gonder --kodsuz    kod.tar.gz eklenmez
            python -m dagitim.gonder --kuru      yalnız paketi hazırla (ağ yok, SUNUCU_* gerekmez)
 
-Adımlar: sunucudaki son_manifest.json -> paket hazırla -> scp -> deploy/yukle.sh -> sunucu yedeklerini
-data_lake/sunucu_yedek/ içine çek -> eski yerel paketleri sil (son 2 kalır).
-Başarısız adımda çıkış kodu 1. Günlük: data_lake/logs/gonderim_<YYYYmmdd_HHMM>.log
+Adımlar: sunucudaki son_manifest.json -> paket hazırla -> scp -> deploy/yukle.sh <ad> [<kod.tar.gz sha256>]
+-> sunucu yedeklerini data_lake/sunucu_yedek/ içine çek -> eski yerel paketleri sil (son 2 kalır).
+Başarısız adımda çıkış kodu 1. Günlük: data_lake/logs/gonderim_<YYYYmmdd_HHMM>.log (sunucudaki yükleme
+çıktısı da buraya yazılır; sunucuda ayrıca /srv/kocai/loglar/yukle_<ad>.log).
+
+kod.tar.gz'nin sha256'sı ssh argümanı olarak (ev tarafından) verilir: sunucu arşivi, konteynerin yazabildiği
+veri/ klasöründen ana makineye özel bir klasöre kopyalayıp bu değerle denetler, sonra açar.
+scp yarıda kalırsa sunucudaki yarım paket klasörü silinir.
 """
 
 import json
@@ -35,6 +40,7 @@ ZAMAN_ASIMI_SCP = 3 * 3600
 ZAMAN_ASIMI_YUKLE = 2 * 3600
 
 PAKET_ADI = re.compile(r"^\d{8}_\d{4}$")
+SUNUCU_CIKTI_SINIRI = 50_000       # günlüğe yazılan sunucu çıktısının en çok son bu kadar karakteri
 
 
 def _ssh_secenekleri(a):
@@ -77,6 +83,39 @@ def _yedekleri_cek(a, calistir):
     logger.info("Sunucu yedekleri: %d yeni dosya çekildi", len(yeni))
 
 
+def _metin(deger):
+    if isinstance(deger, bytes):
+        return deger.decode("utf-8", errors="replace")
+    return deger or ""
+
+
+def _ciktiyi_yaz(seviye, baslik, *parcalar):
+    """Uzak komutun stdout/stderr'ini günlüğe yazar (uzunsa sonu kalır)."""
+
+    metin = "\n".join(m for m in (_metin(p).strip() for p in parcalar) if m)
+    if not metin:
+        return
+    if len(metin) > SUNUCU_CIKTI_SINIRI:
+        metin = "...(baştan kısaltıldı)\n" + metin[-SUNUCU_CIKTI_SINIRI:]
+    logger.log(seviye, "%s:\n%s", baslik, metin)
+
+
+def _paketi_kopyala(a, yol, gelen, calistir):
+    """Paket klasörünü scp ile gelen/ altına kopyalar; başarısızsa sunucudaki yarım klasörü siler."""
+
+    try:
+        # Windows'ta "C:\..." scp'de sunucu adı sanıldığı için paket klasörü göreli (cwd) verilir
+        calistir(["scp", "-r", *_ssh_secenekleri(a), yol.name, f"{a['ssh']}:{shlex.quote(gelen)}/"],
+                 timeout=ZAMAN_ASIMI_SCP, cwd=yol.parent)
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        try:
+            _ssh(a, f"rm -rf -- {shlex.quote(gelen + '/' + yol.name)}", calistir)
+            logger.info("Sunucudaki yarım paket silindi: %s", yol.name)
+        except Exception:
+            logger.warning("Sunucudaki yarım paket silinemedi: %s/%s", gelen, yol.name)
+        raise
+
+
 def _eskileri_sil():
     paketler = sorted(d for d in CIKTI_KOK.iterdir() if d.is_dir() and PAKET_ADI.match(d.name))
     for eski in paketler[:-SAKLANAN_PAKET]:
@@ -87,15 +126,15 @@ def _eskileri_sil():
 def _log_ac():
     LOG_DIZINI.mkdir(parents=True, exist_ok=True)
     dosya = LOG_DIZINI / f"gonderim_{datetime.now():%Y%m%d_%H%M}.log"
-    isleyici = logging.FileHandler(dosya, encoding="utf-8")
-    konsol = logging.StreamHandler()
-    for h in (isleyici, konsol):
-        h.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    isleyiciler = [logging.FileHandler(dosya, encoding="utf-8")]
+    if sys.stderr is not None:          # pythonw (görev zamanlayıcı) ile konsol yok
+        isleyiciler.append(logging.StreamHandler())
     kok = logging.getLogger()
     kok.setLevel(logging.INFO)
-    kok.addHandler(isleyici)
-    kok.addHandler(konsol)
-    return dosya, (isleyici, konsol)
+    for h in isleyiciler:
+        h.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+        kok.addHandler(h)
+    return dosya, isleyiciler
 
 
 def main(argv=None, calistir=paket.calistir):
@@ -120,12 +159,14 @@ def main(argv=None, calistir=paket.calistir):
         uzak = ayar.uzak_yollar(a["dizin"])
         gelen = uzak["gelen"]
         _ssh(a, f"mkdir -p {shlex.quote(gelen)}", calistir)
-        # Windows'ta "C:\..." scp'de sunucu adı sanıldığı için paket klasörü göreli (cwd) verilir
-        calistir(["scp", "-r", *_ssh_secenekleri(a), yol.name, f"{a['ssh']}:{shlex.quote(gelen)}/"],
-                 timeout=ZAMAN_ASIMI_SCP, cwd=yol.parent)
+        _paketi_kopyala(a, yol, gelen, calistir)
         logger.info("Paket sunucuya kopyalandı")
 
-        _ssh(a, f"{shlex.quote(uzak['yukle'])} {shlex.quote(yol.name)}", calistir, timeout=ZAMAN_ASIMI_YUKLE)
+        yukle_komutu = [uzak["yukle"], yol.name]
+        if (yol / "kod.tar.gz").is_file():
+            yukle_komutu.append(paket.sha256(yol / "kod.tar.gz"))
+        yukle_sonuc = _ssh(a, " ".join(map(shlex.quote, yukle_komutu)), calistir, timeout=ZAMAN_ASIMI_YUKLE)
+        _ciktiyi_yaz(logging.INFO, "Sunucu çıktısı", yukle_sonuc.stdout, yukle_sonuc.stderr)
         logger.info("Sunucuda yükleme başarılı")
 
         _eskileri_sil()
@@ -136,11 +177,13 @@ def main(argv=None, calistir=paket.calistir):
         return 1
     except subprocess.CalledProcessError as hata:
         logger.error("Komut başarısız (çıkış %s): %s", hata.returncode, hata.cmd[0] if hata.cmd else "?")
-        if hata.stderr:
-            logger.error("%s", str(hata.stderr).strip()[-2000:])
+        _ciktiyi_yaz(logging.ERROR, "Komut çıktısı", hata.stdout, hata.stderr)
         return 1
     except subprocess.TimeoutExpired as hata:
         logger.error("Komut zaman aşımına uğradı: %s", hata.cmd[0] if hata.cmd else "?")
+        _ciktiyi_yaz(logging.ERROR, "Komut çıktısı (zaman aşımına kadar)", hata.stdout, hata.stderr)
+        logger.error("Sunucudaki yükleme bağlantı koptuktan sonra da sürer; sonucu Sistem sayfasında ya da "
+                     "sunucuda <SUNUCU_DIZIN>/loglar/yukle_<paket>.log içinde görün")
         return 1
     except Exception:
         logger.exception("Beklenmeyen hata")

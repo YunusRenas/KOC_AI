@@ -31,17 +31,26 @@ class SahteKomutlar:
         if "pg_dump" in ad:
             with open(args[args.index("-f") + 1], "wb") as f:
                 f.write(b"DUMP")
-        elif ad == "git" and args[1] == "rev-parse":
+        elif ad == "git" and _git_alt(args) == "rev-parse":
             cikti = self.head + "\n"
-        elif ad == "git" and args[1] == "status":
+        elif ad == "git" and _git_alt(args) == "status":
             cikti = self.kirli
-        elif ad == "git" and args[1] == "archive":
+        elif ad == "git" and _git_alt(args) == "archive":
             with open(args[args.index("-o") + 1], "wb") as f:
                 f.write(b"TAR")
         return subprocess.CompletedProcess(args, 0, stdout=cikti, stderr="")
 
     def git_komutlari(self, alt):
-        return [a for a, _ in self.cagrilar if str(a[0]) == "git" and a[1] == alt]
+        return [a for a, _ in self.cagrilar if str(a[0]) == "git" and _git_alt(a) == alt]
+
+
+def _git_alt(args):
+    """git alt komutu ('git -c a=b archive ...' -> 'archive')."""
+
+    i = 1
+    while args[i] == "-c":
+        i += 2
+    return args[i]
 
 
 @pytest.fixture
@@ -118,8 +127,10 @@ def test_kod_ayni_commitse_eklenmez(ortam):
 
 
 def test_kod_farkliysa_eklenir(ortam):
-    yol, _ = _hazirla(ortam, sunucu_kod="eski", komut=SahteKomutlar(head="yeni1"))
+    yol, komut = _hazirla(ortam, sunucu_kod="eski", komut=SahteKomutlar(head="yeni1"))
     assert (yol / "kod.tar.gz").read_bytes() == b"TAR"
+    # Windows'ta autocrlf=true olsa da arşiv LF kalır
+    assert komut.git_komutlari("archive")[0][1:3] == ["-c", "core.autocrlf=false"]
     assert json.loads((yol / "manifest.json").read_text(encoding="utf-8"))["kod_commit"] == "yeni1"
 
 
@@ -174,7 +185,7 @@ def test_ayar_varsayilanlari(monkeypatch):
 
 # ---------------- gönderici ----------------
 
-def _gonder_kur(tmp_path, monkeypatch, hatali):
+def _gonder_kur(tmp_path, monkeypatch, hatali, kod_arsivi=None):
     monkeypatch.setenv("SUNUCU_SSH", "u@h")
     monkeypatch.setattr(gonder, "CIKTI_KOK", tmp_path / "dagitim")
     monkeypatch.setattr(gonder, "YEDEK_YEREL", tmp_path / "yedek")
@@ -184,6 +195,8 @@ def _gonder_kur(tmp_path, monkeypatch, hatali):
         yol = kok / "20260101_0000"
         yol.mkdir(parents=True)
         (yol / "manifest.json").write_text("{}")
+        if kod_arsivi is not None:
+            (yol / "kod.tar.gz").write_bytes(kod_arsivi)
         return yol
 
     monkeypatch.setattr(gonder.paket, "hazirla", sahte_hazirla)
@@ -274,3 +287,49 @@ def test_bozuk_son_manifest_acik_hata():
 
     with pytest.raises(ValueError, match="son_manifest.json bozuk"):
         gonder._sunucu_manifesti(a, sahte)
+
+
+def test_kod_arsivinin_sha256_si_yukleye_verilir(tmp_path, monkeypatch):
+    komut = _gonder_kur(tmp_path, monkeypatch, lambda a: False, kod_arsivi=b"KOD")
+    assert gonder.main([], calistir=komut) == 0
+    assert any(t.endswith(f"/srv/kocai/deploy/yukle.sh 20260101_0000 {_sha(b'KOD')}") for t in _satirlar(komut))
+
+    komut = _gonder_kur(tmp_path / "kodsuz", monkeypatch, lambda a: False)
+    assert gonder.main([], calistir=komut) == 0
+    assert any(t.endswith("/srv/kocai/deploy/yukle.sh 20260101_0000") for t in _satirlar(komut))
+
+
+def test_scp_hatasinda_sunucudaki_yarim_paket_silinir(tmp_path, monkeypatch):
+    komut = _gonder_kur(tmp_path, monkeypatch, lambda a: str(a[0]) == "scp")
+    assert gonder.main([], calistir=komut) == 1
+    tum = _satirlar(komut)
+    assert any(t.startswith("ssh") and t.endswith("rm -rf -- /srv/kocai/veri/gelen/20260101_0000") for t in tum)
+    assert not any("yukle.sh" in t for t in tum)
+
+
+class CiktiliKomutlar(SahteKomutlar):
+    """yukle.sh çağrısına sunucu çıktısı döndürür; hata=True ise çıktılı CalledProcessError fırlatır."""
+
+    def __init__(self, hata):
+        super().__init__()
+        self.hata = hata
+
+    def __call__(self, args, **kw):
+        if "yukle.sh" in " ".join(map(str, args)):
+            self.cagrilar.append((list(args), kw))
+            if self.hata:
+                raise subprocess.CalledProcessError(1, args, output="SUNUCU-CIKTISI derleme", stderr="SUNUCU-HATASI")
+            return subprocess.CompletedProcess(args, 0, stdout="SUNUCU-CIKTISI tamam", stderr="")
+        return super().__call__(args, **kw)
+
+
+@pytest.mark.parametrize("hata", [False, True])
+def test_sunucu_ciktisi_gunluge_yazilir(tmp_path, monkeypatch, hata):
+    _gonder_kur(tmp_path, monkeypatch, lambda a: False)
+    komut = CiktiliKomutlar(hata)
+    assert gonder.main([], calistir=komut) == (1 if hata else 0)
+    gunluk = next((tmp_path / "logs").glob("gonderim_*.log")).read_text(encoding="utf-8")
+    if hata:
+        assert "SUNUCU-CIKTISI derleme" in gunluk and "SUNUCU-HATASI" in gunluk
+    else:
+        assert "SUNUCU-CIKTISI tamam" in gunluk

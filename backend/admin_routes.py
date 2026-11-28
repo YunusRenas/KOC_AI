@@ -1,6 +1,6 @@
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel
 
 from assistant import kayit
@@ -64,7 +64,8 @@ def hesaplar():
 
 
 @router.post("/users", status_code=201)
-def hesap_ac(govde: YeniHesap):
+def hesap_ac(govde: YeniHesap, response: Response):
+    response.headers["Cache-Control"] = "no-store"      # geçici şifre içerir
     conn = get_connection()
     try:
         try:
@@ -103,7 +104,8 @@ def hesap_yeniden_ac(user_id: int):
 
 
 @router.post("/users/{user_id}/reset-password")
-def sifre_sifirla(user_id: int, ben: dict = Depends(aktif_kullanici)):
+def sifre_sifirla(user_id: int, response: Response, ben: dict = Depends(aktif_kullanici)):
+    response.headers["Cache-Control"] = "no-store"      # geçici şifre içerir
     # Kendi şifresini sıfırlayan yönetici oturumunu kaybeder ve geçici şifreyi göremeden kilitlenir
     if user_id == ben["id"]:
         raise HTTPException(status_code=409, detail="cannot_reset_self")

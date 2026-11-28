@@ -19,7 +19,8 @@
 
 set -euo pipefail
 
-KOK=/srv/kocai
+# Kök, betiğin kendi konumundan türetilir (<kök>/deploy/yukle.sh); gonder.py'deki SUNUCU_DIZIN ile aynı kalır
+KOK="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VERI="$KOK/veri"                  # konteynerde /veri
 VERI_ICERDE=/veri
 COMPOSE_DOSYASI=compose.sunucu.yml

@@ -1,0 +1,26 @@
+# KOÇ AI giriş kapısı: HTTPS (otomatik sertifika), /api -> backend, kalanı derlenmiş arayüz.
+# {$ALAN_ADI} .env'den gelir (örn. kocai.example.com).
+{
+	# ACME_EMAIL tanımlıysa compose komutu buraya "email ..." satırı yazar; yoksa klasör boştur
+	import /etc/caddy/genel/*.caddy
+}
+
+{$ALAN_ADI} {
+	encode gzip
+
+	handle /api/* {
+		reverse_proxy backend:8000
+	}
+
+	handle {
+		root * /srv/www
+		try_files {path} /index.html
+		file_server
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+	}
+}

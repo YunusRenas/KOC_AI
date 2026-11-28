@@ -1,0 +1,131 @@
+# KOÇ AI sunucu kurulumu (Oracle ARM, Ubuntu). /srv/kocai içinden çalışır:
+#   docker compose -f compose.sunucu.yml up -d
+# Dosya yerleşimi backend/dagitim/ayar.py başındaki tabloyla aynıdır. Değerler /srv/kocai/.env'den okunur
+# (örnek: deploy/.env.ornek).
+#
+# Derleme bağlamı ./kod: yukle.sh her haftalık pakette gelen kod arşivini oraya açar (git archive çıktısı).
+#
+# Sunucuya yalnız Caddy (web) 80/443 ile açılır. db ve backend'in ports: alanı BİLEREK yok; yalnız bu
+# compose ağındaki konteynerler onlara ulaşabilir.
+
+name: kocai
+
+x-gunluk: &gunluk
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:?DB_NAME .env icinde tanimli olmali}
+      POSTGRES_USER: ${DB_USER:?DB_USER .env icinde tanimli olmali}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD .env icinde tanimli olmali}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    logging: *gunluk
+
+  backend:
+    build:
+      context: ./kod
+      dockerfile: backend/Dockerfile
+      args:
+        KOC_UID: ${KOC_UID:-1000}
+    restart: unless-stopped
+    # Tek worker, reload yok (süreç içi brifing zamanlayıcısı bir kez çalışmalı).
+    # --forwarded-allow-ips='*' YALNIZ backend portu yayımlanmadığı için güvenlidir: backend'e yalnız
+    # Caddy ulaşır, dışarıdan X-Forwarded-For sahtelenemez. Bir gün ports: eklenirse bu bayrak daraltılmalı.
+    command:
+      - uvicorn
+      - api:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --proxy-headers
+      - --forwarded-allow-ips
+      - "*"
+    environment:
+      TZ: Europe/Istanbul          # dagitim tarihleri İstanbul saatiyle karşılaştırılır
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      KOC_SUNUCU: "1"
+      ESKI_ARAYUZ: "0"
+      GUNLUK_SUNUCUDA: ${GUNLUK_SUNUCUDA:-0}
+      KOC_VERI_DIR: /veri
+      DATA_LAKE_DIR: /veri/data_lake
+      LOG_DIR: /veri/data_lake/logs
+      # Modeller: adlandırılmış birim (kalıcı, yazılabilir). yukle yeni modelleri buraya yazar;
+      # imaj yeniden derlense de modeller kaybolmaz.
+      MODEL_DIR: /modeller
+    volumes:
+      - ./veri:/veri               # tek ana makine klasörü; deploy/, kod/, yedek/, .env bağlanmaz
+      - modeller:/modeller
+    depends_on:
+      db:
+        condition: service_healthy
+    logging: *gunluk
+
+  web:
+    build:
+      context: ./kod
+      dockerfile: frontend/Dockerfile
+    restart: unless-stopped
+    environment:
+      ALAN_ADI: ${ALAN_ADI:?ALAN_ADI .env icinde tanimli olmali}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    # ACME_EMAIL doluysa genel seçenek dosyası yazılır (Caddyfile import eder); sonra Caddy başlar.
+    command:
+      - sh
+      - -c
+      - |
+        find /etc/caddy/genel -name '*.caddy' -delete
+        if [ -n "$$ACME_EMAIL" ]; then echo "email $$ACME_EMAIL" > /etc/caddy/genel/email.caddy; fi
+        exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - backend
+    logging: *gunluk
+
+  yedek:
+    image: postgres:17
+    restart: unless-stopped
+    user: "${KOC_UID:-1000}"       # yedek/ klasörünün sahibiyle aynı kullanıcı
+    entrypoint: ["bash", "/yedek.sh"]
+    environment:
+      TZ: Europe/Istanbul          # "her gün 03:00" İstanbul saatiyle
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: ${DB_NAME}
+      PGUSER: ${DB_USER}
+      PGPASSWORD: ${DB_PASSWORD}
+    volumes:
+      - ./deploy/yedek.sh:/yedek.sh:ro
+      - ./yedek:/yedek             # yalnız bu servis yazar
+    depends_on:
+      db:
+        condition: service_healthy
+    logging: *gunluk
+
+volumes:
+  pgdata:
+  modeller:
+  caddy_data:
+  caddy_config:

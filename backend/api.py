@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from db import get_connection
+from log_ayari import log_kur
 from app_config import AppConfig
 
 from scout_decision_engine import scout_karar_analizi_getir
@@ -61,6 +62,7 @@ from assistant_routes import onyukle as asistan_onyukle, router as assistant_rou
 
 @asynccontextmanager
 async def _yasam_dongusu(_app):
+    log_kur()                       # dönen api.log (LOG_DIR); tekrar çağrılırsa ikinci işleyici eklenmez
     asistan_onyukle()               # niyet modeli arka planda: ilk soru beklemesin
     zamanlayici = brifing_zamanlayici.baslat()      # her sabah 06:00 hafif güncelleme (8.6)
     yield

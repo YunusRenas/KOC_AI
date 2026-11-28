@@ -154,3 +154,26 @@ def test_gecici_sifreyle_dil_yazilabilir(koc_client_yap):
     yanit = c.put("/api/v2/auth/me/lang", json={"lang": "en"})
     assert yanit.status_code == 200 and yanit.json()["user"]["lang"] == "en"
     assert c.get("/api/v2/auth/me").json()["user"]["lang"] == "en"
+
+
+def test_gecici_sifre_no_store(client):
+    from tests.test_admin_routes import _hesap_ac, _sil, ONEK
+    ad, uid, _ = _hesap_ac(client)
+    try:
+        yanit = client.post(f"{ONEK}/users/{uid}/reset-password")
+        assert yanit.headers["cache-control"] == "no-store"
+        acma = client.post(f"{ONEK}/users", json={"username": "pytest-ns-" + ad[-6:], "role": "koc"})
+        assert acma.status_code == 201
+        assert acma.headers["cache-control"] == "no-store"
+        _sil(acma.json()["user"]["id"])
+    finally:
+        _sil(uid)
+
+
+def test_giris_no_store_ve_cikis_cerez_nitelikleri():
+    ad, _, sifre = _hesap_olustur("koc")
+    c, yanit = _giris(ad, sifre)
+    assert yanit.headers["cache-control"] == "no-store"
+    cikis = c.post("/api/v2/auth/logout")
+    sc = cikis.headers["set-cookie"].lower()
+    assert "httponly" in sc and "samesite=lax" in sc

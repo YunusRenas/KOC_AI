@@ -6,6 +6,7 @@ from briefing.okuma import kulubum
 from db import get_connection
 from hesap import kullanicilar, oturum, sifre
 from hesap.bagimlilik import CEREZ_ADI, aktif_kullanici
+from hesap.istemci import istemci_ip
 from hesap.sinir import GirisSiniri
 
 router = APIRouter(prefix="/api/v2", tags=["Hesap (v2)"])
@@ -47,8 +48,9 @@ def saglik():
 
 @router.post("/auth/login")
 def giris(govde: GirisIstegi, request: Request, response: Response):
+    response.headers["Cache-Control"] = "no-store"      # oturum çerezi içeren yanıt önbelleğe girmesin
     ad = govde.username.strip()
-    ip = request.client.host if request.client else "?"
+    ip = istemci_ip(request)
     anahtar = f"{ad.lower()}|{ip}"
 
     if _sinir.engelli_mi(anahtar):
@@ -86,7 +88,8 @@ def cikis(request: Request, response: Response):
             oturum.kapat(conn, token)
         finally:
             conn.close()
-    response.delete_cookie(CEREZ_ADI, path="/")
+    # Silme, koyma ile aynı öznitelikleri taşır (secure çerez aynı nitelikle silinir)
+    response.delete_cookie(CEREZ_ADI, path="/", secure=AppConfig.KOC_SUNUCU, httponly=True, samesite="lax")
     return {"ok": True}
 
 

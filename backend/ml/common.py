@@ -1,6 +1,7 @@
 """Modeller için ortak yardımcılar: model klasörü, kayıt, model kartı yolu."""
 
 import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -8,7 +9,8 @@ import pandas as pd
 
 
 KOK = Path(__file__).resolve().parents[2]
-MODEL_DIR = KOK / "models"
+# Sunucuda MODEL_DIR=/modeller (kalıcı birim); geliştirmede depodaki models/
+MODEL_DIR = Path(os.getenv("MODEL_DIR", "").strip() or KOK / "models")
 KART_DIR = KOK / "docs" / "models"
 
 

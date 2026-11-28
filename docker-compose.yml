@@ -20,7 +20,9 @@ services:
       retries: 10
 
   backend:
-    build: ./backend
+    build:
+      context: .                       # Dockerfile depo kökünden derlenir (backend/ ve deploy/ yolları)
+      dockerfile: backend/Dockerfile
     restart: unless-stopped
     env_file: ./backend/.env
     environment:

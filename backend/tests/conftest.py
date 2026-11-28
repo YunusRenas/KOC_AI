@@ -1,4 +1,5 @@
 import os
+import tempfile
 
 import pytest
 
@@ -7,6 +8,8 @@ import pytest
 os.environ.setdefault("KOC_ASISTAN_ONYUKLE", "0")
 # Testlerde brifing zamanlayıcısı ağdan veri çekmesin
 os.environ.setdefault("KOC_BRIFING_ZAMANLAYICI", "0")
+# API açılışı log dosyasını gerçek data_lake'e değil geçici klasöre yazsın
+os.environ.setdefault("LOG_DIR", tempfile.mkdtemp(prefix="koc_log_"))
 
 
 def _veritabani_var_mi():

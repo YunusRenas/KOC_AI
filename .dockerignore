@@ -1,0 +1,11 @@
+# Derleme bağlamı küçük kalsın (sunucuda bağlam git archive çıktısıdır; yerelde de geçerli)
+**/__pycache__
+**/*.pyc
+**/node_modules
+**/.env
+.git
+.venv
+frontend/dist
+backend/data_lake
+backend/tests
+outputs

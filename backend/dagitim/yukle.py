@@ -2,10 +2,18 @@
 
 Kullanım:  python -m dagitim.yukle <paket_dizini> [--migrations <klasör>]   paketi yükle
            python -m dagitim.yukle --kod-onayla <paket_dizini>    kod kurulduktan sonra son_manifest'e kod_commit yaz
+           python -m dagitim.yukle --hata "<adım: ileti>" [--degisim-sonrasi] <paket_dizini>
+                                                                  yukle.sh'in bir adımı başarısız: gönderim kaydı
 
---migrations: pakette kod.tar.gz varsa yukle.sh arşivi paketin içine (kod_acik/) açar ve yeni kodun
-migrations klasörünü verir; seviye denetimi çalışan (eski) konteynerin değil, kurulacak kodun
-seviyesiyle yapılır (yoksa yeni bir core migration'ı ve onu bekleyen kod hiç yüklenemezdi).
+--migrations: pakette kod.tar.gz varsa yukle.sh arşivi ana makinede (konteynere bağlı olmayan bir klasörde)
+açar ve yalnız migrations klasörünü konteynerin içine (/tmp) kopyalayıp verir; seviye denetimi çalışan (eski)
+konteynerin değil, kurulacak kodun seviyesiyle yapılır (yoksa yeni bir core migration'ı ve onu bekleyen kod
+hiç yüklenemezdi).
+
+--hata: yukle.sh'in değişimden önceki (derleme vb.) ya da sonraki (konteyner başlatma, hesap geçişi, kod onayı,
+olay üretimi) adımlarından biri başarısız olursa Sistem sayfasında görünsün diye hesap.calisma'ya yazar.
+Değişimden önce: yeni 'failed' kaydı (canlı veri değişmedi). --degisim-sonrasi: bu paketin değişim kaydı
+'partial' olur ve ileti mesajına eklenir (veri yüklendi, sonraki adım eksik kaldı).
 
 Adımlar:
   0. paket denetimi: manifest, core.dump, dosyaların ve modellerin sha256'sı, yolların paket dışına çıkmaması
@@ -395,6 +403,40 @@ def kod_onayla(paket_dizini):
     logger.info("Kod onaylandı: %s", son["kod_commit"])
 
 
+# ---------------------------------------------------------------- yukle.sh adım hataları
+
+def hata_kaydet(conn, paket_adi, ileti, degisim_sonrasi=False):
+    """yukle.sh adım hatasını gönderim kaydına yazar; yazılan/güncellenen kaydın id'sini döndürür."""
+
+    from psycopg2.extras import Json
+
+    ileti = (ileti or "bilinmeyen adım hatası").strip()[:1000]
+    with conn.cursor() as cur:
+        if degisim_sonrasi:
+            cur.execute(
+                """
+                UPDATE hesap.calisma SET durum = 'partial', bitti = now(),
+                       mesaj = left(coalesce(mesaj || ' | ', '') || %s, 1000)
+                WHERE id = (SELECT id FROM hesap.calisma
+                            WHERE tur = 'gonderim' AND ayrinti->>'paket' = %s ORDER BY id DESC LIMIT 1)
+                RETURNING id;
+                """,
+                (ileti, paket_adi),
+            )
+            satir = cur.fetchone()
+            if satir:
+                conn.commit()
+                return satir[0]
+        cur.execute(
+            "INSERT INTO hesap.calisma (tur, durum, bitti, mesaj, ayrinti) VALUES ('gonderim', %s, now(), %s, %s) "
+            "RETURNING id;",
+            ("partial" if degisim_sonrasi else "failed", ileti, Json({"paket": paket_adi})),
+        )
+        kimlik = cur.fetchone()[0]
+    conn.commit()
+    return kimlik
+
+
 # ---------------------------------------------------------------- yükleme
 
 def yukle(paket_dizini, conn_canli, scratch_dsn, calistir=paket.calistir, canli="core", yeni="core_yeni",
@@ -481,6 +523,10 @@ def _argumanlar(argv):
                              help="kurulacak kodun migrations klasörü (pakette kod.tar.gz varsa)")
     ayristirici.add_argument("--kod-onayla", action="store_true",
                              help="kod kuruldu: son_manifest.json'a paketin kod_commit'ini yaz")
+    ayristirici.add_argument("--hata", default=None, metavar="ILETI",
+                             help="yukle.sh adımı başarısız: gönderim kaydına yaz")
+    ayristirici.add_argument("--degisim-sonrasi", action="store_true",
+                             help="--hata ile: core değişimi yapılmıştı (kayıt 'partial' olur)")
     return ayristirici.parse_args(argv)
 
 
@@ -499,6 +545,18 @@ def main(argv=None):
 
     from db import get_connection
     from hesap import calisma
+
+    if argumanlar.hata is not None:
+        conn = get_connection()
+        try:
+            hata_kaydet(conn, paket_dizini.name, argumanlar.hata, argumanlar.degisim_sonrasi)
+            logger.error("Gönderim adımı başarısız (%s): %s", paket_dizini.name, argumanlar.hata)
+            return 0
+        except Exception:
+            logger.exception("Hata kaydı yazılamadı")
+            return 1
+        finally:
+            conn.close()
 
     conn = get_connection()
     try:

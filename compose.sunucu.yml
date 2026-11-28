@@ -3,7 +3,8 @@
 # Dosya yerleşimi backend/dagitim/ayar.py başındaki tabloyla aynıdır. Değerler /srv/kocai/.env'den okunur
 # (örnek: deploy/.env.ornek).
 #
-# Derleme bağlamı ./kod: yukle.sh her haftalık pakette gelen kod arşivini oraya açar (git archive çıktısı).
+# Derleme bağlamı ./kod: yukle.sh haftalık pakette gelen kod arşivini (git archive çıktısı) önce konteynere
+# bağlı olmayan ./kod.gelen/<paket>/ içinde sha256 ile denetleyip açar, sonra ./kod'a taşır.
 #
 # Sunucuya yalnız Caddy (web) 80/443 ile açılır. db ve backend'in ports: alanı BİLEREK yok; yalnız bu
 # compose ağındaki konteynerler onlara ulaşabilir.
@@ -43,6 +44,10 @@ services:
     # Tek worker, reload yok (süreç içi brifing zamanlayıcısı bir kez çalışmalı).
     # --forwarded-allow-ips='*' YALNIZ backend portu yayımlanmadığı için güvenlidir: backend'e yalnız
     # Caddy ulaşır, dışarıdan X-Forwarded-For sahtelenemez. Bir gün ports: eklenirse bu bayrak daraltılmalı.
+    # Doğruluk Caddy'ye de dayanır: uvicorn X-Forwarded-For'un EN SOLDAKİ değerini istemci IP'si alır
+    # (giriş denemesi sınırı bu IP'ye göre). Caddy reverse_proxy, güvenilir proxy tanımlanmadıkça istemcinin
+    # gönderdiği X-Forwarded-For'u yok sayıp gerçek bağlantı IP'siyle YENİDEN YAZAR; Caddyfile'a trusted_proxies
+    # eklenir ya da Caddy'nin önüne başka bir proxy konursa bu varsayım yeniden denetlenmeli.
     command:
       - uvicorn
       - api:app

@@ -9,9 +9,11 @@ Sunucu yerleşimi (tek yerde; Task 4 compose dosyası buna uyar):
       son_manifest.json son başarılı yüklemenin manifest'i (ev tarafı okur)
     yedek/              yalnız yedek servisi yazar; ev tarafı buradan çeker
     deploy/yukle.sh     ana makinede çalışır (gonder.py ssh ile çağırır)
-    kod/                derleme bağlamı (kod.tar.gz buraya açılır)
+    kod.gelen/<paket>/  kod.tar.gz buraya kopyalanır, sha256'sı denetlenir ve açılır (veri/ içinde açılmaz)
+    kod/                derleme bağlamı (denetlenen kod buraya taşınır)
+    loglar/             yükleme günlükleri: yukle_<paket>.log
     compose.sunucu.yml, .env
-  deploy/, kod/, yedek/, compose.sunucu.yml ve .env backend konteynerine BAĞLANMAZ.
+  deploy/, kod.gelen/, kod/, loglar/, yedek/, compose.sunucu.yml ve .env backend konteynerine BAĞLANMAZ.
   Konteynerde ayrıca /modeller = MODEL_DIR. Konteyner saat dilimi: TZ=Europe/Istanbul.
 """
 

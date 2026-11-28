@@ -502,6 +502,55 @@ def test_main_hata_calisma_kaydina_yazilir(monkeypatch, tmp_path):
         conn.close()
 
 
+@pytest.mark.db
+def test_yukle_sh_adim_hatasi_kaydi(tmp_path):
+    """--hata: değişimden önce yeni 'failed' kaydı; --degisim-sonrasi: bu paketin ok kaydı 'partial' + ileti."""
+
+    from db import get_connection
+    from hesap import calisma
+    from psycopg2.extras import Json
+
+    paket_dizini = tmp_path / "20991231_2359"
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT coalesce(max(id), 0) FROM hesap.calisma;")
+            once = cur.fetchone()[0]
+        conn.commit()
+
+        assert yukle.main([str(paket_dizini), "--hata", "derleme: imajlar derlenemedi"]) == 0
+        with conn.cursor() as cur:
+            son = calisma.son(cur, "gonderim")
+        assert son["id"] > once and son["durum"] == "failed" and son["mesaj"] == "derleme: imajlar derlenemedi"
+        assert son["ayrinti"] == {"paket": "20991231_2359"} and son["bitti"] is not None
+
+        with conn.cursor() as cur:
+            cur.execute("INSERT INTO hesap.calisma (tur, durum, bitti, mesaj, ayrinti) "
+                        "VALUES ('gonderim', 'ok', now(), '20991231_2359 yüklendi', %s) RETURNING id;",
+                        (Json({"paket": "20991231_2359", "sayimlar": {}}),))
+            ok_id = cur.fetchone()[0]
+        conn.commit()
+
+        assert yukle.main([str(paket_dizini), "--hata", "hesap_gecisi: başarısız", "--degisim-sonrasi"]) == 0
+        with conn.cursor() as cur:
+            son = calisma.son(cur, "gonderim")
+            basarili = calisma.son(cur, "gonderim", sadece_basarili=True)
+        assert son["id"] == ok_id and son["durum"] == "partial"
+        assert son["mesaj"] == "20991231_2359 yüklendi | hesap_gecisi: başarısız"
+        assert basarili["id"] == ok_id
+
+        # paketin değişim kaydı yoksa (ör. kayıt silinmiş) yeni 'partial' kaydı açılır
+        assert yukle.main([str(tmp_path / "20991231_2358"), "--hata", "olay_uretimi: x", "--degisim-sonrasi"]) == 0
+        with conn.cursor() as cur:
+            son = calisma.son(cur, "gonderim")
+        assert son["id"] > ok_id and son["durum"] == "partial" and son["ayrinti"] == {"paket": "20991231_2358"}
+    finally:
+        with conn.cursor() as cur:
+            cur.execute("DELETE FROM hesap.calisma WHERE id > %s AND tur = 'gonderim';", (once,))
+        conn.commit()
+        conn.close()
+
+
 def test_olay_sonrasi_secimi(monkeypatch):
     cagrilar = []
     hafif = lambda: cagrilar.append(("hafif",)) or {"hedef": 1}            # noqa: E731

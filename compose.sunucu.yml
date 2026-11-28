@@ -108,7 +108,7 @@ services:
     image: postgres:17
     restart: unless-stopped
     user: "${KOC_UID:-1000}"       # yedek/ klasörünün sahibiyle aynı kullanıcı
-    entrypoint: ["bash", "/yedek.sh"]
+    entrypoint: ["bash", "/deploy/yedek.sh"]
     environment:
       TZ: Europe/Istanbul          # "her gün 03:00" İstanbul saatiyle
       PGHOST: db
@@ -117,7 +117,8 @@ services:
       PGUSER: ${DB_USER}
       PGPASSWORD: ${DB_PASSWORD}
     volumes:
-      - ./deploy/yedek.sh:/yedek.sh:ro
+      # Dizin olarak bağlanır (tek dosya bağı mv ile değişince eski dosyada kalırdı); yukle.sh betiği günceller
+      - ./deploy:/deploy:ro
       - ./yedek:/yedek             # yalnız bu servis yazar
     depends_on:
       db:

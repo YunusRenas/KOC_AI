@@ -34,6 +34,7 @@ if [[ ! "$ad" =~ ^[0-9]{8}_[0-9]{4}$ ]]; then
 fi
 
 cd "$KOK"
+"$KOK/deploy/hazirla.sh"        # klasörler var ve KOC_UID'e ait mi (değilse burada durur)
 compose() { docker compose -f "$COMPOSE_DOSYASI" "$@"; }
 log() { echo "$(date '+%F %T') $*"; }
 
@@ -43,6 +44,55 @@ if ! flock -n 9; then
     echo "Başka bir yükleme sürüyor" >&2
     exit 1
 fi
+
+deploy_degisti=0
+ESITLENEN_BETIKLER=(yukle.sh yedek.sh hazirla.sh)
+ESITLENEN_DUZ=(Caddyfile)
+
+# kod/deploy/ ve kod/compose.sunucu.yml -> /srv/kocai/deploy ve /srv/kocai (yalnız kod/ değişirdi; eski betik/compose
+# yeni kodla çalışmasın). Her dosya önce geçici ada yazılır, sonra mv -f ile değişir: çalışan bash betiği
+# artımlı okuduğundan yukle.sh yerinde yazılmaz. Güncellenen yukle.sh bir SONRAKİ gönderimde devreye girer
+# (bu çalışma eski betikle sürer). Önceki sürümler .eski olarak saklanır (derleme hatasında geri konur).
+deploy_esitle() {
+    local f
+    mkdir -p deploy
+    for f in "${ESITLENEN_BETIKLER[@]}" "${ESITLENEN_DUZ[@]}"; do
+        if [[ ! -f "kod/deploy/$f" ]]; then
+            echo "uyarı: kod/deploy/$f yok, atlanıyor" >&2
+            continue
+        fi
+        if [[ -f "deploy/$f" ]]; then cp -p "deploy/$f" "deploy/$f.eski"; fi
+        cp "kod/deploy/$f" "deploy/$f.yeni"
+        if [[ " ${ESITLENEN_BETIKLER[*]} " == *" $f "* ]]; then chmod 755 "deploy/$f.yeni"; fi
+        mv -f "deploy/$f.yeni" "deploy/$f"
+        deploy_degisti=1
+    done
+
+    if [[ ! -f kod/compose.sunucu.yml ]]; then
+        echo "kod/compose.sunucu.yml yok" >&2
+        return 1
+    fi
+    cp kod/compose.sunucu.yml "$COMPOSE_DOSYASI.yeni"
+    if ! docker compose -f "$COMPOSE_DOSYASI.yeni" config -q; then
+        echo "Yeni compose dosyası geçersiz" >&2
+        rm -f "$COMPOSE_DOSYASI.yeni"
+        return 1
+    fi
+    if [[ -f "$COMPOSE_DOSYASI" ]]; then cp -p "$COMPOSE_DOSYASI" "$COMPOSE_DOSYASI.eski"; fi
+    mv -f "$COMPOSE_DOSYASI.yeni" "$COMPOSE_DOSYASI"
+}
+
+# Derleme/eşitleme hatasında kod, deploy dosyaları ve compose önceki hâline döner
+geri_al() {
+    local f
+    for f in "${ESITLENEN_BETIKLER[@]}" "${ESITLENEN_DUZ[@]}"; do
+        if [[ -f "deploy/$f.eski" ]]; then mv -f "deploy/$f.eski" "deploy/$f"; fi
+    done
+    if [[ -f "$COMPOSE_DOSYASI.eski" ]]; then mv -f "$COMPOSE_DOSYASI.eski" "$COMPOSE_DOSYASI"; fi
+    rm -rf kod.hatali
+    mv kod kod.hatali
+    if [[ -d kod.eski ]]; then mv kod.eski kod; fi
+}
 
 paket="$VERI/gelen/$ad"
 paket_icerde="$VERI_ICERDE/gelen/$ad"
@@ -85,15 +135,24 @@ if [[ -n "$kod_acik" ]]; then
     mv "$kod_acik" kod
     kod_acik=""
 
+    log "deploy dosyaları ve compose kodla eşitleniyor"
+    if ! deploy_esitle; then
+        echo "Deploy eşitlemesi başarısız; önceki kod ve dosyalar geri konuyor" >&2
+        geri_al
+        exit 1
+    fi
+
     log "imajlar derleniyor"
     if ! compose build backend web; then
-        echo "Derleme başarısız; önceki kod geri konuyor, konteynerler değiştirilmedi" >&2
-        rm -rf kod.hatali
-        mv kod kod.hatali
-        if [[ -d kod.eski ]]; then mv kod.eski kod; fi
+        echo "Derleme başarısız; önceki kod, deploy dosyaları ve compose geri konuyor, konteynerler değiştirilmedi" >&2
+        geri_al
         exit 1
     fi
     compose up -d
+    if (( deploy_degisti )); then
+        # yedek.sh dizin olarak bağlı; çalışan döngü eski betiği bellekte tutar: yeni betik için yeniden oluştur
+        compose up -d --force-recreate yedek
+    fi
     # Kod kuruldu: son_manifest.json kod_commit'i artık bu paketinki (yoksa ev kodu yeniden gönderir)
     compose exec -T backend python -m dagitim.yukle --kod-onayla "$paket_icerde"
 else

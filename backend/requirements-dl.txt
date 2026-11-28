@@ -1,5 +1,6 @@
 # Derin öğrenme (Aşama 8 niyet modeli, Aşama 9 autoencoder). Büyük olduğu için ayrı:
-# CI ve Docker imajı bunları kurmaz; model eğitecek makinede kurulur.
+# CI bunları kurmaz. Sunucu imajı (backend/Dockerfile) bu dosyadaki torch/transformers sürümlerini okuyup
+# torch'u CPU dizininden kurar; sürümü burada değiştirince imaj da onu izler. Eğitim makinesinde:
 #   pip install -r requirements-dl.txt --extra-index-url https://download.pytorch.org/whl/cu130
 torch==2.14.1
 transformers==5.18.0

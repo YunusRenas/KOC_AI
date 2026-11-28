@@ -177,3 +177,11 @@ def test_giris_no_store_ve_cikis_cerez_nitelikleri():
     cikis = c.post("/api/v2/auth/logout")
     sc = cikis.headers["set-cookie"].lower()
     assert "httponly" in sc and "samesite=lax" in sc
+
+
+def test_cikis_cerezi_sunucu_kipinde_secure(monkeypatch):
+    ad, _, sifre = _hesap_olustur("koc")
+    c, _ = _giris(ad, sifre)           # secure çerez http test istemcisinde geri gönderilmez: girişten sonra aç
+    monkeypatch.setattr(AppConfig, "KOC_SUNUCU", True)
+    sc = c.post("/api/v2/auth/logout").headers["set-cookie"].lower()
+    assert "secure" in sc and "httponly" in sc

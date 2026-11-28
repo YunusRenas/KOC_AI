@@ -28,6 +28,9 @@ WORKDIR /app
 
 COPY backend/requirements.txt backend/requirements-dl.txt ./
 # torch yalnız CPU sürümü (aarch64 sunucuda GPU yok); sürümler requirements-dl.txt ile aynı kalır.
+# --extra-index-url KULLANILMADI: PyPI ile aynı sürüm numarası iki dizinde de bulunursa pip hangisini seçeceğini
+# garanti etmez (PyPI'daki tekerlek CUDA'lı olabilir). Bu yüzden torch tek başına CPU dizininden kurulur,
+# transformers ve geri kalanı PyPI'dan gelir.
 RUN pip install -r requirements.txt \
     && pip install --index-url https://download.pytorch.org/whl/cpu $(grep -E '^torch==' requirements-dl.txt) \
     && pip install $(grep -E '^transformers==' requirements-dl.txt)

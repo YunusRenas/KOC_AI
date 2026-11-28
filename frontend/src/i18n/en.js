@@ -22,6 +22,7 @@ export default {
     system: "System",
     rules: "Rule book",
     legacy: "Old screens",
+    more: "More",
     toLight: "Switch to light theme",
     toDark: "Switch to dark theme",
     language: "Language: English. Switch to Turkish",

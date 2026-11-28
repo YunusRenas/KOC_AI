@@ -22,6 +22,7 @@ export default {
     system: "Sistem",
     rules: "Kural kitabı",
     legacy: "Eski ekranlar",
+    more: "Diğer",
     toLight: "Açık temaya geç",
     toDark: "Koyu temaya geç",
     language: "Dil: Türkçe. İngilizceye geç",

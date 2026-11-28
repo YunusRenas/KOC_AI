@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import { useQuery } from "@tanstack/react-query";
-import { Activity, Bell, BookOpen, Columns3, Compass, History, KeyRound, LogOut, MessageCircleQuestion, MessageSquare, Moon, Search, Server, Star, Sun, Swords, Users } from "lucide-react";
+import { Activity, Bell, BookOpen, Columns3, Compass, History, KeyRound, LogOut, MessageCircleQuestion, MessageSquare, MoreHorizontal, Moon, Search, Server, Star, Sun, Swords, Users } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, Outlet } from "react-router";
@@ -98,6 +98,76 @@ function Ayarlar({ tema, degistir }) {
       <button type="button" onClick={degistir} aria-label={temaEtiket} title={temaEtiket} className={ikonDugme}>
         <Ikon className="size-4" aria-hidden />
       </button>
+    </div>
+  );
+}
+
+// Telefon: üst şeritte sığmayan düğmelerin toplandığı "Diğer" menüsü
+function DigerMenusu({ ustMenu, tema, degistir }) {
+  const { t, i18n } = useTranslation();
+  const { cikisYap } = useOturum();
+  const [acik, setAcik] = useState(false);
+  const kapRef = useRef(null);
+  const dugmeRef = useRef(null);
+  const Ikon = tema === "dark" ? Sun : Moon;
+  const temaEtiket = tema === "dark" ? t("nav.toLight") : t("nav.toDark");
+
+  useEffect(() => {
+    if (!acik) return undefined;
+    function disTik(e) {
+      if (kapRef.current && !kapRef.current.contains(e.target)) setAcik(false);
+    }
+    function tus(e) {
+      if (e.key === "Escape") {
+        setAcik(false);
+        dugmeRef.current?.focus();
+      }
+    }
+    document.addEventListener("pointerdown", disTik);
+    document.addEventListener("keydown", tus);
+    return () => {
+      document.removeEventListener("pointerdown", disTik);
+      document.removeEventListener("keydown", tus);
+    };
+  }, [acik]);
+
+  const satir = "flex w-full items-center gap-3 rounded-sm px-3 py-2 text-left text-sm text-muted hover:bg-panel-2 hover:text-text";
+  const kapat = () => setAcik(false);
+
+  return (
+    <div ref={kapRef} className="relative">
+      <button ref={dugmeRef} type="button" onClick={() => setAcik((a) => !a)} aria-label={t("nav.more")} title={t("nav.more")}
+              aria-expanded={acik} aria-haspopup="menu" className={ikonDugme}>
+        <MoreHorizontal className="size-4" aria-hidden />
+      </button>
+      {acik && (
+        <div role="menu" className="absolute right-0 top-full z-30 mt-2 w-56 max-w-[calc(100vw-2rem)] rounded-sm border border-line bg-panel p-1 shadow-lg">
+          {ustMenu.map(({ to, label, icon: Icon }) => (
+            <NavLink key={to} to={to} role="menuitem" onClick={kapat}
+                     className={({ isActive }) => clsx(satir, isActive && "text-accent")}>
+              <Icon className="size-4 shrink-0" aria-hidden />{t(label)}
+            </NavLink>
+          ))}
+          {ESKI_ARAYUZ && (
+            <a href="/eski" role="menuitem" onClick={kapat} className={satir}>
+              <History className="size-4 shrink-0" aria-hidden />{t("nav.legacy")}
+            </a>
+          )}
+          <Link to="/sifre" role="menuitem" onClick={kapat} className={satir}>
+            <KeyRound className="size-4 shrink-0" aria-hidden />{t("auth.changePassword")}
+          </Link>
+          <button type="button" role="menuitem" onClick={() => { kapat(); cikisYap(); }} className={satir}>
+            <LogOut className="size-4 shrink-0" aria-hidden />{t("auth.logout")}
+          </button>
+          <button type="button" role="menuitem" onClick={() => { kapat(); dilDegistir(i18n.language === "tr" ? "en" : "tr"); }} className={satir}>
+            <span className="grid size-4 shrink-0 place-items-center font-display text-xs font-semibold" aria-hidden>{t("nav.languageShort")}</span>
+            {t("nav.language")}
+          </button>
+          <button type="button" role="menuitem" onClick={() => { kapat(); degistir(); }} className={satir}>
+            <Ikon className="size-4 shrink-0" aria-hidden />{temaEtiket}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -258,19 +328,7 @@ export default function Shell() {
             <Bell className="size-4" aria-hidden />
             <Rozet sayi={okunmamis} className="absolute -right-1 -top-1" />
           </NavLink>
-          {ustMenu.map(({ to, label, icon: Icon }) => (
-            <NavLink key={to} to={to} aria-label={t(label)} title={t(label)}
-                     className={({ isActive }) => clsx(ikonDugme, isActive && "text-accent")}>
-              <Icon className="size-4" aria-hidden />
-            </NavLink>
-          ))}
-          {ESKI_ARAYUZ && (
-            <a href="/eski" aria-label={t("nav.legacy")} title={t("nav.legacy")} className={ikonDugme}>
-              <History className="size-4" aria-hidden />
-            </a>
-          )}
-          <KullaniciMenusu />
-          <Ayarlar tema={tema} degistir={degistir} />
+          <DigerMenusu ustMenu={ustMenu} tema={tema} degistir={degistir} />
         </div>
       </header>
 

@@ -70,6 +70,15 @@ Only 22 (SSH), 80 and 443 (web) should be open. They are set in two places:
    ```
    Do not run `enable` before allowing 22, or you will lock yourself out.
 
+3. **SSH with keys only:** Oracle's Ubuntu image ships with SSH password login disabled; verify it.
+   **[SERVER]**
+   ```bash
+   sudo sshd -T | grep passwordauthentication
+   ```
+   The output must be `passwordauthentication no`. If it says `yes`, set `PasswordAuthentication no` in
+   `/etc/ssh/sshd_config` (and the files under `/etc/ssh/sshd_config.d/`) and run `sudo systemctl restart ssh`;
+   first make sure you can connect with the key.
+
 Note: Oracle's Ubuntu image can also ship `iptables` rules. If the site is unreachable from outside, check with
 `sudo iptables -L INPUT -n --line-numbers` whether 80/443 are blocked.
 
@@ -109,9 +118,10 @@ id -u        # note the number (usually 1000 or 1001): it is KOC_UID in .env
 
 **[HOME]** (in the repository folder; the archive is taken from the latest commit, so commit your changes first):
 ```powershell
-git archive --format=tar.gz -o $env:TEMP\kod.tar.gz HEAD
+git -c core.autocrlf=false archive --format=tar.gz -o $env:TEMP\kod.tar.gz HEAD
 scp -i $HOME\.ssh\kocai_ed25519 $env:TEMP\kod.tar.gz ubuntu@<server-ip>:/srv/kocai/
 ```
+(`core.autocrlf=false`: on Windows, files must not enter the archive with CRLF line endings; the server is Linux.)
 
 **[SERVER]**
 ```bash
@@ -152,7 +162,9 @@ cd /srv/kocai
 docker compose -f compose.sunucu.yml up -d --build
 ```
 The first build (ARM, including torch) can take a long time. When done, check with
-`docker compose -f compose.sunucu.yml ps` (db, backend, web, yedek should be running). In a browser,
+`docker compose -f compose.sunucu.yml ps` (db, backend, web, yedek should be running). Until the database tables
+are created in step 9 you may see the backend restart a few times (`Restarting`) or database errors in its log;
+this is normal and settles after step 9. In a browser,
 `https://<subdomain>.duckdns.org/api/v2/health` should return `{"ok": true}` with no certificate warning
 (the certificate is obtained within a few minutes).
 
@@ -184,11 +196,14 @@ scp -i $HOME\.ssh\kocai_ed25519 $env:TEMP\hesap_ev.dump ubuntu@<server-ip>:/srv/
 **[SERVER]**
 ```bash
 cd /srv/kocai
+docker compose -f compose.sunucu.yml stop backend
 docker compose -f compose.sunucu.yml exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner' < hesap_ev.dump
+docker compose -f compose.sunucu.yml start backend
 docker compose -f compose.sunucu.yml exec backend python migrate.py --iz hesap
 rm hesap_ev.dump
 ```
-The second command applies any account migrations added after the dump. (No foreign key goes from the `hesap`
+The backend is stopped during the restore (so the app never sees half-written data while the schema is dropped and
+rewritten). The `migrate.py` command applies any account migrations added after the dump. (No foreign key goes from the `hesap`
 schema to `core`, so the restore works even while `core` is still empty.)
 
 ## 11. Admin account
@@ -226,11 +241,19 @@ hundreds of MB, so it takes a while. To only try it: `python -m dagitim.gonder -
 the package); to send without code: `--kodsuz`.
 
 When it finishes, open the **Sistem** (System) page as admin (`/yonetim/sistem`): "Son gönderim" (last delivery)
-should show Başarılı (success). Log file: `backend\data_lake\logs\gonderim_<YYYYMMDD_HHMM>.log`.
+should show Başarılı (success). Log file: `backend\data_lake\logs\gonderim_<YYYYMMDD_HHMM>.log` (the server's
+output is written there too). The server-side load log: `/srv/kocai/loglar/yukle_<package>.log`. If the connection
+drops during the load, the load still runs to the end on the server; its result shows on the System page.
+
+For a package with code, the server in order: verifies the code and builds the images (live data does not change yet;
+if the build fails the previous code is put back), swaps `core`, starts the backend with the new code, takes a
+`hesap` backup and applies account migrations (`migrate.py --iz hesap`), then generates events.
 
 Optional: if you verify that the server can reach sites such as Transfermarkt/FotMob, set `GUNLUK_SUNUCUDA=1` in
 `/srv/kocai/.env` to run the daily light update on the server (then `docker compose -f compose.sunucu.yml up -d`).
-If not verified, keep `0`.
+If not verified, keep `0`: with `0` the server sends no requests to TM/FotMob at all (the daily update scheduler does
+not start), so the "Son günlük güncelleme" (last daily update) card on the System page shows the "Henüz çalışmadı"
+(has not run yet) warning; that is expected.
 
 ## 13. Weekly automatic task (at home)
 
@@ -241,11 +264,15 @@ If not verified, keep `0`.
 This registers a Windows task named "KOC AI haftalik" with two triggers:
 
 - Every Saturday at 14:00.
-- At user logon (if the computer was off at that time, or a scan was left half done): if this week's scan already
-  completed (`data_lake/haftalik_gorev.son`) it exits immediately; if left half done it resumes from where it stopped.
+- At user logon (if the computer was off at that time, or a scan was left half done): if this week's scan and
+  delivery are already done it exits immediately; if the scan was left half done it resumes from where it stopped; if
+  the scan completed but the delivery failed (e.g. the server was unreachable) it skips the scan and retries only the
+  delivery. Markers: `data_lake/haftalik_gorev.son` (scan done) and `data_lake/haftalik_gorev.gonderildi` (delivery
+  succeeded).
 
 The task does not start between 00:00 and 08:00 (it waits until 08:00), waits for the network, and runs at most
-18 hours. It runs only while you are logged in (no password is stored). To try it by hand:
+18 hours. It runs only while you are logged in (no password is stored). It opens no console window (it runs with
+`pythonw.exe`); follow progress in `backend\data_lake\logs\haftalik_gorev_<date>.log`. To try it by hand:
 `Start-ScheduledTask -TaskName "KOC AI haftalik"`. To remove it: `.\dagitim\kur_gorev.ps1 -Kaldir`.
 
 ## 14. Final checklist
@@ -255,3 +282,27 @@ The task does not start between 00:00 and 08:00 (it waits until 08:00), waits fo
 - [ ] On the System page "Son gönderim" shows success; "Son yedek" appears after the first 03:00.
 - [ ] A coach account was created and the [coach guide](../kilavuz/coach.md) given to them.
 - [ ] A budget alert is set in Oracle (Billing > Budgets; a low threshold such as 1 USD if you want to stay free).
+- [ ] `sudo sshd -T | grep passwordauthentication` prints `passwordauthentication no` (step 4).
+
+### Checks before and after the first delivery
+
+- [ ] **[HOME]** Before the first delivery, try the package without network: `python -m dagitim.gonder --kuru`. Then
+  check that the dump is readable and contains the `core` tables (`<package>`: the newest folder under
+  `backend\data_lake\dagitim\`):
+  ```powershell
+  & "C:\Program Files\PostgreSQL\17\bin\pg_restore.exe" -l backend\data_lake\dagitim\<package>\core.dump | Select-Object -First 20
+  ```
+- [ ] **[SERVER]** The login attempt limit cannot be bypassed with a fake `X-Forwarded-For`: even with a different fake
+  IP on each request, the 11th wrong login must return `429` (the limit works on the real connection IP; the first 10
+  return `401`). The test user stays locked for 15 minutes from this IP, which is harmless.
+  ```bash
+  for i in $(seq 1 11); do
+    curl -s -o /dev/null -w '%{http_code}\n' -H "X-Forwarded-For: 1.2.3.$i" -H 'Content-Type: application/json' \
+      -d '{"username":"xff-deneme","password":"yanlis"}' https://<subdomain>.duckdns.org/api/v2/auth/login
+  done
+  ```
+- [ ] **[SERVER]** No server errors: `docker compose -f compose.sunucu.yml logs backend | grep -c "Exception in ASGI"`
+  must be `0` (these errors now also appear under "Son hatalar" (recent errors) on the System page).
+- [ ] **[SERVER]** With `GUNLUK_SUNUCUDA=0` the server sends no requests to TM/FotMob: `grep "zamanlayıcı başlatılmadı"
+  veri/data_lake/logs/api.log` must find a line, and `grep -i -E "transfermarkt|fotmob" veri/data_lake/logs/api.log`
+  must show no request lines (except a manually run access test).

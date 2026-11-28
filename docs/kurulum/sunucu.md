@@ -72,6 +72,15 @@ Sunucuya yalnız 22 (SSH), 80 ve 443 (web) açık olmalı. İki ayrı yerde ayar
    ```
    Önce 22'yi eklemeden `enable` yapmayın, yoksa bağlantınız kopar.
 
+3. **SSH yalnız anahtarla:** Oracle'ın Ubuntu görüntüsünde şifreyle SSH girişi kapalı gelir; denetleyin.
+   **[SUNUCU]**
+   ```bash
+   sudo sshd -T | grep passwordauthentication
+   ```
+   Çıktı `passwordauthentication no` olmalı. `yes` ise `/etc/ssh/sshd_config` (ve `/etc/ssh/sshd_config.d/`
+   altındaki dosyalar) içinde `PasswordAuthentication no` yapıp `sudo systemctl restart ssh` çalıştırın; önce
+   anahtarla bağlanabildiğinizden emin olun.
+
 Not: Oracle'ın Ubuntu görüntüsünde ayrıca `iptables` kuralları gelebilir. Siteye dışarıdan erişilemezse
 `sudo iptables -L INPUT -n --line-numbers` ile 80/443'ün engellenip engellenmediğine bakın.
 
@@ -111,9 +120,10 @@ id -u        # çıkan sayıyı not edin (genelde 1000 veya 1001): .env içindek
 
 **[EV]** (depo klasöründe; arşiv son commit'ten alınır, değişiklikleriniz commit edilmiş olmalı):
 ```powershell
-git archive --format=tar.gz -o $env:TEMP\kod.tar.gz HEAD
+git -c core.autocrlf=false archive --format=tar.gz -o $env:TEMP\kod.tar.gz HEAD
 scp -i $HOME\.ssh\kocai_ed25519 $env:TEMP\kod.tar.gz ubuntu@<sunucu-ip>:/srv/kocai/
 ```
+(`core.autocrlf=false`: Windows'ta dosyalar arşive CRLF satır sonlarıyla girmesin; sunucu Linux'tur.)
 
 **[SUNUCU]**
 ```bash
@@ -154,7 +164,9 @@ cd /srv/kocai
 docker compose -f compose.sunucu.yml up -d --build
 ```
 İlk derleme (ARM, torch dahil) uzun sürebilir. Bittiğinde durumu görün: `docker compose -f compose.sunucu.yml ps`
-(db, backend, web, yedek çalışıyor olmalı). Tarayıcıdan `https://<alt-alan>.duckdns.org/api/v2/health`
+(db, backend, web, yedek çalışıyor olmalı). Veritabanı tabloları 9. adımda kurulana kadar backend'in birkaç kez
+yeniden başladığını (`Restarting`) ya da günlüğünde veritabanı hataları görebilirsiniz; bu normaldir, 9. adımdan
+sonra durulur. Tarayıcıdan `https://<alt-alan>.duckdns.org/api/v2/health`
 adresi `{"ok": true}` döndürmeli ve sertifika uyarısı çıkmamalı (sertifika birkaç dakika içinde alınır).
 
 ## 9. Veritabanını ilk kez kurma
@@ -185,11 +197,14 @@ scp -i $HOME\.ssh\kocai_ed25519 $env:TEMP\hesap_ev.dump ubuntu@<sunucu-ip>:/srv/
 **[SUNUCU]**
 ```bash
 cd /srv/kocai
+docker compose -f compose.sunucu.yml stop backend
 docker compose -f compose.sunucu.yml exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner' < hesap_ev.dump
+docker compose -f compose.sunucu.yml start backend
 docker compose -f compose.sunucu.yml exec backend python migrate.py --iz hesap
 rm hesap_ev.dump
 ```
-İkinci komut, dump'tan sonra eklenmiş hesap geçişleri varsa uygular. (Hesap şemasından `core`'a yabancı anahtar
+Backend geri yükleme süresince durdurulur (şema silinip yeniden yazılırken uygulama yarım veri görmesin).
+`migrate.py` komutu, dump'tan sonra eklenmiş hesap geçişleri varsa uygular. (Hesap şemasından `core`'a yabancı anahtar
 yoktur; bu yüzden `core` henüz boşken de geri yükleme çalışır.)
 
 ## 11. Yönetici hesabı
@@ -227,11 +242,19 @@ Bu komut paketi hazırlar (core dökümü, dosyalar, değişen modeller, kod), s
 paketi hazırlar); kodu göndermeden göndermek için `--kodsuz`.
 
 Bitince yönetici olarak **Sistem** sayfasına (`/yonetim/sistem`) bakın: "Son gönderim" Başarılı görünmeli.
-Günlük dosyası: `backend\data_lake\logs\gonderim_<YYYYAAGG_SSDD>.log`.
+Günlük dosyası: `backend\data_lake\logs\gonderim_<YYYYAAGG_SSDD>.log` (sunucunun çıktısı da buraya yazılır).
+Sunucudaki yükleme günlüğü: `/srv/kocai/loglar/yukle_<paket>.log`. Bağlantı yükleme sırasında koparsa sunucuda
+yükleme yine sonuna kadar sürer; sonucu Sistem sayfasında görünür.
+
+Kodlu bir pakette sunucu sırasıyla: kodu denetler ve imajları derler (canlı veri henüz değişmez; derleme
+başarısızsa önceki kod geri konur), `core`'u değiştirir, backend'i yeni kodla başlatır, `hesap` yedeği alıp hesap
+geçişlerini uygular (`migrate.py --iz hesap`), sonra olayları üretir.
 
 İsteğe bağlı: sunucunun TM/FotMob gibi sitelere erişebildiği doğrulanırsa `/srv/kocai/.env` içinde
 `GUNLUK_SUNUCUDA=1` yaparak günlük hafif güncellemeyi sunucuda çalıştırabilirsiniz (sonra
-`docker compose -f compose.sunucu.yml up -d`). Doğrulanmadıysa `0` kalsın.
+`docker compose -f compose.sunucu.yml up -d`). Doğrulanmadıysa `0` kalsın: `0` iken sunucu TM/FotMob'a hiç istek
+atmaz (günlük güncelleme zamanlayıcısı başlamaz); Sistem sayfasındaki "Son günlük güncelleme" kartı bu yüzden
+"Henüz çalışmadı" uyarısı gösterir, bu beklenen durumdur.
 
 ## 13. Haftalık otomatik görev (evde)
 
@@ -242,11 +265,14 @@ Günlük dosyası: `backend\data_lake\logs\gonderim_<YYYYAAGG_SSDD>.log`.
 "KOC AI haftalik" adlı Windows görevi kaydedilir. İki tetiği vardır:
 
 - Her Cumartesi 14:00.
-- Oturum açıldığında (bilgisayar o saatte kapalıydıysa ya da tarama yarıda kaldıysa): bu hafta tarama zaten
-  tamamlandıysa (`data_lake/haftalik_gorev.son`) hemen çıkar; yarım kaldıysa kaldığı yerden sürer.
+- Oturum açıldığında (bilgisayar o saatte kapalıydıysa ya da tarama yarıda kaldıysa): bu hafta tarama ve gönderim
+  zaten tamamsa hemen çıkar; tarama yarım kaldıysa kaldığı yerden sürer; tarama tamam ama gönderim başarısız
+  olduysa (ör. sunucuya ulaşılamadı) taramayı atlayıp yalnız gönderimi yeniden dener. İşaretler:
+  `data_lake/haftalik_gorev.son` (tarama tamam) ve `data_lake/haftalik_gorev.gonderildi` (gönderim başarılı).
 
 Görev 00:00-08:00 arasında başlamaz (08:00'e kadar bekler), ağın gelmesini bekler, en çok 18 saat çalışır. Yalnız
-siz oturum açıkken çalışır (şifre saklanmaz). Elle denemek: `Start-ScheduledTask -TaskName "KOC AI haftalik"`.
+siz oturum açıkken çalışır (şifre saklanmaz). Konsol penceresi açmaz (`pythonw.exe` ile çalışır); ilerlemeyi
+`backend\data_lake\logs\haftalik_gorev_<tarih>.log` içinde görün. Elle denemek: `Start-ScheduledTask -TaskName "KOC AI haftalik"`.
 Görevi silmek: `.\dagitim\kur_gorev.ps1 -Kaldir`.
 
 ## 14. Son kontrol listesi
@@ -256,3 +282,27 @@ Görevi silmek: `.\dagitim\kur_gorev.ps1 -Kaldir`.
 - [ ] Sistem sayfasında "Son gönderim" Başarılı; "Son yedek" ilk gece 03:00'ten sonra görünür.
 - [ ] Bir koç hesabı açıldı; [koç kılavuzu](../kilavuz/koc.md) kendisine verildi.
 - [ ] Oracle'da bütçe uyarısı kuruldu (Billing > Budgets; ücretsiz kalmak istiyorsanız düşük bir eşik, örn. 1 USD).
+- [ ] `sudo sshd -T | grep passwordauthentication` çıktısı `passwordauthentication no` (4. adım).
+
+### İlk gönderimden önce ve sonra yapılacak denetimler
+
+- [ ] **[EV]** İlk gönderimden önce paketi ağsız deneyin: `python -m dagitim.gonder --kuru`. Sonra dökümün
+  okunabildiğini ve `core` tablolarını içerdiğini görün (`<paket>`: `backend\data_lake\dagitim\` altındaki en yeni
+  klasör):
+  ```powershell
+  & "C:\Program Files\PostgreSQL\17\bin\pg_restore.exe" -l backend\data_lake\dagitim\<paket>\core.dump | Select-Object -First 20
+  ```
+- [ ] **[SUNUCU]** Giriş denemesi sınırı sahte `X-Forwarded-For` ile atlatılamıyor: her istekte farklı sahte IP
+  gönderilse de 11. yanlış giriş `429` dönmeli (sınır gerçek bağlantı IP'sine göre işler; ilk 10'u `401`).
+  Deneme kullanıcısı 15 dakika bu IP'den kilitli kalır, zararsızdır.
+  ```bash
+  for i in $(seq 1 11); do
+    curl -s -o /dev/null -w '%{http_code}\n' -H "X-Forwarded-For: 1.2.3.$i" -H 'Content-Type: application/json' \
+      -d '{"username":"xff-deneme","password":"yanlis"}' https://<alt-alan>.duckdns.org/api/v2/auth/login
+  done
+  ```
+- [ ] **[SUNUCU]** Sunucu hatası yok: `docker compose -f compose.sunucu.yml logs backend | grep -c "Exception in ASGI"`
+  `0` olmalı (bu hatalar artık Sistem sayfasındaki "Son hatalar"a da düşer).
+- [ ] **[SUNUCU]** `GUNLUK_SUNUCUDA=0` iken sunucu TM/FotMob'a istek atmıyor: `grep "zamanlayıcı başlatılmadı"
+  veri/data_lake/logs/api.log` bir satır bulmalı, `grep -i -E "transfermarkt|fotmob" veri/data_lake/logs/api.log`
+  istek satırı göstermemeli (elle çalıştırılan erişim denemesi hariç).

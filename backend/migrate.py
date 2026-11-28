@@ -106,7 +106,7 @@ def _public_kayitlarini_tasi(conn, klasor):
             if not _iz_tablosunu_hazirla(cursor, iz):
                 continue
             for surum, zaman in satirlar:
-                if izi.get(surum, "core") == iz:
+                if izi.get(surum) == iz:   # klasörde olmayan sürüm taşınmaz
                     cursor.execute(
                         f"INSERT INTO {iz}.schema_migrations (version, applied_at) VALUES (%s, %s) "
                         f"ON CONFLICT (version) DO NOTHING;", (surum, zaman))

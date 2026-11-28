@@ -11,7 +11,9 @@ Başarısız adımda çıkış kodu 1. Günlük: data_lake/logs/gonderim_<YYYYmm
 
 import json
 import logging
+import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -46,22 +48,32 @@ def _ssh(a, uzak_komut, calistir, timeout=ZAMAN_ASIMI_SSH):
 def _sunucu_manifesti(a, calistir):
     """Sunucudaki son_manifest.json; yoksa None (bağlantı hatası istisna fırlatır)."""
 
-    dosya = f"{a['dizin']}/son_manifest.json"
+    dosya = shlex.quote(f"{a['dizin']}/son_manifest.json")
     cikti = _ssh(a, f"if [ -f {dosya} ]; then cat {dosya}; fi", calistir).stdout
-    return json.loads(cikti) if cikti.strip() else None
+    if not cikti.strip():
+        return None
+    try:
+        return json.loads(cikti)
+    except ValueError:
+        raise ValueError("Sunucudaki son_manifest.json bozuk; sunucuda kontrol edin") from None
 
 
 def _yedekleri_cek(a, calistir):
     """Sunucudaki yedek/ klasöründen yerelde olmayan dosyaları çeker."""
 
     uzak = f"{a['dizin']}/yedek"
-    liste = _ssh(a, f"if [ -d {uzak} ]; then ls -1 {uzak}; fi", calistir).stdout.split()
+    q = shlex.quote(uzak)
+    liste = _ssh(a, f"if [ -d {q} ]; then ls -1 {q}; fi", calistir).stdout.split()
     YEDEK_YEREL.mkdir(parents=True, exist_ok=True)
+    for kalan in YEDEK_YEREL.glob("*.part"):   # önceki yarım indirmeler
+        kalan.unlink(missing_ok=True)
     yeni = [d for d in liste if not (YEDEK_YEREL / d).exists()]
     for dosya in yeni:
-        # Windows'ta "C:\..." scp'de sunucu adı sanıldığı için hedef göreli (cwd) verilir
-        calistir(["scp", *_ssh_secenekleri(a), f"{a['ssh']}:{uzak}/{dosya}", "."],
+        # Yarım dosya asıl ada yazılmasın: .part'a indir, bitince yeniden adlandır.
+        # Windows'ta "C:\..." scp'de sunucu adı sanıldığı için hedef göreli (cwd) verilir.
+        calistir(["scp", *_ssh_secenekleri(a), f"{a['ssh']}:{shlex.quote(uzak + '/' + dosya)}", dosya + ".part"],
                  timeout=ZAMAN_ASIMI_SCP, cwd=YEDEK_YEREL)
+        os.replace(YEDEK_YEREL / (dosya + ".part"), YEDEK_YEREL / dosya)
     logger.info("Sunucu yedekleri: %d yeni dosya çekildi", len(yeni))
 
 
@@ -106,13 +118,13 @@ def main(argv=None, calistir=paket.calistir):
             return 0
 
         gelen = f"{a['dizin']}/gelen"
-        _ssh(a, f"mkdir -p {gelen}", calistir)
+        _ssh(a, f"mkdir -p {shlex.quote(gelen)}", calistir)
         # Windows'ta "C:\..." scp'de sunucu adı sanıldığı için paket klasörü göreli (cwd) verilir
-        calistir(["scp", "-r", *_ssh_secenekleri(a), yol.name, f"{a['ssh']}:{gelen}/"],
+        calistir(["scp", "-r", *_ssh_secenekleri(a), yol.name, f"{a['ssh']}:{shlex.quote(gelen)}/"],
                  timeout=ZAMAN_ASIMI_SCP, cwd=yol.parent)
         logger.info("Paket sunucuya kopyalandı")
 
-        _ssh(a, f"{a['dizin']}/deploy/yukle.sh {yol.name}", calistir, timeout=ZAMAN_ASIMI_YUKLE)
+        _ssh(a, f"{shlex.quote(a['dizin'] + '/deploy/yukle.sh')} {shlex.quote(yol.name)}", calistir, timeout=ZAMAN_ASIMI_YUKLE)
         logger.info("Sunucuda yükleme başarılı")
 
         _eskileri_sil()

@@ -94,15 +94,23 @@ def model_dosyalari():
     return dict(sorted(bulunan.items()))
 
 
-def _db_bilgi():
-    """core_seviyesi, sayımlar ve tarama_tarihi (core.ingest_runs) — canlı veritabanından."""
+def _db_anlik(dump_et):
+    """Tek REPEATABLE READ transaction'da anlık görüntü dışa aktarır, dump_et(snapshot_id) ile dump'ı
+    aldırır ve core_seviyesi / sayımlar / tarama_tarihi'ni AYNI anlık görüntüden okur.
+
+    Böylece tarama sürerken bile manifest sayımları dump'taki satır sayılarıyla birebir tutar."""
 
     import migrate
     from db import get_connection
 
     conn = get_connection()
     try:
+        conn.set_session(isolation_level="REPEATABLE READ")
         with conn.cursor() as cur:
+            cur.execute("SELECT pg_export_snapshot();")
+            snapshot = cur.fetchone()[0]
+            dump_et(snapshot)
+
             seviye = migrate.core_seviyesi(cur)
             sayimlar = {}
             for tablo in ("players", "clubs", "competitions", "player_matches"):
@@ -118,6 +126,7 @@ def _db_bilgi():
                 )
                 zamanlar.append(cur.fetchone()[0])
     finally:
+        conn.rollback()
         conn.close()
 
     # İki zincirden biri hiç bitmediyse "ikisinin küçüğü" tanımsızdır → null
@@ -159,13 +168,13 @@ def _kod_arsivi(paket_yolu, onceki_sunucu_commit, komut):
     return head
 
 
-def _pg_dump(hedef, komut):
+def _pg_dump(hedef, komut, snapshot):
     from app_config import AppConfig
 
     env = {**os.environ, "PGPASSWORD": AppConfig.DB_PASSWORD}  # şifre komut satırına/loga girmez
     komut(
         [ayar.pg_dump_yolu(), "-h", AppConfig.DB_HOST, "-p", AppConfig.DB_PORT, "-U", AppConfig.DB_USER,
-         "-d", AppConfig.DB_NAME, "-n", "core", "-Fc", "-Z", "6", "-f", hedef],
+         "-d", AppConfig.DB_NAME, "-n", "core", "-Fc", "-Z", "6", f"--snapshot={snapshot}", "-f", hedef],
         env=env, timeout=ZAMAN_ASIMI_PG_DUMP,
     )
 
@@ -184,7 +193,7 @@ def hazirla(cikti_kok, onceki_manifest, sunucu_kod_commit, calistir=calistir, ko
         onceki_modeller = (onceki_manifest or {}).get("modeller", {})
 
         logger.info("pg_dump (core şeması) başlıyor")
-        _pg_dump(yol / "core.dump", calistir)
+        db = _db_anlik(lambda snapshot: _pg_dump(yol / "core.dump", calistir, snapshot))
         logger.info("core.dump: %.1f MB", (yol / "core.dump").stat().st_size / 1e6)
 
         dosyalar = {}
@@ -208,7 +217,6 @@ def hazirla(cikti_kok, onceki_manifest, sunucu_kod_commit, calistir=calistir, ko
 
         kod_commit = _kod_arsivi(yol, sunucu_kod_commit, calistir) if kod_dahil else sunucu_kod_commit
 
-        db = _db_bilgi()
         manifest = {
             "olusturma": datetime.now().astimezone().isoformat(timespec="seconds"),
             "tarama_tarihi": db["tarama_tarihi"],

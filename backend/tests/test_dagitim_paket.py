@@ -64,9 +64,12 @@ def ortam(tmp_path, monkeypatch):
     monkeypatch.setattr(paket, "MODEL_DIR", models)
     monkeypatch.setattr(paket, "DATA_LAKE", lake)
     monkeypatch.setattr(paket, "fikstur_dosyalari", lambda: [fiks])
-    monkeypatch.setattr(paket, "_db_bilgi", lambda: {
-        "core_seviyesi": "023_x", "tarama_tarihi": None,
-        "sayimlar": {"players": 1, "clubs": 2, "competitions": 3, "player_matches": 4}})
+    def sahte_anlik(dump_et):
+        dump_et("00000003-1")
+        return {"core_seviyesi": "023_x", "tarama_tarihi": None,
+                "sayimlar": {"players": 1, "clubs": 2, "competitions": 3, "player_matches": 4}}
+
+    monkeypatch.setattr(paket, "_db_anlik", sahte_anlik)
     return tmp_path
 
 
@@ -96,6 +99,15 @@ def test_dosyalar_ve_dump(ortam):
     assert "-Fc" in pg and "-Z" in pg and "core" in pg
     assert not any("PGPASSWORD" in str(a) for a in pg)
     assert "PGPASSWORD" in kw["env"]
+    assert "--snapshot=00000003-1" in pg
+
+
+@pytest.mark.db
+def test_snapshot_ayni_transaction_ve_bos_degil():
+    gorulen = []
+    bilgi = paket._db_anlik(gorulen.append)
+    assert len(gorulen) == 1 and gorulen[0]
+    assert set(bilgi["sayimlar"]) == {"players", "clubs", "competitions", "player_matches"}
 
 
 def test_kod_ayni_commitse_eklenmez(ortam):
@@ -133,7 +145,7 @@ def test_kodsuz_bayragi(ortam):
 
 @pytest.mark.db
 def test_manifest_alanlari(ortam, monkeypatch):
-    monkeypatch.undo()  # gerçek _db_bilgi; dosya yolları yine geçici
+    monkeypatch.undo()  # gerçek _db_anlik; dosya yolları yine geçici
     monkeypatch.setattr(paket, "MODEL_DIR", ortam / "models")
     monkeypatch.setattr(paket, "DATA_LAKE", ortam / "lake")
     monkeypatch.setattr(paket, "fikstur_dosyalari", lambda: [])
@@ -207,3 +219,43 @@ def test_kuru_gondermez(tmp_path, monkeypatch):
     monkeypatch.setenv("SUNUCU_SSH", "")
     assert gonder.main(["--kuru"], calistir=komut) == 0
     assert komut.cagrilar == []
+
+
+def _yedek_kur(tmp_path, monkeypatch):
+    monkeypatch.setattr(gonder, "YEDEK_YEREL", tmp_path / "yedek")
+    return {"ssh": "u@h", "dizin": "/srv/kocai", "anahtar": "k"}
+
+
+def test_yarim_yedek_yeniden_cekilir(tmp_path, monkeypatch):
+    a = _yedek_kur(tmp_path, monkeypatch)
+
+    def calistir(args, **kw):
+        if args[0] == "ssh":
+            return subprocess.CompletedProcess(args, 0, stdout="d1.dump\n", stderr="")
+        (kw["cwd"] / args[-1]).write_bytes(b"YARIM")
+        raise subprocess.CalledProcessError(1, args)
+
+    with pytest.raises(subprocess.CalledProcessError):
+        gonder._yedekleri_cek(a, calistir)
+    assert not (tmp_path / "yedek" / "d1.dump").exists()
+
+    def calistir2(args, **kw):
+        if args[0] == "ssh":
+            return subprocess.CompletedProcess(args, 0, stdout="d1.dump\n", stderr="")
+        assert args[-1] == "d1.dump.part"
+        (kw["cwd"] / args[-1]).write_bytes(b"TAM")
+        return subprocess.CompletedProcess(args, 0)
+
+    gonder._yedekleri_cek(a, calistir2)
+    assert (tmp_path / "yedek" / "d1.dump").read_bytes() == b"TAM"
+    assert not list((tmp_path / "yedek").glob("*.part"))
+
+
+def test_bozuk_son_manifest_acik_hata():
+    a = {"ssh": "u@h", "dizin": "/srv/kocai", "anahtar": "k"}
+
+    def sahte(args, **kw):
+        return subprocess.CompletedProcess(args, 0, stdout="{bozuk", stderr="")
+
+    with pytest.raises(ValueError, match="son_manifest.json bozuk"):
+        gonder._sunucu_manifesti(a, sahte)

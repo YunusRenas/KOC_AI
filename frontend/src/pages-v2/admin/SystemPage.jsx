@@ -5,16 +5,7 @@ import { useTranslation } from "react-i18next";
 import { api } from "../../api/client";
 import { Empty, ErrorBox, Loading, Panel } from "../../components/ui";
 import { useFormat } from "../../i18n";
-
-const SAAT = 3600 * 1000;
-const GUN = 24 * SAAT;
-
-// Uyarı: iş başarısız/kısmi bitti ya da belirtilen süreden eski
-function uyariMi(kart, sinirMs) {
-  if (!kart) return true;
-  if (kart.durum === "failed" || kart.durum === "partial") return true;
-  return !kart.at || Date.now() - new Date(kart.at).getTime() > sinirMs;
-}
+import { SINIR, uyariMi } from "../../lib/sistemUyari";
 
 function bayt(n) {
   if (!n) return "0 GB";
@@ -64,15 +55,15 @@ export default function SystemPage() {
       {d && (
         <>
           <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <IsKarti baslik={t("admin.sysDelivery")} kart={d.gonderim} sinirMs={8 * GUN}
+            <IsKarti baslik={t("admin.sysDelivery")} kart={d.gonderim} sinirMs={SINIR.gonderim}
               ek={d.gonderim && (
                 <dl className="mt-2 space-y-0.5 break-all text-xs text-muted">
                   <div>{t("admin.sysScanDate")}: {d.gonderim.tarama_tarihi ?? t("common.none")}</div>
                   <div>{t("admin.sysCommit")}: {d.gonderim.kod_commit ?? t("common.none")}</div>
                 </dl>
               )} />
-            <IsKarti baslik={t("admin.sysLight")} kart={d.hafif} sinirMs={GUN} />
-            <IsKarti baslik={t("admin.sysBackup")} kart={d.yedek} sinirMs={Infinity} />
+            <IsKarti baslik={t("admin.sysLight")} kart={d.hafif} sinirMs={SINIR.hafif} />
+            <IsKarti baslik={t("admin.sysBackup")} kart={d.yedek} sinirMs={SINIR.yedek} />
             <Kart baslik={t("admin.sysDisk")} uyari={d.disk.yuzde >= 90}>
               <p className="text-lg font-semibold">{f.yuzde(d.disk.yuzde)}</p>
               <p className="text-sm text-muted">{t("admin.sysDiskDetail", { free: bayt(d.disk.bos), total: bayt(d.disk.toplam) })}</p>

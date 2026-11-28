@@ -46,25 +46,36 @@ if ! flock -n 9; then
 fi
 
 deploy_degisti=0
+yedeklenen=()      # BU turda .eski'si alınan dosyalar (geri_al yalnız bunları geri koyar; eski turların .eski'si dokunulmaz)
 ESITLENEN_BETIKLER=(yukle.sh yedek.sh hazirla.sh)
 ESITLENEN_DUZ=(Caddyfile)
 
 # kod/deploy/ ve kod/compose.sunucu.yml -> /srv/kocai/deploy ve /srv/kocai (yalnız kod/ değişirdi; eski betik/compose
 # yeni kodla çalışmasın). Her dosya önce geçici ada yazılır, sonra mv -f ile değişir: çalışan bash betiği
 # artımlı okuduğundan yukle.sh yerinde yazılmaz. Güncellenen yukle.sh bir SONRAKİ gönderimde devreye girer
-# (bu çalışma eski betikle sürer). Önceki sürümler .eski olarak saklanır (derleme hatasında geri konur).
+# (bu çalışma eski betikle sürer). Yalnız içeriği değişen dosyalar yazılır. Önceki sürümler .eski olarak saklanır
+# (derleme hatasında geri konur, başarıda silinir).
+# `if ! deploy_esitle` içinde set -e çalışmaz: her komut açıkça `|| return 1` ile denetlenir.
 deploy_esitle() {
-    local f
-    mkdir -p deploy
+    local f yeni_ad
+    mkdir -p deploy || return 1
     for f in "${ESITLENEN_BETIKLER[@]}" "${ESITLENEN_DUZ[@]}"; do
         if [[ ! -f "kod/deploy/$f" ]]; then
             echo "uyarı: kod/deploy/$f yok, atlanıyor" >&2
             continue
         fi
-        if [[ -f "deploy/$f" ]]; then cp -p "deploy/$f" "deploy/$f.eski"; fi
-        cp "kod/deploy/$f" "deploy/$f.yeni"
-        if [[ " ${ESITLENEN_BETIKLER[*]} " == *" $f "* ]]; then chmod 755 "deploy/$f.yeni"; fi
-        mv -f "deploy/$f.yeni" "deploy/$f"
+        if [[ -f "deploy/$f" ]] && cmp -s "kod/deploy/$f" "deploy/$f"; then
+            continue
+        fi
+        if [[ -f "deploy/$f" ]]; then
+            cp -p "deploy/$f" "deploy/$f.eski" || return 1
+            yedeklenen+=("deploy/$f")
+        fi
+        cp "kod/deploy/$f" "deploy/$f.yeni" || return 1
+        if [[ " ${ESITLENEN_BETIKLER[*]} " == *" $f "* ]]; then
+            chmod 755 "deploy/$f.yeni" || return 1
+        fi
+        mv -f "deploy/$f.yeni" "deploy/$f" || return 1
         deploy_degisti=1
     done
 
@@ -72,26 +83,48 @@ deploy_esitle() {
         echo "kod/compose.sunucu.yml yok" >&2
         return 1
     fi
-    cp kod/compose.sunucu.yml "$COMPOSE_DOSYASI.yeni"
-    if ! docker compose -f "$COMPOSE_DOSYASI.yeni" config -q; then
+    if [[ -f "$COMPOSE_DOSYASI" ]] && cmp -s kod/compose.sunucu.yml "$COMPOSE_DOSYASI"; then
+        return 0
+    fi
+    yeni_ad="$COMPOSE_DOSYASI.yeni"
+    cp kod/compose.sunucu.yml "$yeni_ad" || return 1
+    if ! docker compose -f "$yeni_ad" config -q; then
         echo "Yeni compose dosyası geçersiz" >&2
-        rm -f "$COMPOSE_DOSYASI.yeni"
+        rm -f "$yeni_ad"
         return 1
     fi
-    if [[ -f "$COMPOSE_DOSYASI" ]]; then cp -p "$COMPOSE_DOSYASI" "$COMPOSE_DOSYASI.eski"; fi
-    mv -f "$COMPOSE_DOSYASI.yeni" "$COMPOSE_DOSYASI"
+    if [[ -f "$COMPOSE_DOSYASI" ]]; then
+        cp -p "$COMPOSE_DOSYASI" "$COMPOSE_DOSYASI.eski" || return 1
+        yedeklenen+=("$COMPOSE_DOSYASI")
+    fi
+    mv -f "$yeni_ad" "$COMPOSE_DOSYASI" || return 1
+    deploy_degisti=1
 }
 
-# Derleme/eşitleme hatasında kod, deploy dosyaları ve compose önceki hâline döner
-geri_al() {
-    local f
-    for f in "${ESITLENEN_BETIKLER[@]}" "${ESITLENEN_DUZ[@]}"; do
-        if [[ -f "deploy/$f.eski" ]]; then mv -f "deploy/$f.eski" "deploy/$f"; fi
+# Başarıdan sonra bu turun .eski kopyaları silinir (bir sonraki turda eski kalıntı geri konmasın)
+eskileri_sil() {
+    local p
+    for p in "${yedeklenen[@]}"; do
+        rm -f -- "$p.eski"
     done
-    if [[ -f "$COMPOSE_DOSYASI.eski" ]]; then mv -f "$COMPOSE_DOSYASI.eski" "$COMPOSE_DOSYASI"; fi
+    yedeklenen=()
+}
+
+# Derleme/eşitleme hatasında kod, BU turda yedeklenen deploy dosyaları ve compose önceki hâline döner.
+# Bir geri koyma başarısız olursa görünür bir hata yazılır, kalanlar yine geri konur; dönüş değeri 1.
+geri_al() {
+    local p hata=0
+    for p in "${yedeklenen[@]}"; do
+        if ! mv -f "$p.eski" "$p"; then
+            echo "HATA: $p geri konamadı (önceki sürüm $p.eski içinde)" >&2
+            hata=1
+        fi
+    done
+    rm -f -- deploy/*.yeni "$COMPOSE_DOSYASI.yeni"
     rm -rf kod.hatali
-    mv kod kod.hatali
-    if [[ -d kod.eski ]]; then mv kod.eski kod; fi
+    if ! mv kod kod.hatali; then echo "HATA: kod/ kod.hatali'ya taşınamadı" >&2; hata=1; fi
+    if [[ -d kod.eski ]] && ! mv kod.eski kod; then echo "HATA: kod.eski geri konamadı" >&2; hata=1; fi
+    return "$hata"
 }
 
 paket="$VERI/gelen/$ad"
@@ -138,17 +171,18 @@ if [[ -n "$kod_acik" ]]; then
     log "deploy dosyaları ve compose kodla eşitleniyor"
     if ! deploy_esitle; then
         echo "Deploy eşitlemesi başarısız; önceki kod ve dosyalar geri konuyor" >&2
-        geri_al
+        geri_al || true
         exit 1
     fi
 
     log "imajlar derleniyor"
     if ! compose build backend web; then
         echo "Derleme başarısız; önceki kod, deploy dosyaları ve compose geri konuyor, konteynerler değiştirilmedi" >&2
-        geri_al
+        geri_al || true
         exit 1
     fi
     compose up -d
+    eskileri_sil
     if (( deploy_degisti )); then
         # yedek.sh dizin olarak bağlı; çalışan döngü eski betiği bellekte tutar: yeni betik için yeniden oluştur
         compose up -d --force-recreate yedek

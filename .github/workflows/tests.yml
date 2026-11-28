@@ -36,5 +36,5 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       # Yeni arayüz kodu lint'ten geçmeli (eski ekranlar src/App.jsx, src/pages/ hariç)
-      - run: npx eslint src/pages-v2 src/components src/layout src/lib src/api src/i18n src/router.jsx src/lazyPages.jsx src/main.jsx
+      - run: npx eslint src/pages-v2 src/components src/layout src/lib src/api src/i18n src/router.jsx src/lazyPages.jsx src/main.jsx src/auth src/assistant
       - run: npm run build

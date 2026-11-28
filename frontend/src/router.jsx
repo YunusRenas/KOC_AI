@@ -3,7 +3,7 @@ import { createBrowserRouter, Navigate } from "react-router";
 import { OturumGerekli, YoneticiGerekli } from "./auth/Koruyucu.jsx";
 import Shell from "./layout/Shell.jsx";
 import {
-  LazyAdminQuestionsPage, LazyAdminUsersPage, LazyBriefingPage, LazyComparePage, LazyDataHealthPage, LazyDiscoverPage, LazyLegacyPage, LazyOpponentPage, LazyPlayerPage,
+  LazyAdminQuestionsPage, LazyAdminSystemPage, LazyAdminUsersPage, LazyBriefingPage, LazyComparePage, LazyDataHealthPage, LazyDiscoverPage, LazyLegacyPage, LazyOpponentPage, LazyPlayerPage,
   LazyRulesPage, LazyWatchlistPage,
 } from "./lazyPages.jsx";
 import LoginPage from "./pages-v2/LoginPage.jsx";
@@ -32,6 +32,7 @@ export const router = createBrowserRouter([
       { path: "veri", element: <YoneticiGerekli><LazyDataHealthPage /></YoneticiGerekli> },
       { path: "yonetim/hesaplar", element: <YoneticiGerekli><LazyAdminUsersPage /></YoneticiGerekli> },
       { path: "yonetim/sorular", element: <YoneticiGerekli><LazyAdminQuestionsPage /></YoneticiGerekli> },
+      { path: "yonetim/sistem", element: <YoneticiGerekli><LazyAdminSystemPage /></YoneticiGerekli> },
       { path: "brifing", element: <LazyBriefingPage /> },
       { path: "*", element: <NotFoundPage /> },
     ],

@@ -130,6 +130,7 @@ export const api = {
   adminUserOpen: (id) => apiPost(`/api/v2/admin/users/${id}/open`),
   adminUserReset: (id) => apiPost(`/api/v2/admin/users/${id}/reset-password`),
   adminUserDelete: (id, confirmUsername) => apiDelete(`/api/v2/admin/users/${id}`, { confirm_username: confirmUsername }),
+  adminSystem: (opts) => apiGet("/api/v2/admin/system", null, opts),
   adminQuestions: (params, opts) => apiGet("/api/v2/admin/questions", params, opts),
   briefing: (opts) => apiGet("/api/v2/briefing", null, opts),
   briefingUnread: (opts) => apiGet("/api/v2/briefing/unread", null, opts),

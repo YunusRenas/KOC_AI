@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import { useQuery } from "@tanstack/react-query";
-import { Activity, Bell, BookOpen, Columns3, Compass, History, KeyRound, LogOut, MessageCircleQuestion, MessageSquare, Moon, Search, Star, Sun, Swords, Users } from "lucide-react";
+import { Activity, Bell, BookOpen, Columns3, Compass, History, KeyRound, LogOut, MessageCircleQuestion, MessageSquare, Moon, Search, Server, Star, Sun, Swords, Users } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, Outlet } from "react-router";
@@ -22,6 +22,7 @@ const MENU = [
   { to: "/kurallar", label: "nav.rules", icon: BookOpen, alt: false },
   { to: "/yonetim/hesaplar", label: "nav.users", icon: Users, alt: false, yonetici: true },
   { to: "/yonetim/sorular", label: "nav.questions", icon: MessageCircleQuestion, alt: false, yonetici: true },
+  { to: "/yonetim/sistem", label: "nav.system", icon: Server, alt: false, yonetici: true },
   { to: "/veri", label: "nav.dataHealth", icon: Activity, alt: false, yonetici: true },
 ];
 // Yönetici alanı koça gösterilmez (arka uç da kapatır)

@@ -11,6 +11,7 @@ const Opponent = lazy(() => import("./pages-v2/OpponentPage.jsx"));
 const DataHealth = lazy(() => import("./pages-v2/DataHealthPage.jsx"));
 const Rules = lazy(() => import("./pages-v2/RulesPage.jsx"));
 const AdminUsers = lazy(() => import("./pages-v2/admin/UsersPage.jsx"));
+const AdminSystem = lazy(() => import("./pages-v2/admin/SystemPage.jsx"));
 const AdminQuestions = lazy(() => import("./pages-v2/admin/QuestionsPage.jsx"));
 const Briefing = lazy(() => import("./pages-v2/BriefingPage.jsx"));
 // VITE_ESKI_ARAYUZ=0 derlemesinde koşul derleme anında yanlışa sabitlenir; eski arayüz pakete girmez
@@ -62,6 +63,10 @@ export function LazyAdminUsersPage() {
 
 export function LazyAdminQuestionsPage() {
   return <Bekle><AdminQuestions /></Bekle>;
+}
+
+export function LazyAdminSystemPage() {
+  return <Bekle><AdminSystem /></Bekle>;
 }
 
 export function LazyBriefingPage() {

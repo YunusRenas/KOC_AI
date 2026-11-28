@@ -3,7 +3,9 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel
 
+import sistem
 from assistant import kayit
+from dagitim import ayar as dagitim_ayar
 from db import get_connection
 from hesap import kullanicilar
 from hesap.bagimlilik import aktif_kullanici, yonetici_gerekli
@@ -145,5 +147,22 @@ def sorular(
     try:
         with conn.cursor() as cur:
             return kayit.listele(cur, user_id, durumlar, rating, days, limit)
+    finally:
+        conn.close()
+
+
+@router.get("/system")
+def sistem_ozeti():
+    from ingest.paths import DATA_LAKE
+    from log_ayari import log_dizini
+
+    # Sunucuda /veri; evde yoksa DATA_LAKE
+    veri = dagitim_ayar.veri_dizini()
+    if not veri.exists():
+        veri = DATA_LAKE
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            return sistem.ozet(cur, log_dizini(), veri)
     finally:
         conn.close()

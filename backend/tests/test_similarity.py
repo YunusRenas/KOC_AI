@@ -260,3 +260,43 @@ def test_kart_yaz_isisiz_ve_ortak_kume_notlari(tmp_path, monkeypatch):
     assert "| Attack | 20 | 20.0% | 40.0% |" in metin
     assert "ortak kümeyle sınırlı değil" in metin and "tüm grubunda" in metin
     assert "sezon grubunun tamamından" in metin and "kasıtlıdır" in metin
+
+
+def _rastgele_M(n=80, tohum=0):
+    rng = np.random.default_rng(tohum)
+    M = pd.DataFrame(rng.normal(50, 15, size=(n, 8)), columns=[f"s{i}" for i in range(8)])
+    M["konum_x"] = rng.uniform(0, 100, n)
+    M["konum_y"] = rng.uniform(0, 100, n)
+    M.index = np.arange(1000, 1000 + n)
+    return M
+
+
+def test_pca_kur_tam_matris_gomme_ile_ayni():
+    from ml.similarity import gomme, pca_kur
+
+    M = _rastgele_M()
+    g = pca_kur(M, None)
+    E, n = gomme(M)
+
+    assert g.ad == "pca"
+    assert g.bilesen == n
+    assert np.allclose(g.donustur(M), E)
+
+
+def test_donustur_yeni_satir_ayni_olcekle():
+    from ml.similarity import pca_kur
+
+    M = _rastgele_M()
+    g = pca_kur(M, None)
+    parca = M.iloc[:5].copy()
+
+    assert np.allclose(g.donustur(parca), g.donustur(M)[:5])
+
+
+def test_kur_gomucu_verilirse_onu_kullanir():
+    from ml.similarity import kur, pca_kur
+
+    M = _rastgele_M()
+    s = kur(M, None, gomucu=pca_kur(M, None))
+    assert s["bilesen"] == pca_kur(M, None).bilesen
+    assert s["sira"].shape == (len(M), 50)

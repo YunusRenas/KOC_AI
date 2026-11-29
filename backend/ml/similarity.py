@@ -24,6 +24,8 @@ import argparse
 import json
 import logging
 import re
+from dataclasses import dataclass
+from typing import Callable
 
 import numpy as np
 import pandas as pd
@@ -98,25 +100,57 @@ def profil_matrisi(df, istatistikler):
     return M
 
 
-def gomme(M, agirliklar=None):
-    """Standartlaştır → sütun ağırlıkla → PCA (%90 varyans) → birim uzunluk.
+@dataclass
+class Gomucu:
+    """Kurulmuş bir gömme: aynı sütunlu herhangi bir matrisi birim uzunluk satırlara çevirir."""
+
+    ad: str
+    bilesen: int
+    donustur: Callable[[pd.DataFrame], np.ndarray]
+
+
+def birim(E):
+    return E / np.linalg.norm(E, axis=1, keepdims=True).clip(min=1e-9)
+
+
+def standart_agirlikli(M, agirliklar=None):
+    """(Z, uygula): M'nin standart + ağırlıklı hali ve aynı ölçek/ağırlığı başka bir matrise uygulayan fonksiyon.
 
     agirliklar: {sütun: ağırlık}; None → konum_x / konum_y için KONUM_AGIRLIGI (sezon modeli)."""
 
-    from sklearn.decomposition import PCA
     from sklearn.preprocessing import StandardScaler
 
-    Z = StandardScaler().fit_transform(M.to_numpy())
     if agirliklar is None:
         agirliklar = {"konum_x": KONUM_AGIRLIGI, "konum_y": KONUM_AGIRLIGI}
 
+    olcek = StandardScaler().fit(M.to_numpy())
+    w = np.ones(M.shape[1])
     for sutun, agirlik in agirliklar.items():
-        Z[:, M.columns.get_loc(sutun)] *= agirlik
+        w[M.columns.get_loc(sutun)] = agirlik
+    sutunlar = list(M.columns)
 
+    def uygula(M2):
+        return olcek.transform(M2[sutunlar].to_numpy()) * w
+
+    return uygula(M), uygula
+
+
+def pca_kur(M, agirliklar=None):
+    """Standartlaştır → sütun ağırlıkla → PCA (%90 varyans); dönüştürücü birim uzunluk satırlar verir."""
+
+    from sklearn.decomposition import PCA
+
+    Z, uygula = standart_agirlikli(M, agirliklar)
     pca = PCA(n_components=PCA_VARYANS, svd_solver="full").fit(Z)
-    E = pca.transform(Z)
-    E /= np.linalg.norm(E, axis=1, keepdims=True).clip(min=1e-9)
-    return E, pca.n_components_
+
+    return Gomucu("pca", int(pca.n_components_), lambda M2: birim(pca.transform(uygula(M2))))
+
+
+def gomme(M, agirliklar=None):
+    """(E, bileşen sayısı): `pca_kur` ile M'nin kendi gömmesi."""
+
+    g = pca_kur(M, agirliklar)
+    return g.donustur(M), g.bilesen
 
 
 def komsular(E, k=KOMSU):
@@ -163,12 +197,14 @@ def isisiz_komsu_orani(isi, sira, n=5):
     return float(np.mean(oranlar)) if oranlar else None
 
 
-def kur(M, agirliklar):
-    """Bir mevki grubu için gömme + komşular. Satır sırası M.index ile aynıdır."""
+def kur(M, agirliklar, gomucu=None):
+    """Bir mevki grubu için gömme + komşular. Satır sırası M.index ile aynıdır.
 
-    E, bilesen = gomme(M, agirliklar)
-    sira, skor = komsular(E)
-    return {"ids": M.index.to_numpy(), "sira": sira, "skor": skor, "bilesen": int(bilesen)}
+    gomucu verilmezse PCA (`pca_kur`) kurulur."""
+
+    g = gomucu or pca_kur(M, agirliklar)
+    sira, skor = komsular(g.donustur(M))
+    return {"ids": M.index.to_numpy(), "sira": sira, "skor": skor, "bilesen": int(g.bilesen)}
 
 
 def uyum_kumede(ids, sira, alt_poz, secili, n=5):

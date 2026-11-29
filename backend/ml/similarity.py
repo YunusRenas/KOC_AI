@@ -289,14 +289,26 @@ def yaz(conn, satirlar, tablo="core.player_similar"):
         raise
 
 
-def _modelleri_kur(sezon_df, mac_df):
-    """{model: {grup: sonuc}}; grupta KOMSU + 5'ten az oyuncu varsa o model o grupta yok."""
+def _modelleri_kur(sezon_df, mac_df, mac12_yontem="pca", ae_ayar=None):
+    """({model: {grup: sonuc}}, mac12'de gerçekte kullanılan yöntem); grupta KOMSU + 5'ten az oyuncu varsa o model
+    o grupta yok.
 
+    mac12_yontem="ae": mac12 gömmesi autoencoder (Aşama 9 DL deneyi kararı, ae_ayar[grup] = {"k", "gizli"}).
+    torch yoksa (CI, sunucu) PCA'ya düşer; ayarı olmayan grup PCA kalır. sezon modeli hep PCA."""
+
+    from ml import similarity_ae
     from ml.similarity_mac12 import BOLGE_AGIRLIGI, BOLGE_SUTUNLARI, MAC12_PROFIL, mac12_matrisi
 
     konum = {"konum_x": KONUM_AGIRLIGI, "konum_y": KONUM_AGIRLIGI}
     bolge = {c: BOLGE_AGIRLIGI for c in BOLGE_SUTUNLARI}
     sonuc = {"sezon": {}, "mac12": {}}
+
+    kullanilan = "pca"
+    if mac12_yontem == "ae":
+        if similarity_ae.torch_var():
+            kullanilan = "ae"
+        else:
+            log.warning("mac12_yontem=ae kayıtlı ama torch kurulu değil; mac12 PCA ile kuruluyor")
 
     for grup, kisa in GRUP_ESLESME.items():
         M = profil_matrisi(sezon_df[sezon_df.position == grup], PROFIL[grup])
@@ -305,9 +317,23 @@ def _modelleri_kur(sezon_df, mac_df):
 
         M = mac12_matrisi(mac_df[mac_df.position_group == kisa], MAC12_PROFIL[kisa])
         if len(M) >= KOMSU + 5:
-            sonuc["mac12"][grup] = {**kur(M, bolge), "isi": M.attrs["isi"]}
+            gomucu = None
+            ayar = (ae_ayar or {}).get(grup)
+            if kullanilan == "ae" and ayar:
+                gomucu = similarity_ae.ae_kur(M, bolge, ayar["k"], ayar["gizli"])
+            elif kullanilan == "ae":
+                log.warning("%s için AE ayarı yok; mac12 bu grupta PCA", grup)
+            sonuc["mac12"][grup] = {**kur(M, bolge, gomucu), "isi": M.attrs["isi"]}
 
-    return sonuc
+    return sonuc, kullanilan
+
+
+def _rapor_alanlari_tasi(onceki, rapor):
+    """DL deneyi kararını (mac12_yontem, ae_ayar) yeni rapora taşır; diğer alanlara dokunmaz."""
+
+    for alan in ("mac12_yontem", "ae_ayar"):
+        if (onceki or {}).get(alan) is not None:
+            rapor[alan] = onceki[alan]
 
 
 def _yuvarla(v):
@@ -418,6 +444,12 @@ def _kart_yaz(rapor, kazanan, secildi):
     karar = (f"Kazanan: **{kazanan}** (kayıtlı karar)." if secildi
              else f"Kazanan henüz seçilmedi; geçici olarak **{kazanan}** kullanıldı. "
                   "Seçmek için: `python -m ml.similarity --kazanan sezon|mac12`.")
+    yontem = {"ae": "autoencoder", "pca": "PCA"}
+    kullanilan = rapor.get("mac12_yontem_kullanilan", "pca")
+    karar += (f"\n\nmac12 gömme yöntemi: **{yontem.get(kullanilan, kullanilan)}** "
+              "(Aşama 9 DL deneyi, bkz. [dl_deneyi.md](dl_deneyi.md)).")
+    if rapor.get("mac12_yontem") == "ae" and kullanilan != "ae":
+        karar += " Not: kayıtlı karar autoencoder, ama bu çalıştırmada torch olmadığı için PCA kullanıldı."
 
     (KART_DIR / "similarity.md").write_text(f"""# Model kartı: Benzer oyuncu
 
@@ -448,12 +480,12 @@ Alt pozisyonu bilinmeyen oyuncu puanlanmaz; puanlanan oyuncunun alt pozisyonu bi
 (payda 5). Bu yüzden `sezon` sayıları önceki karttakilerden farklıdır (düzeltme kasıtlıdır).
 
 ### sezon
-| Grup | Oyuncu | PCA bileşeni | Benzerlik modeli | Rastgele 5 |
+| Grup | Oyuncu | Bileşen (k) | Benzerlik modeli | Rastgele 5 |
 |---|---|---|---|---|
 {tablo('sezon')}
 
 ### mac12
-| Grup | Oyuncu | PCA bileşeni | Benzerlik modeli | Rastgele 5 |
+| Grup | Oyuncu | Bileşen (k) | Benzerlik modeli | Rastgele 5 |
 |---|---|---|---|---|
 {tablo('mac12')}
 
@@ -508,7 +540,8 @@ def main(argv=None):
 
     try:
         sezon_df, mac_df = veri(conn), mac12_veri(conn)
-        modeller = _modelleri_kur(sezon_df, mac_df)
+        modeller, kullanilan = _modelleri_kur(sezon_df, mac_df, onceki.get("mac12_yontem", "pca"),
+                                              onceki.get("ae_ayar"))
 
         oyuncular = sql_df(conn, "SELECT p.id, p.sub_position, cl.competition_key FROM core.players p "
                                  "LEFT JOIN core.clubs cl ON cl.id = p.current_club_id")
@@ -518,7 +551,8 @@ def main(argv=None):
         metrik, ortak = _metrikler(modeller, alt_poz, rng)
         rapor = {"metrics": metrik, "common": ortak, "coverage": _kapsam(modeller, lig),
                  "examples": _ornekler(conn, modeller, mac_df, lig),
-                 "min_minutes": MIN_DAKIKA, "neighbors": KOMSU}
+                 "min_minutes": MIN_DAKIKA, "neighbors": KOMSU, "mac12_yontem_kullanilan": kullanilan}
+        _rapor_alanlari_tasi(onceki, rapor)
         if secildi:
             rapor["winner"] = kazanan
 

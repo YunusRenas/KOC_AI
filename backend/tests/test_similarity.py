@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+import pytest
 
 from ml.similarity import alt_pozisyon_uyumu, komsular, profil_matrisi
 
@@ -300,3 +301,81 @@ def test_kur_gomucu_verilirse_onu_kullanir():
     s = kur(M, None, gomucu=pca_kur(M, None))
     assert s["bilesen"] == pca_kur(M, None).bilesen
     assert s["sira"].shape == (len(M), 50)
+
+
+def _mac_df(n=70, tohum=0):
+    from ml.similarity_mac12 import MAC12_PROFIL
+
+    rng = np.random.default_rng(tohum)
+    satirlar = []
+    for i in range(n):
+        stats = {k: {"percentile": float(rng.uniform(0, 100))} for k in MAC12_PROFIL["ATT"]}
+        satirlar.append({"player_id": 5000 + i, "position_group": "ATT", "sub_position": "CF", "minutes": 900,
+                         "stats": stats, "zones": None, "pitch_x": rng.uniform(), "pitch_y": rng.uniform(),
+                         "competition_ref": "L"})
+    return pd.DataFrame(satirlar)
+
+
+def _bos_sezon_df():
+    return pd.DataFrame(columns=["player_id", "position", "sub_position", "minutes", "stats", "pitch_x", "pitch_y"])
+
+
+def test_torch_yoksa_pca(monkeypatch, caplog):
+    import logging
+
+    from ml.similarity import _modelleri_kur
+
+    monkeypatch.setattr("ml.similarity_ae.torch_var", lambda: False)
+    with caplog.at_level(logging.WARNING):
+        modeller, kullanilan = _modelleri_kur(_bos_sezon_df(), _mac_df(), mac12_yontem="ae",
+                                              ae_ayar={"Attack": {"k": 4, "gizli": 32}})
+
+    assert kullanilan == "pca"
+    assert "Attack" in modeller["mac12"]
+    assert "torch" in caplog.text
+
+
+def test_varsayilan_pca():
+    from ml.similarity import _modelleri_kur, pca_kur
+    from ml.similarity_mac12 import BOLGE_AGIRLIGI, BOLGE_SUTUNLARI, MAC12_PROFIL, mac12_matrisi
+
+    modeller, kullanilan = _modelleri_kur(_bos_sezon_df(), _mac_df())
+    M = mac12_matrisi(_mac_df(), MAC12_PROFIL["ATT"])
+    assert kullanilan == "pca"
+    assert modeller["mac12"]["Attack"]["bilesen"] == pca_kur(M, {c: BOLGE_AGIRLIGI for c in BOLGE_SUTUNLARI}).bilesen
+
+
+def test_ae_ayari_kullanilir():
+    pytest.importorskip("torch")
+    from ml.similarity import _modelleri_kur
+
+    modeller, kullanilan = _modelleri_kur(_bos_sezon_df(), _mac_df(), mac12_yontem="ae",
+                                          ae_ayar={"Attack": {"k": 4, "gizli": 32}})
+    assert kullanilan == "ae"
+    assert modeller["mac12"]["Attack"]["bilesen"] == 4
+
+
+def test_rapor_alanlari_tasi():
+    from ml.similarity import _rapor_alanlari_tasi
+
+    rapor = {"metrics": {}, "winner": "sezon"}
+    _rapor_alanlari_tasi({"winner": "mac12", "mac12_yontem": "ae", "ae_ayar": {"Attack": {"k": 6}}}, rapor)
+    assert rapor == {"metrics": {}, "winner": "sezon", "mac12_yontem": "ae", "ae_ayar": {"Attack": {"k": 6}}}
+    _rapor_alanlari_tasi(None, rapor)
+
+
+def test_kart_yaz_gomme_yontemi_satiri(tmp_path, monkeypatch):
+    import ml.similarity as sim
+
+    monkeypatch.setattr(sim, "KART_DIR", tmp_path)
+    satir = {"oyuncu": 100, "pca_bilesen": 5, "alt_pozisyon_uyumu_top5": 0.5, "rastgele": 0.25}
+    rapor = {"metrics": {"sezon": {"Attack": satir}, "mac12": {"Attack": satir}}, "common": {},
+             "coverage": {"sezon": {}, "mac12": {}}, "examples": [],
+             "mac12_yontem": "ae", "mac12_yontem_kullanilan": "pca"}
+
+    sim._kart_yaz(rapor, "mac12", True)
+    metin = (tmp_path / "similarity.md").read_text(encoding="utf-8")
+
+    assert "mac12 gömme yöntemi: **PCA**" in metin and "dl_deneyi.md" in metin
+    assert "torch olmadığı için PCA" in metin
+    assert "Bileşen (k)" in metin

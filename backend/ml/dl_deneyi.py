@@ -15,6 +15,7 @@ Spec: docs/superpowers/specs/2026-11-29-dl-deneyi-autoencoder-design.md
 import argparse
 import html
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -278,6 +279,15 @@ def _kart_yaz(rapor):
     else:
         karar_metin = "Kör oy bekleniyor."
 
+    oylar, anahtar = rapor.get("oylar"), rapor.get("kor_anahtar")
+    if oylar and anahtar:
+        adlar = {str(o["no"]): o.get("ad", "?") for o in rapor["kor"]["oyuncular"]}
+        yontem = {"ae": "autoencoder", "pca": "PCA"}
+        karar_metin += ("\n\n### Kör oylar (anahtar açıldı)\n| No | Oyuncu | Oy | Seçilen |\n|---|---|---|---|\n"
+                        + "\n".join(f"| {no} | {adlar.get(no, '?')} | {oy} | "
+                                     f"{'fark yok' if oy == '=' else yontem[anahtar[no][oy]]} |"
+                                     for no, oy in oylar.items()))
+
     (KART_DIR / "dl_deneyi.md").write_text(f"""# Model kartı: DL deneyi — autoencoder vs PCA (benzer oyuncu, mac12)
 
 `python -m ml.dl_deneyi calistir --oyuncular "…"` · `python -m ml.dl_deneyi oyla "1A 2B …"`
@@ -398,16 +408,125 @@ def calistir(adlar):
     return 0
 
 
+UYARI_FARKI = 0.05
+OY_BICIMI = '"1A 2B 3= …" — her oyuncu numarası bir kez, A / B ya da = (fark yok)'
+
+
+def oylari_coz(metin, n=20):
+    """{no: "A"|"B"|"="}; 1..n her numara tam bir kez. Hatalı → ValueError (beklenen biçimle)."""
+
+    oylar = {}
+
+    for parca in (p for p in re.split(r"[\s,;]+", metin.strip()) if p):
+        m = re.fullmatch(r"(\d+)([ABab=])", parca)
+        if not m:
+            raise ValueError(f"anlaşılmayan oy '{parca}'. Beklenen: {OY_BICIMI}")
+        no, oy = int(m.group(1)), m.group(2).upper()
+        if not 1 <= no <= n:
+            raise ValueError(f"'{parca}': numara 1–{n} arası olmalı")
+        if no in oylar:
+            raise ValueError(f"{no} numarası iki kez oylanmış")
+        oylar[no] = oy
+
+    eksik = sorted(set(range(1, n + 1)) - set(oylar))
+    if eksik:
+        raise ValueError(f"oyu eksik numaralar: {', '.join(map(str, eksik))}. Beklenen: {OY_BICIMI}")
+
+    return oylar
+
+
+def _agirlikli(gruplar, yontem, alan):
+    toplam = agirlik = 0.0
+    for s in gruplar.values():
+        if s.get("durum") != "tamam":
+            continue
+        n = s["pca"]["kendini_bulma"]["tum"]["n"]
+        v = s[yontem]["kendini_bulma"]["tum"]["ilk5"] if alan == "ilk5" else s[yontem]["alt_mevki"]
+        if v is not None and n:
+            toplam += v * n
+            agirlik += n
+    return toplam / agirlik if agirlik else None
+
+
+def karar_ver(oylar, anahtar, gruplar):
+    """Çoğunluk ("=" sayılmaz): AE fazlaysa ae, değilse pca. AE kazanır ama ölçülerde PCA'dan > UYARI_FARKI
+    kötüyse `uyari` dolar (rapor yarısı, kendini bulma n ile ağırlıklı ortalama)."""
+
+    anahtar = {int(k): v for k, v in anahtar.items()}
+    secilen = [anahtar[no][oy] for no, oy in oylar.items() if oy in ("A", "B")]
+    ae_oy, pca_oy = secilen.count("ae"), secilen.count("pca")
+    kazanan = "ae" if ae_oy > pca_oy else "pca"
+
+    uyarilar = []
+    if kazanan == "ae":
+        for alan, ad in (("ilk5", "kendini bulma ilk 5"), ("alt", "alt mevki uyumu")):
+            p, a = _agirlikli(gruplar, "pca", alan), _agirlikli(gruplar, "ae", alan)
+            if p is not None and a is not None and p - a > UYARI_FARKI:
+                uyarilar.append(f"{ad} AE'de {p - a:.1%} daha düşük (PCA {p:.1%}, AE {a:.1%})")
+
+    return {"ae_oy": ae_oy, "pca_oy": pca_oy, "esit": len(oylar) - ae_oy - pca_oy, "kazanan": kazanan,
+            "uyari": "; ".join(uyarilar) or None}
+
+
+def _similarity_guncelle(alanlar):
+    """models/similarity.json'a alanları ekler; diğer alanlar (winner, trained_at, metrikler) aynen kalır."""
+
+    yol = MODEL_DIR / "similarity.json"
+    mevcut = json.loads(yol.read_text(encoding="utf-8")) if yol.exists() else {"model": "similarity"}
+    mevcut.update(alanlar)
+    yol.write_text(json.dumps(mevcut, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
+
+
+def oyla(metin, onayla=False):
+    """0: karar kaydedildi; 2: deney yok / oy hatalı (hiçbir şey yazılmaz); 3: uyarı var, onay bekleniyor
+    (oylar deney dosyasına yazılır, similarity.json değişmez)."""
+
+    deney = meta_oku("dl_deneyi")
+    anahtar_yolu = MODEL_DIR / ANAHTAR_DOSYASI
+    if not deney or not anahtar_yolu.exists():
+        print("Deney sonucu bulunamadı: önce `python -m ml.dl_deneyi calistir --oyuncular \"…\"` çalıştırın.")
+        return 2
+
+    anahtar = json.loads(anahtar_yolu.read_text(encoding="utf-8"))
+    try:
+        oylar = oylari_coz(metin, n=len(deney["kor"]["oyuncular"]))
+    except ValueError as e:
+        print("Oylar kaydedilmedi:", e)
+        return 2
+
+    karar = karar_ver(oylar, anahtar, deney["gruplar"])
+    karar["onaylandi"] = bool(onayla)
+    deney.update({"oylar": {str(k): v for k, v in sorted(oylar.items())}, "karar": karar,
+                  "kor_anahtar": {str(k): v for k, v in anahtar.items()}})
+    meta_yaz("dl_deneyi", {k: v for k, v in deney.items() if k != "model"})
+    _kart_yaz(deney)
+
+    print(f"AE {karar['ae_oy']} · PCA {karar['pca_oy']} · fark yok {karar['esit']} → "
+          f"{'autoencoder' if karar['kazanan'] == 'ae' else 'PCA'}")
+
+    if karar["uyari"] and not onayla:
+        print("UYARI:", karar["uyari"])
+        print("Karar kaydedilmedi. Yine de autoencoder için: `oyla \"…\" --onayla`; PCA kalsın istiyorsanız bir şey yapmayın.")
+        return 3
+
+    _similarity_guncelle({"mac12_yontem": karar["kazanan"], "ae_ayar": deney.get("ae_ayar", {})})
+    print("models/similarity.json güncellendi. Listeleri yeniden yazmak için: python -m ml.similarity")
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="python -m ml.dl_deneyi")
     alt = ap.add_subparsers(dest="komut", required=True)
     c = alt.add_parser("calistir")
     c.add_argument("--oyuncular", required=True, help='"Ad1;Ad2;…" (tam 10)')
+    o = alt.add_parser("oyla")
+    o.add_argument("oylar", help=OY_BICIMI)
+    o.add_argument("--onayla", action="store_true", help="uyarı olsa da autoencoder kararını kaydet")
     arg = ap.parse_args(argv)
 
     if arg.komut == "calistir":
         return calistir(arg.oyuncular.split(";"))
-    return 1
+    return oyla(arg.oylar, arg.onayla)
 
 
 if __name__ == "__main__":

@@ -523,6 +523,7 @@ def main(argv=None):
     o.add_argument("oylar", help=OY_BICIMI)
     o.add_argument("--onayla", action="store_true", help="uyarı olsa da autoencoder kararını kaydet")
     arg = ap.parse_args(argv)
+    sys.stdout.reconfigure(encoding="utf-8")      # konsol/yönlendirme cp1254 iken "→" yazdırma hatası
 
     if arg.komut == "calistir":
         return calistir(arg.oyuncular.split(";"))

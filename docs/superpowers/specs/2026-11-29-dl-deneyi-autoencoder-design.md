@@ -147,3 +147,11 @@ aynı (`gomme` içindeki adımlar). İki yöntem arasındaki tek fark: ağırlı
 - Yarım profil için `profile_12m` fonksiyonlarının nasıl yeniden kullanılacağı (veritabanına yazmadan, bellekte).
 - Kör değerlendirme sayfasının biçimi.
 - Kod düzeni (öneri: yeni `ml/similarity_ae.py` + `ml/kendini_bulma.py`).
+
+## Uygulama notu (2026-12-03)
+- Deney 3 Aralık'ta çalıştı (11 dk, CPU; 4 grup tamam). AE ayarı ızgarası k ∈ {4,6,8,10,12,16}, gizli ∈ {32,64};
+  seçilen: forvet/orta saha/defans k=16 gizli=64, kaleci k=12 gizli=64 (k ızgaranın üst ucunda).
+- Kör oy: PCA 10, AE 7, fark yok 3 → PCA kaldı (uyarı kuralı tetiklenmedi; AE kazanmadı).
+- Kendini bulma ilk 5 (rapor yarısı): PCA 25,6/37,8/22,5/12,4 %, AE 30,7/41,8/28,0/12,4 % (forvet/orta saha/defans/kaleci).
+- Son incelemede düzeltilen: yarım dokunuşlar lig lig ızgaraya çevriliyor (bellek, 91b4805); çıktı UTF-8 (9120b84).
+- Olası sonraki iş (yapılmadı): aynı k ile adil AE–PCA karşılaştırması; maç maç öğrenen model (2. yol).

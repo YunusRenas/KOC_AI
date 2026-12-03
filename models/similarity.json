@@ -1,151 +1,152 @@
 {
   "model": "similarity",
-  "trained_at": "2026-11-02T17:12:29.929784+00:00",
+  "trained_at": "2026-12-03T11:20:44.544065+00:00",
   "metrics": {
     "sezon": {
       "Attack": {
-        "oyuncu": 1585,
+        "oyuncu": 1856,
         "pca_bilesen": 13,
-        "alt_pozisyon_uyumu_top5": 0.68,
-        "rastgele": 0.336
+        "alt_pozisyon_uyumu_top5": 0.692,
+        "rastgele": 0.346
       },
       "Midfield": {
-        "oyuncu": 1788,
-        "pca_bilesen": 13,
-        "alt_pozisyon_uyumu_top5": 0.483,
-        "rastgele": 0.303
+        "oyuncu": 2041,
+        "pca_bilesen": 12,
+        "alt_pozisyon_uyumu_top5": 0.472,
+        "rastgele": 0.311
       },
       "Defender": {
-        "oyuncu": 2282,
+        "oyuncu": 2582,
         "pca_bilesen": 13,
         "alt_pozisyon_uyumu_top5": 0.881,
-        "rastgele": 0.385
+        "rastgele": 0.389
       },
       "Goalkeeper": {
-        "oyuncu": 587,
+        "oyuncu": 615,
         "pca_bilesen": 7,
-        "alt_pozisyon_uyumu_top5": 0.985,
-        "rastgele": 0.981
+        "alt_pozisyon_uyumu_top5": 0.98,
+        "rastgele": 0.982
       }
     },
     "mac12": {
       "Attack": {
-        "oyuncu": 2129,
+        "oyuncu": 2212,
         "pca_bilesen": 10,
-        "alt_pozisyon_uyumu_top5": 0.792,
-        "rastgele": 0.341,
-        "isisiz_oyuncu": 520,
-        "isisiz_pay": 0.244,
-        "isisiz_komsu_orani_top5": 0.77
+        "alt_pozisyon_uyumu_top5": 0.788,
+        "rastgele": 0.339,
+        "isisiz_oyuncu": 544,
+        "isisiz_pay": 0.246,
+        "isisiz_komsu_orani_top5": 0.767
       },
       "Midfield": {
-        "oyuncu": 2262,
+        "oyuncu": 2347,
         "pca_bilesen": 11,
-        "alt_pozisyon_uyumu_top5": 0.585,
-        "rastgele": 0.316,
-        "isisiz_oyuncu": 521,
-        "isisiz_pay": 0.23,
-        "isisiz_komsu_orani_top5": 0.684
+        "alt_pozisyon_uyumu_top5": 0.596,
+        "rastgele": 0.312,
+        "isisiz_oyuncu": 546,
+        "isisiz_pay": 0.233,
+        "isisiz_komsu_orani_top5": 0.693
       },
       "Defender": {
-        "oyuncu": 2851,
+        "oyuncu": 2925,
         "pca_bilesen": 10,
-        "alt_pozisyon_uyumu_top5": 0.931,
-        "rastgele": 0.386,
-        "isisiz_oyuncu": 680,
-        "isisiz_pay": 0.239,
-        "isisiz_komsu_orani_top5": 0.527
+        "alt_pozisyon_uyumu_top5": 0.932,
+        "rastgele": 0.389,
+        "isisiz_oyuncu": 689,
+        "isisiz_pay": 0.236,
+        "isisiz_komsu_orani_top5": 0.508
       },
       "Goalkeeper": {
-        "oyuncu": 619,
+        "oyuncu": 627,
         "pca_bilesen": 10,
-        "alt_pozisyon_uyumu_top5": 0.987,
-        "rastgele": 0.987,
-        "isisiz_oyuncu": 169,
-        "isisiz_pay": 0.273,
-        "isisiz_komsu_orani_top5": 0.761
+        "alt_pozisyon_uyumu_top5": 0.989,
+        "rastgele": 0.991,
+        "isisiz_oyuncu": 167,
+        "isisiz_pay": 0.266,
+        "isisiz_komsu_orani_top5": 0.741
       }
     }
   },
   "common": {
     "Attack": {
-      "oyuncu": 1435,
-      "sezon": 0.689,
-      "mac12": 0.795,
-      "rastgele": 0.334
+      "oyuncu": 1687,
+      "sezon": 0.701,
+      "mac12": 0.794,
+      "rastgele": 0.337
     },
     "Midfield": {
-      "oyuncu": 1651,
-      "sezon": 0.485,
-      "mac12": 0.597,
-      "rastgele": 0.311
+      "oyuncu": 1891,
+      "sezon": 0.48,
+      "mac12": 0.599,
+      "rastgele": 0.313
     },
     "Defender": {
-      "oyuncu": 2132,
-      "sezon": 0.887,
+      "oyuncu": 2408,
+      "sezon": 0.888,
       "mac12": 0.937,
-      "rastgele": 0.396
+      "rastgele": 0.383
     },
     "Goalkeeper": {
-      "oyuncu": 511,
-      "sezon": 0.991,
-      "mac12": 0.989,
-      "rastgele": 0.988
+      "oyuncu": 539,
+      "sezon": 0.989,
+      "mac12": 0.99,
+      "rastgele": 0.987
     }
   },
   "coverage": {
     "sezon": {
-      "ARG1": 627,
-      "BRA1": 463,
-      "COL1": 407,
-      "ENG2": 400,
-      "ESP2": 335,
-      "ECU1": 333,
-      "CHI1": 310,
-      "ESP1": 309,
-      "ENG1": 268,
-      "ITA1": 261,
-      "FRA2": 255,
-      "TUR1": 253,
-      "ROU1": 253,
-      "PAR1": 252,
-      "GER2": 252,
-      "ITA2": 243,
-      "FRA1": 238,
-      "SRB1": 228,
-      "GER1": 217,
-      "GRE1": 163,
-      "CRO1": 161,
+      "ARG1": 576,
+      "BRA1": 482,
+      "ENG2": 471,
+      "COL1": 422,
+      "ESP2": 402,
+      "ESP1": 357,
+      "ITA1": 349,
+      "ECU1": 349,
+      "ITA2": 337,
+      "ENG1": 327,
+      "CHI1": 326,
+      "FRA2": 308,
+      "TUR1": 299,
+      "GER2": 294,
+      "ROU1": 287,
+      "FRA1": 286,
+      "GER1": 280,
+      "SRB1": 270,
+      "PAR1": 261,
+      "GRE1": 220,
+      "CRO1": 180,
       "URU1": 7,
-      "BUL1": 5,
+      "TUR2": 1,
+      "BUL1": 1,
       "BIH1": 1,
       "SVN1": 1
     },
     "mac12": {
-      "ARG1": 592,
-      "ENG2": 483,
-      "BRA1": 455,
-      "ITA1": 438,
-      "ENG1": 434,
-      "COL1": 429,
-      "ESP1": 422,
-      "ESP2": 400,
-      "ITA2": 359,
-      "TUR1": 350,
-      "GER1": 346,
-      "TUR2": 333,
-      "ECU1": 328,
-      "FRA1": 323,
-      "CHI1": 307,
-      "GER2": 290,
-      "FRA2": 287,
-      "ROU1": 286,
-      "PAR1": 281,
-      "GRE1": 256,
-      "SRB1": 254,
-      "CRO1": 182,
-      "BUL1": 12,
-      "URU1": 11,
+      "ARG1": 603,
+      "ENG2": 513,
+      "BRA1": 450,
+      "ITA1": 447,
+      "COL1": 443,
+      "ENG1": 433,
+      "ESP2": 431,
+      "ESP1": 421,
+      "ITA2": 385,
+      "TUR1": 358,
+      "TUR2": 358,
+      "GER1": 351,
+      "ECU1": 330,
+      "FRA1": 327,
+      "CHI1": 312,
+      "GER2": 309,
+      "FRA2": 302,
+      "ROU1": 297,
+      "PAR1": 287,
+      "GRE1": 268,
+      "SRB1": 267,
+      "CRO1": 196,
+      "BUL1": 11,
+      "URU1": 9,
       "SVN1": 3
     }
   },
@@ -154,18 +155,18 @@
       "etiket": "Haaland",
       "oyuncu": "Erling Haaland",
       "sezon": [
-        "Ricardo Márquez",
-        "Antonio Di Nardo",
-        "Will Lankshear",
-        "Bryan Mbeumo",
-        "Milton Giménez"
+        "Cyriel Dessers",
+        "Michael Santos",
+        "Alexander Isak",
+        "Abou Kanté",
+        "Yassir Zabiri"
       ],
       "mac12": [
         "Patrik Schick",
         "Ange Lago",
-        "Jorge Rivaldo",
-        "Andrés Vombergar",
-        "Ante Budimir"
+        "Orri Óskarsson",
+        "Luciano Pons",
+        "Jorge Rivaldo"
       ]
     },
     {
@@ -173,16 +174,16 @@
       "oyuncu": "Bukayo Saka",
       "sezon": [
         "Mateo Sanabria",
-        "Franco Mastantuono",
+        "Cristian Barrios",
+        "Ethan Mbappé",
         "Andrés Martín",
-        "Pablo Sáenz",
-        "Ethan Mbappé"
+        "Tajon Buchanan"
       ],
       "mac12": [
         "Michael Olise",
         "Edon Zhegrova",
-        "Kaio César",
-        "Endrick",
+        "Keny Arroyo",
+        "Lamine Yamal",
         "Francisco Conceição"
       ]
     },
@@ -192,32 +193,52 @@
       "sezon": [],
       "mac12": [
         "Vicente Bernedo",
-        "Zoran Popovic",
-        "Bahadır Güngördü",
-        "Fernando Muslera",
-        "Santiago Rojas"
+        "Nicolás Avellaneda",
+        "Alexander Domínguez",
+        "Sebastián Pérez",
+        "Balsa Popovic"
       ]
     },
     {
       "etiket": "SRB1",
       "oyuncu": "Sasa Stamenkovic",
       "sezon": [
-        "Mehdi Jeannin",
         "Ibrahim Koné",
-        "Matías Dufour",
-        "Antonio Sivera",
-        "Franco Fragueda"
+        "Arda Özçimen",
+        "Mehdi Jeannin",
+        "Lucas Arcanjo",
+        "Brice Maubleu"
       ],
       "mac12": [
         "David Lazar",
-        "Djordje Nikolic",
-        "Ivan Covic",
-        "Mehdi Jeannin",
-        "Marcelo Rangel"
+        "Igor Nikic",
+        "César",
+        "Elia Caprile",
+        "Vedat Karakuş"
       ]
     }
   ],
   "min_minutes": 300,
   "neighbors": 50,
+  "mac12_yontem_kullanilan": "pca",
+  "mac12_yontem": "pca",
+  "ae_ayar": {
+    "Attack": {
+      "k": 16,
+      "gizli": 64
+    },
+    "Midfield": {
+      "k": 16,
+      "gizli": 64
+    },
+    "Defender": {
+      "k": 16,
+      "gizli": 64
+    },
+    "Goalkeeper": {
+      "k": 12,
+      "gizli": 64
+    }
+  },
   "winner": "mac12"
 }

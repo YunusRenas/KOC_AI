@@ -50,3 +50,24 @@ change. Flags: `ESKI_ARAYUZ` (default 1), `KOC_SUNUCU` (default 0), `VITE_ESKI_A
 - Sunucu kurulumu (Oracle ücretsiz ARM + Docker + DuckDNS): [`docs/kurulum/sunucu.md`](docs/kurulum/sunucu.md) (EN: [`server.md`](docs/kurulum/server.md))
 - Yönetici bakımı (yedekten dönme, şifre sıfırlama, gönderim hatası, Oracle boşta geri alma): [`docs/kurulum/bakim.md`](docs/kurulum/bakim.md)
 - Koç kılavuzu: [`docs/kilavuz/koc.md`](docs/kilavuz/koc.md) (EN: [`coach.md`](docs/kilavuz/coach.md))
+
+## DL deneyi: autoencoder ve PCA / DL experiment: autoencoder vs PCA
+
+Benzer oyuncu listesinde (`mac12`) PCA sıkıştırmasının yerine bir autoencoder (PyTorch) denendi; girdiler aynı.
+Üç ölçü (rapor yarısı, ayarda hiç bakılmayan oyuncular):
+
+| | PCA | Autoencoder |
+|---|---|---|
+| Kör değerlendirme (20 oyuncu, karar veren) | **10 oy** | 7 oy (3 fark yok) |
+| Kendini bulma, ilk 5 (forvet / orta saha / defans / kaleci) | 25,6 / 37,8 / 22,5 / 12,4 % | 30,7 / 41,8 / 28,0 / 12,4 % |
+| Alt mevki uyumu, ilk 5 | ≈ aynı | ≈ aynı (≤ 1 puan fark) |
+
+**Karar: PCA kalır.** Kural deneyden önce konmuştu: kör oy karar verir, eşitlikte ya da AE kaybederse PCA. AE
+kendini bulmada 4–5 puan önde, ama koç gözüyle fark görülmedi; AE'nin seçtiği boyut (k = 16) PCA'dan (10–11)
+büyük olduğundan bu farkın bir kısmı boyuttan gelebilir. Ayrıntı: [`docs/models/dl_deneyi.md`](docs/models/dl_deneyi.md).
+Komutlar: `python -m ml.dl_deneyi calistir --oyuncular "…"`, `python -m ml.dl_deneyi oyla "1A 2B 3= …"`.
+
+**EN:** An autoencoder replaced PCA in the `mac12` similar-player embedding, same inputs. The blind evaluation
+(deciding metric) went PCA 10 – AE 7 (3 ties), so **PCA stays** (rule fixed before the experiment). The AE was
+4–5 points better on the self-match test (top 5) for outfield groups and equal for keepers; sub-position agreement
+was the same. Part of the AE's edge may come from its larger embedding size (k = 16 vs 10–11).

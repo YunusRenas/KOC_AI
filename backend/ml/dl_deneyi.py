@@ -26,7 +26,7 @@ import pandas as pd
 from db import get_connection
 from ml.common import KART_DIR, MODEL_DIR, meta_oku, meta_yaz, sql_df
 from ml.kendini_bulma import (
-    kendini_bulma, referans_yuzdelikleri, yarim_bolgeleri, yarim_istatistikleri, yarim_matrisi, yarim_verisi_oku,
+    bolgelere_cevir, kendini_bulma, referans_yuzdelikleri, yarim_istatistikleri, yarim_matrisi, yarim_verisi_oku,
 )
 from ml.similarity import GRUP_ESLESME, KOMSU, komsular, pca_kur, rastgele_kumede, uyum_kumede
 from ml.similarity_ae import AE_URETIM_TOHUMLARI
@@ -355,12 +355,12 @@ def calistir(adlar):
         pencere = tuple(sql_df(conn, "SELECT min(window_start) AS b, max(window_end) AS e "
                                      "FROM core.player_profile_12m").iloc[0])
         _yaz(f"yarım profiller okunuyor ({len(kapsam):,} oyuncu, {pencere[0]}–{pencere[1]})")
-        stats, touches = yarim_verisi_oku(conn, sorted(kapsam), pencere)
+        stats, izgaralar = yarim_verisi_oku(conn, sorted(kapsam), pencere)
         yarimlar = yarim_istatistikleri(stats)
         del stats
         referans_yuzdelikleri(yarimlar, mac_df, sorted(set().union(*MAC12_PROFIL.values())))
-        bolgeler = yarim_bolgeleri(touches)
-        del touches
+        bolgeler = bolgelere_cevir(izgaralar)
+        del izgaralar
 
         oyuncular = sql_df(conn, "SELECT id, sub_position FROM core.players")
         alt_poz = {int(i): (a or "?") for i, a in zip(oyuncular.id, oyuncular.sub_position)}

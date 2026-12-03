@@ -134,3 +134,20 @@ def test_yarim_bolgeleri_yarim_basina_toplar():
 
     assert (1, "B") not in b
     assert len(b[(1, "A")]) == 6 and b[(1, "A")][5] > 50      # hücum üçte biri ağırlıklı
+
+
+def test_izgaralar_parca_parca_toplanir():
+    """Lig lig okumada dokunuşlar ızgaraya çevrilip bırakılır; sonuç hepsini birden işlemekle aynı."""
+
+    from ml.kendini_bulma import bolgelere_cevir, izgaralari_topla, yarim_bolgeleri
+
+    t1 = pd.DataFrame({"player_id": [1, 2], "yarim": ["A", "B"],
+                       "xs": [[80.0, 90.0], [20.0]], "ys": [[10.0, 12.0], [50.0]]})
+    t2 = pd.DataFrame({"player_id": [1, 2], "yarim": ["A", "B"],
+                       "xs": [[30.0], [25.0, 60.0]], "ys": [[90.0], [40.0, 45.0]]})
+
+    toplam = {}
+    izgaralari_topla(t1, toplam)
+    izgaralari_topla(t2, toplam)
+
+    assert bolgelere_cevir(toplam) == yarim_bolgeleri(pd.concat([t1, t2], ignore_index=True))

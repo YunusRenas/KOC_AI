@@ -70,10 +70,10 @@ def referans_yuzdelikleri(yarimlar, tam, istatistikler):
     return yarimlar
 
 
-def yarim_bolgeleri(touches):
-    """player_id, yarim, xs, ys → {(oyuncu, yarim): 6 bölge payı ya da None}."""
+def izgaralari_topla(touches, toplam):
+    """player_id, yarim, xs, ys satırlarını {(oyuncu, yarim): ızgara} sözlüğüne ekler (yerinde); toplam döner.
 
-    toplam = {}
+    Lig lig çağrılır ki ham dokunuşlar (12 ayda ~135 bin satır) aynı anda bellekte tutulmasın."""
 
     for oyuncu, yarim, xs, ys in zip(touches["player_id"], touches["yarim"], touches["xs"], touches["ys"]):
         if xs is None or len(xs) == 0:
@@ -82,7 +82,19 @@ def yarim_bolgeleri(touches):
         k = (int(oyuncu), yarim)
         toplam[k] = toplam[k] + g if k in toplam else g
 
-    return {k: _isi_bolgesi(izgara_ozeti(g.tolist())) for k, g in toplam.items()}
+    return toplam
+
+
+def bolgelere_cevir(izgaralar):
+    """{(oyuncu, yarim): ızgara} → {(oyuncu, yarim): 6 bölge payı ya da None}."""
+
+    return {k: _isi_bolgesi(izgara_ozeti(g.tolist())) for k, g in izgaralar.items()}
+
+
+def yarim_bolgeleri(touches):
+    """player_id, yarim, xs, ys → {(oyuncu, yarim): 6 bölge payı ya da None}."""
+
+    return bolgelere_cevir(izgaralari_topla(touches, {}))
 
 
 def yarim_matrisi(yarimlar, bolgeler, tam_M, yarim):
@@ -139,8 +151,9 @@ def kendini_bulma(EA, EB, sorgu):
 
 
 def yarim_verisi_oku(conn, oyuncular, pencere):
-    """(stats, touches) — ikisinde de `yarim` sütunu. Önce tüm liglerden yalnız maç listesi okunup yarımlara
-    bölünür; sonra istatistik ve dokunuşlar LİG LİG okunur (bellek)."""
+    """(stats, izgaralar) — stats'ta `yarim` sütunu; izgaralar {(oyuncu, yarim): ızgara}. Önce tüm liglerden
+    yalnız maç listesi okunup yarımlara bölünür; sonra istatistik ve dokunuşlar LİG LİG okunur, dokunuşlar
+    okunduğu ligde ızgaraya çevrilip bırakılır (bellek)."""
 
     baslangic, bitis = pencere
     oyuncular = [int(o) for o in oyuncular]
@@ -152,7 +165,7 @@ def yarim_verisi_oku(conn, oyuncular, pencere):
     anahtar = maclar[["player_id", "match_id", "yarim"]]
 
     sutunlar = ", ".join(tum_sutunlar())
-    stats, touches = [], []
+    stats, izgaralar = [], {}
 
     for lig in sorted(maclar.competition_ref.unique()):
         s = sql_df(conn, f"""
@@ -165,9 +178,8 @@ def yarim_verisi_oku(conn, oyuncular, pencere):
             SELECT player_id, match_id, xs, ys FROM core.match_player_touches
             WHERE competition_ref = %s AND player_id = ANY(%s) AND date BETWEEN %s AND %s
         """, (lig, oyuncular, baslangic, bitis))
-        touches.append(t.merge(anahtar, on=["player_id", "match_id"]))
+        izgaralari_topla(t.merge(anahtar, on=["player_id", "match_id"]), izgaralar)
+        del t
 
     bos_s = pd.DataFrame(columns=["player_id", "match_id", "minutes", *tum_sutunlar(), "yarim"])
-    bos_t = pd.DataFrame(columns=["player_id", "match_id", "xs", "ys", "yarim"])
-    return (pd.concat(stats, ignore_index=True) if stats else bos_s,
-            pd.concat(touches, ignore_index=True) if touches else bos_t)
+    return (pd.concat(stats, ignore_index=True) if stats else bos_s), izgaralar

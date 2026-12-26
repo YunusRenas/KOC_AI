@@ -1,8 +1,89 @@
 # KOÇ AI
 
-Futbol analiz ve scout uygulaması: FastAPI + PostgreSQL arka uç (`backend/`), React + Vite arayüz (`frontend/`).
+> **Futbol koçları için scout, rakip analizi ve taktik asistanı.** 30 ligin verisini toplar, makine öğrenmesi
+> modelleriyle işler ve koça gerekçeli, anlaşılır cevaplar verir. Arayüz Türkçe ve İngilizcedir.
+
+**Durum: geliştirme sürüyor.** Çekirdek özellikler yerelde çalışıyor; sunucu kurulumu ve yayın aşaması devam ediyor.
+
+**EN:** Scouting, opponent analysis and tactics assistant for football coaches: a data pipeline covering 30 leagues,
+ML models for player value, similarity, injury risk and match prediction, a rule-based tactics engine and a
+self-hosted Turkish/English question-answering assistant. FastAPI + PostgreSQL + React. Work in progress.
+
+## Neler yapıyor?
+
+- **Oyuncu arama ve keşif:** filtreleme, oyuncu profili, ısı haritası, 12 aylık yüzdelikler, benzer oyuncular, karşılaştırma
+- **Rakip analizi:** diziliş, oyun yapısı, güçlü/zayıf yönler, eksik oyuncular, maç tahmini
+- **Taktik motoru:** YAML ile yazılmış kural kitabı; her öneri rakamlı gerekçesi ve güven notuyla gelir
+- **Asistan:** serbest metin soruları kendi niyet modelimizle anlar; dış LLM servisi kullanmaz
+- **Brifing ve izleme listesi:** takip edilen oyuncu ve takımlardaki değişiklikler için uyarılar
+- **Koç hesapları:** oturum, roller, yönetici sayfaları, sistem sağlığı
+
+## Mimari
+
+```mermaid
+flowchart LR
+    K[Kaggle / Transfermarkt / FotMob / Bundesliga] --> I[ingest: toplama ve önbellek]
+    I --> P[(Parquet)]
+    P --> E[Oyuncu ve kulüp eşleştirme]
+    E --> D[(PostgreSQL)]
+    D --> M[ML modelleri]
+    M --> D
+    D --> A[FastAPI]
+    T[Taktik motoru ve asistan] --> A
+    A --> R[React arayüzü]
+```
+
+| Katman | Teknolojiler |
+|---|---|
+| Arka uç | Python 3.12, FastAPI, PostgreSQL 17, DuckDB, Parquet |
+| Makine öğrenmesi | LightGBM, scikit-learn, lifelines, PyTorch, Transformers |
+| Arayüz | React 19, Vite, Tailwind CSS, TanStack Query, Recharts, i18next |
+| Altyapı | Docker Compose, Caddy, GitHub Actions |
+
+## Modeller ve sonuçlar
+
+Maç, değer, potansiyel ve sakatlık modelleri zamana göre bölünür: geçmişle eğitilir, sonraki sezonlarda test edilir.
+Her modelin sınırları model kartında yazılıdır.
+
+| Problem | Yöntem | Test sonucu | Baz | Kart |
+|---|---|---|---|---|
+| Piyasa değeri | LightGBM | ortalama hata ×1,86 | ×2,72 | [market_value](docs/models/market_value.md) |
+| Sakatlık riski (365 gün) | Cox regresyonu | AUC 0,704 | 0,613 | [injury_risk](docs/models/injury_risk.md) |
+| Maç sonucu | Dixon-Coles + Elo | log-loss 1,018 | 1,074 | [match_prediction](docs/models/match_prediction.md) |
+| Potansiyel (23 yaş altı) | LightGBM | Spearman 0,331 | 0,213 | [potential](docs/models/potential.md) |
+| Benzer oyuncu (forvet, ilk 5'te aynı alt mevki) | PCA + kosinüs | %78,8 | %33,9 | [similarity](docs/models/similarity.md) |
+| Soru niyeti (16 sınıf) | TF-IDF + e5-small topluluğu | macro-F1 0,809 | 0,778 (yalnız TF-IDF) | [intent](docs/models/intent.md) |
+
+**Karmaşık model her zaman kazanmadı.** Benzer oyuncu için PCA yerine autoencoder denendi. Karar kuralı deneyden önce
+kondu; 20 oyunculuk kör değerlendirmede PCA 10, autoencoder 7 oy aldı (3 eşit) ve PCA kaldı.
+Ayrıntı: [dl_deneyi](docs/models/dl_deneyi.md).
+
+## Proje yapısı
+
+```
+backend/ingest/      veri toplama, eşleştirme, yükleme
+backend/features/    Elo, lig gücü, oyuncu profilleri
+backend/ml/          modeller ve deneyler
+backend/taktik/      kural motoru ve kural kitabı
+backend/assistant/   soru anlama ve cevaplama
+backend/hesap/       hesaplar ve oturumlar
+backend/legacy/      ilk sürümden kalan betikler
+frontend/            React arayüzü
+deploy/              sunucu kurulumu ve yedekleme
+docs/                model kartları, tasarımlar, kılavuzlar
+```
 
 ## İlk kurulum / giriş
+
+Toplanan veri ve eğitilmiş model dosyaları repoda yoktur; boş veritabanıyla uygulama açılır ama sayfalar veri göstermez.
+Veri toplama: [`backend/ingest/README.md`](backend/ingest/README.md).
+
+Önce bağımlılıkları kur, `backend/.env.example` dosyasını `backend/.env` olarak kopyala ve veritabanı bilgilerini yaz:
+
+```bash
+pip install -r backend/requirements-dev.txt
+cd frontend && npm install
+```
 
 Uygulamadaki her uç oturum ister; hesaplar yalnız yönetici tarafından açılır (kayıt ekranı yok).
 
@@ -31,7 +112,7 @@ Uygulamadaki her uç oturum ister; hesaplar yalnız yönetici tarafından açıl
 
 Oturum 30 gün kullanılmazsa düşer; her kullanımda süre yeniden 30 güne uzar.
 
-### Ortam bayrakları
+#### Ortam bayrakları
 
 | Bayrak | Varsayılan | Etki |
 | --- | --- | --- |
@@ -51,23 +132,14 @@ change. Flags: `ESKI_ARAYUZ` (default 1), `KOC_SUNUCU` (default 0), `VITE_ESKI_A
 - Yönetici bakımı (yedekten dönme, şifre sıfırlama, gönderim hatası, Oracle boşta geri alma): [`docs/kurulum/bakim.md`](docs/kurulum/bakim.md)
 - Koç kılavuzu: [`docs/kilavuz/koc.md`](docs/kilavuz/koc.md) (EN: [`coach.md`](docs/kilavuz/coach.md))
 
-## DL deneyi: autoencoder ve PCA / DL experiment: autoencoder vs PCA
+## Testler
 
-Benzer oyuncu listesinde (`mac12`) PCA sıkıştırmasının yerine bir autoencoder (PyTorch) denendi; girdiler aynı.
-Üç ölçü (rapor yarısı, ayarda hiç bakılmayan oyuncular):
+```bash
+cd backend && pytest -q      # tam sonuç için çalışan ve migrate edilmiş bir veritabanı gerekir
+cd frontend && npm test
+```
 
-| | PCA | Autoencoder |
-|---|---|---|
-| Kör değerlendirme (20 oyuncu, karar veren) | **10 oy** | 7 oy (3 fark yok) |
-| Kendini bulma, ilk 5 (forvet / orta saha / defans / kaleci) | 25,6 / 37,8 / 22,5 / 12,4 % | 30,7 / 41,8 / 28,0 / 12,4 % |
-| Alt mevki uyumu, ilk 5 | ≈ aynı | ≈ aynı (≤ 1 puan fark) |
+## Veri hakkında
 
-**Karar: PCA kalır.** Kural deneyden önce konmuştu: kör oy karar verir, eşitlikte ya da AE kaybederse PCA. AE
-kendini bulmada 4–5 puan önde, ama koç gözüyle fark görülmedi; AE'nin seçtiği boyut (k = 16) PCA'dan (10–11)
-büyük olduğundan bu farkın bir kısmı boyuttan gelebilir. Ayrıntı: [`docs/models/dl_deneyi.md`](docs/models/dl_deneyi.md).
-Komutlar: `python -m ml.dl_deneyi calistir --oyuncular "…"`, `python -m ml.dl_deneyi oyla "1A 2B 3= …"`.
-
-**EN:** An autoencoder replaced PCA in the `mac12` similar-player embedding, same inputs. The blind evaluation
-(deciding metric) went PCA 10 – AE 7 (3 ties), so **PCA stays** (rule fixed before the experiment). The AE was
-4–5 points better on the self-match test (top 5) for outfield groups and equal for keepers; sub-position agreement
-was the same. Part of the AE's edge may come from its larger embedding size (k = 16 vs 10–11).
+Proje ticari değildir. Veriler ilgili kaynaklara aittir; kaynak seçimi ve erişim kuralları
+[`docs/veri_kaynaklari.md`](docs/veri_kaynaklari.md) dosyasındadır.

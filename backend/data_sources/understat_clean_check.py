@@ -1,3 +1,4 @@
+from pathlib import Path
 import pandas as pd
 from io import StringIO
 
@@ -96,5 +97,5 @@ def understat_verisini_temizle(dosya_yolu):
 
 if __name__ == "__main__":
     understat_verisini_temizle(
-        r"C:\Users\<kullanici>\PycharmProjects\KOC_AI\Directory\data\understat_epl_2024.html"
+        str(Path(__file__).resolve().parents[2] / "data" / "understat_epl_2024.html")
     )

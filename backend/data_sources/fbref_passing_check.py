@@ -1,3 +1,4 @@
+from pathlib import Path
 import pandas as pd
 from io import StringIO
 
@@ -60,5 +61,5 @@ def passing_verisini_kontrol_et(dosya_yolu):
 
 if __name__ == "__main__":
     passing_verisini_kontrol_et(
-        r"C:\Users\<kullanici>\PycharmProjects\KOC_AI\Directory\data\fbref_passing.html"
+        str(Path(__file__).resolve().parents[2] / "data" / "fbref_passing.html")
     )

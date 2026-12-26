@@ -1,3 +1,4 @@
+from pathlib import Path
 import os
 import sys
 import pandas as pd
@@ -388,6 +389,6 @@ def fbref_verisini_veritabanina_aktar(dosya_yolu, limit=None):
 
 if __name__ == "__main__":
     fbref_verisini_veritabanina_aktar(
-        r"C:\Users\<kullanici>\PycharmProjects\KOC_AI\Directory\data\fbref_big5.html",
+        str(Path(__file__).resolve().parents[2] / "data" / "fbref_big5.html"),
         limit=None
     )

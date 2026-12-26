@@ -1,8 +1,9 @@
+from pathlib import Path
 import os
 import pandas as pd
 
 
-CSV_DOSYASI = r"C:\Users\<kullanici>\PycharmProjects\KOC_AI\Directory\data\understat_epl_2024_full.csv"
+CSV_DOSYASI = str(Path(__file__).resolve().parents[2] / "data" / "understat_epl_2024_full.csv")
 
 
 def csv_dosyasini_oku(dosya_yolu):

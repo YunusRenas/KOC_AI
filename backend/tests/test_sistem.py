@@ -62,6 +62,7 @@ def test_manifest_ve_diski_okur(tmp_path, monkeypatch):
     assert d["toplam"] > 0 and 0 <= d["yuzde"] <= 100
 
 
+@pytest.mark.db
 def test_kart_alanlari(tmp_path, monkeypatch):
     simdi = datetime.now()
     kayitlar = {

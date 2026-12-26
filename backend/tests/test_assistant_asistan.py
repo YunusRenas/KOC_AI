@@ -337,6 +337,7 @@ class _Model:
         return [(self.niyet, 0.9), ("out_of_scope", 0.05), ("greeting_help", 0.05)]
 
 
+@pytest.mark.db
 def test_filtresiz_ve_anlasilmayan_oyuncu_aramasi_liste_dokmez(monkeypatch):
     import assistant.asistan as asistan
 
@@ -346,6 +347,7 @@ def test_filtresiz_ve_anlasilmayan_oyuncu_aramasi_liste_dokmez(monkeypatch):
     assert c.intent == "out_of_scope" and c.tool is None
 
 
+@pytest.mark.db
 def test_filtresiz_ama_anlasilan_oyuncu_aramasi_calisir(monkeypatch):
     import assistant.asistan as asistan
 
@@ -354,6 +356,7 @@ def test_filtresiz_ama_anlasilan_oyuncu_aramasi_calisir(monkeypatch):
     assert asistan.sor("bana iyi bir oyuncu bul").tool == "find_players"
 
 
+@pytest.mark.db
 def test_kapsanmayan_kelimeler_varliklarda(monkeypatch):
     import assistant.asistan as asistan
 

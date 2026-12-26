@@ -26,6 +26,10 @@ def _veritabani_var_mi():
 VERITABANI_VAR = _veritabani_var_mi()
 
 
+# Hesap açan fixture'lar veritabanı ister; bunları kullanan testler de "db" işaretli sayılır
+DB_FIXTURELARI = {"client", "gecici_kullanici", "koc_client_yap"}
+
+
 def pytest_collection_modifyitems(config, items):
     if VERITABANI_VAR:
         return
@@ -33,7 +37,7 @@ def pytest_collection_modifyitems(config, items):
     atla = pytest.mark.skip(reason="Veritabanı bağlantısı yok")
 
     for item in items:
-        if "db" in item.keywords:
+        if "db" in item.keywords or DB_FIXTURELARI & set(item.fixturenames):
             item.add_marker(atla)
 
 

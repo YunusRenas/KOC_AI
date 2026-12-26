@@ -43,6 +43,8 @@ def _yaz(yol, metin):
     yol.parent.mkdir(parents=True, exist_ok=True)
     with open(yol, "w", encoding="utf-8", newline="\n") as f:
         f.write(metin)
+    if metin.startswith("#!"):
+        yol.chmod(0o755)          # Linux'ta sahte docker/flock ve betikler çalıştırılabilir olmalı
 
 
 def _kod_arsivi():
